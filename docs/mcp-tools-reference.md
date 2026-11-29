@@ -89,8 +89,9 @@ operations and are not callable as MCP tools.
 At the `characters` stage, `new_game_status` lists `candidates` with their
 zero-based slot indices and native stats. To reroll one slot, pass its
 `rerollChoiceId` as `name` to `new_game_select`. Preview with `dryRun=true`,
-then execute with `confirm=true`. Read status again to inspect the rerolled
-crew before choosing `embark`.
+then execute with `confirm=true`. The choice ID belongs to the current candidate
+and expires after a reroll attempt. Read status again before rerolling that slot
+another time or choosing `embark`.
 
 ## 建造规划
 

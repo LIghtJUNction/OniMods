@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Klei.CustomSettings;
 using Newtonsoft.Json.Linq;
@@ -12,10 +13,22 @@ namespace OniMcp.Tools
 {
     internal static class GameNewGameTools
     {
+        private static readonly ConditionalWeakTable<CharacterContainer, RerollChoice> Rerolls =
+            new ConditionalWeakTable<CharacterContainer, RerollChoice>();
+
+        private sealed class RerollChoice
+        {
+            internal MinionSelectScreen Screen;
+            internal MinionStartingStats Candidate;
+            internal int Slot;
+            internal string Id;
+        }
+
         private sealed class Choice
         {
             internal string Id;
             internal bool Enabled;
+            internal int? RerollSlot;
             internal System.Action Click;
         }
 
@@ -117,10 +130,7 @@ namespace OniMcp.Tools
                 AddButton(result, "embark", Field<KButton>(crew, "proceedButton"));
                 var candidates = Crew(crew);
                 for (int i = 0; i < candidates.Count; i++)
-                {
-                    if (candidates[i].Stats?.IsValid == true)
-                        AddButton(result, RerollChoiceId(i), Field<KButton>(candidates[i], "reshuffleButton"));
-                }
+                    AddReroll(result, crew, candidates[i], i);
             }
             return result;
         }
@@ -163,7 +173,36 @@ namespace OniMcp.Tools
                 : containers.OfType<CharacterContainer>().ToList();
         }
 
-        private static string RerollChoiceId(int slot) => $"reroll_slot_{slot}";
+        private static void AddReroll(
+            List<Choice> choices, MinionSelectScreen screen, CharacterContainer card, int slot)
+        {
+            var candidate = card.Stats;
+            var button = Field<KButton>(card, "reshuffleButton");
+            if (candidate?.IsValid != true || !Usable(button))
+                return;
+
+            var reroll = Rerolls.GetValue(card, _ => new RerollChoice());
+            if (!ReferenceEquals(reroll.Screen, screen) || !ReferenceEquals(reroll.Candidate, candidate)
+                || reroll.Slot != slot || reroll.Id == null)
+            {
+                reroll.Screen = screen;
+                reroll.Candidate = candidate;
+                reroll.Slot = slot;
+                reroll.Id = $"reroll_slot_{slot}_{Guid.NewGuid():N}";
+            }
+            choices.Add(new Choice
+            {
+                Id = reroll.Id,
+                Enabled = button.isInteractable,
+                RerollSlot = slot,
+                Click = () =>
+                {
+                    // Retire the advertised choice even if the native click throws or leaves the card unchanged.
+                    reroll.Id = null;
+                    button.SignalClick(KKeyCode.Mouse0);
+                }
+            });
+        }
 
         private static bool StarterCrewReady(MinionSelectScreen screen)
         {
@@ -222,9 +261,9 @@ namespace OniMcp.Tools
                     var candidate = JObject.FromObject(DuplicantCandidateInfo.Describe(stats));
                     candidate["model"] = stats.personality?.model.ToString();
                     candidate["slotIndex"] = i;
-                    string choiceId = RerollChoiceId(i);
-                    if (choices.Any(choice => choice.Id == choiceId && choice.Enabled))
-                        candidate["rerollChoiceId"] = choiceId;
+                    var reroll = choices.FirstOrDefault(choice => choice.RerollSlot == i && choice.Enabled);
+                    if (reroll != null)
+                        candidate["rerollChoiceId"] = reroll.Id;
                     listedCandidates.Add(candidate);
                 }
                 result["candidates"] = listedCandidates;

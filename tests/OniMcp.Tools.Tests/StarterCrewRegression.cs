@@ -12,7 +12,12 @@ internal static class StarterCrewRegression
             screen.Candidates.Add(new CharacterContainer { Stats = new MinionStartingStats { Name = name } });
         screen.Candidates[0].Stats.personality = new TestPrintingResource("Ada");
         var slot = screen.Candidates[1];
-        slot.RerollButton.Click = () => slot.Stats = new MinionStartingStats { Name = "Meep" };
+        int rerolls = 0;
+        slot.RerollButton.Click = () =>
+        {
+            rerolls++;
+            slot.Stats = new MinionStartingStats { Name = "Meep" };
+        };
         screen.Candidates[2].RerollButton.isInteractable = false;
         string[] embarkedCrew = null;
         screen.EmbarkButton.Click = () => embarkedCrew = screen.Candidates.Select(candidate => candidate.Stats.Name).ToArray();
@@ -39,6 +44,22 @@ internal static class StarterCrewRegression
             choice.Remove("dryRun");
             Require(!GameNewGameTools.Handle(choice).IsError && Names(Status()).SequenceEqual(new[] { "Ada", "Meep", "Nikola" })
                 && NewGamePauseWatcher.Starts == 0, "execution clicks only the advertised native reroll");
+
+            Require(GameNewGameTools.Handle(choice).IsError && rerolls == 1,
+                "replaying the same confirmation must not reroll again");
+            var currentCandidates = Status()["candidates"];
+            string nextReroll = (string)currentCandidates[1]["rerollChoiceId"];
+            Require(nextReroll != reroll && (string)currentCandidates[0]["rerollChoiceId"] ==
+                (string)candidates[0]["rerollChoiceId"], "only the rerolled slot receives a new choice ID");
+            choice["name"] = nextReroll;
+            slot.RerollButton.Click = () => rerolls++;
+            Require(!GameNewGameTools.Handle(choice).IsError && GameNewGameTools.Handle(choice).IsError && rerolls == 2,
+                "a fresh choice can reroll again and expires even if the native card is unchanged");
+
+            choice["name"] = (string)currentCandidates[0]["rerollChoiceId"];
+            screen.Candidates[0].Stats = new MinionStartingStats { Name = "Ada" };
+            Require(GameNewGameTools.Handle(choice).IsError,
+                "a native replacement with the same name expires the previous choice");
 
             choice["name"] = "embark";
             Require(!GameNewGameTools.Handle(choice).IsError && NewGamePauseWatcher.Starts == 1
