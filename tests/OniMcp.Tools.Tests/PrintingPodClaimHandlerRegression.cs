@@ -256,31 +256,58 @@ internal static class PrintingPodClaimHandlerRegression
         package.Info = CarePackage("Algae").Info;
         Check(FacilitySideScreenTools.TestRejectOffer(request, pod).IsError && NoWrites(pod),
             "changing a reward in the same native card invalidates a previous preview");
+        request["offerId"] = ReadRejectionPreview(preview, pod);
+        package.Info.quantity++;
+        Check(FacilitySideScreenTools.TestRejectOffer(request, pod).IsError && NoWrites(pod),
+            "in-place changes to a care package must invalidate its previous preview");
+
         var candidate = Candidate("Mae");
         screen.Choices.Add(candidate);
         var candidateId = CandidateIds(pod).Single();
-        request["offerId"] = (string)JObject.Parse(FacilitySideScreenTools.TestRejectOffer(preview, pod).Content[0].Text)["offerId"];
+        request["offerId"] = ReadRejectionPreview(preview, pod);
+        candidate.Stats.StartingLevels["Athletics"] = 1;
+        Check(FacilitySideScreenTools.TestRejectOffer(request, pod).IsError && NoWrites(pod),
+            "in-place changes to a candidate must invalidate its previous preview");
+
+        request["offerId"] = ReadRejectionPreview(preview, pod);
+        screen.ThrowBeforeRejection = true;
         result = FacilitySideScreenTools.TestRejectOffer(request, pod);
-        Check(!result.IsError && screen.RejectionCalls == 1 && screen.HideAttempts == 1
+        Check(result.IsError && screen.RejectionCalls == 1 && NoWrites(pod)
+            && CandidateIds(pod).Single() == candidateId,
+            "an early failure leaves the same, still-ready offer accessible");
+        Check(FacilitySideScreenTools.TestRejectOffer(request, pod).IsError && screen.RejectionCalls == 1,
+            "early failure still retires the original token");
+
+        screen.ThrowBeforeRejection = false;
+        request["offerId"] = ReadRejectionPreview(preview, pod);
+        result = FacilitySideScreenTools.TestRejectOffer(request, pod);
+        Check(!result.IsError && screen.RejectionCalls == 2 && screen.HideAttempts == 1
             && Immigration.Instance.EndCalls == 1 && screen.Choices.Count == 0
             && pod.Deliveries.Count == 0 && pod.DuplicantDeliveries.Count == 0,
             "native rejection consumes a mixed offer once without delivering anything");
         Immigration.Instance.ImmigrantsAvailable = true;
         screen.Choices = new List<ITelepadDeliverableContainer> { CarePackage("Water") };
-        Check(FacilitySideScreenTools.TestRejectOffer(request, pod).IsError && screen.RejectionCalls == 1
+        Check(FacilitySideScreenTools.TestRejectOffer(request, pod).IsError && screen.RejectionCalls == 2
             && FacilitySideScreenTools.TestDuplicantClaim(DuplicantArgs(candidateId), pod).IsError,
             "rejection retires both the offer token and previous duplicant IDs");
 
-        request["offerId"] = (string)JObject.Parse(FacilitySideScreenTools.TestRejectOffer(preview, pod).Content[0].Text)["offerId"];
+        request["offerId"] = ReadRejectionPreview(preview, pod);
         screen.ThrowAfterRejection = true;
         result = FacilitySideScreenTools.TestRejectOffer(request, pod);
-        Check(result.IsError && screen.RejectionCalls == 2 && Immigration.Instance.EndCalls == 2,
+        Check(result.IsError && screen.RejectionCalls == 3 && Immigration.Instance.EndCalls == 2,
             "a native exception after consumption must return an unknown outcome");
         Immigration.Instance.ImmigrantsAvailable = true;
         Check(FacilitySideScreenTools.TestRejectOffer(request, pod).IsError
             && FacilitySideScreenTools.TestRejectOffer(preview, pod).IsError
-            && screen.RejectionCalls == 2 && Immigration.Instance.EndCalls == 2,
+            && screen.RejectionCalls == 3 && Immigration.Instance.EndCalls == 2,
             "an uncertain native outcome must never reauthorize the same offer");
+    }
+
+    private static string ReadRejectionPreview(JObject args, Telepad pod)
+    {
+        var result = FacilitySideScreenTools.TestRejectOffer(args, pod);
+        Check(!result.IsError, "the current offer must be previewable");
+        return (string)JObject.Parse(result.Content[0].Text)["offerId"];
     }
 
     private static List<string> CandidateIds(Telepad pod)

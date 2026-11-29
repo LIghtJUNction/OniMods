@@ -59,6 +59,7 @@ internal sealed class CarePackageContainer : ITelepadDeliverableContainer
 internal sealed class TestPrintingResource
 {
     internal string Id { get; }
+    internal string model { get; } = "Standard";
     internal TestPrintingResource(string id) { Id = id; }
 }
 
@@ -142,11 +143,14 @@ internal sealed class ImmigrantScreen : CharacterSelectionController
     }
 
     internal int RejectionCalls { get; private set; }
+    internal bool ThrowBeforeRejection { get; set; }
     internal bool ThrowAfterRejection { get; set; }
 
     private void OnRejectionConfirmed()
     {
         RejectionCalls++;
+        if (ThrowBeforeRejection)
+            throw new InvalidOperationException("native error before ending immigration");
         Immigration.Instance.EndImmigration();
         if (ThrowAfterRejection)
             throw new InvalidOperationException("native error after ending immigration");

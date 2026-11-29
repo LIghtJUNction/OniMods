@@ -73,7 +73,9 @@ To decline the entire current offer, call `action=reject_all` with
 `dryRun=true` on the same pod. This returns an `offerId` without changing the
 offer. Confirm with that exact `offerId` and `confirm=true` while the offer is
 still current. The game applies its normal Reject All cooldown and delivers
-no reward.
+no reward. If the game reports that rejection failed before consuming the offer,
+preview again for a fresh offer ID. If the outcome is unknown, inspect the pod
+before continuing.
 
 ## Population and tracking boundaries
 

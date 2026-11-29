@@ -36,22 +36,45 @@ namespace OniMcp.Tools
             internal readonly string Id = Guid.NewGuid().ToString("N");
             private readonly ITelepadDeliverableContainer[] cards;
             private readonly object[] rewards;
+            private readonly JToken[] contents;
 
             internal RejectionPreview(List<ITelepadDeliverableContainer> options)
             {
                 cards = options.ToArray();
                 rewards = cards.Select(RewardIdentity).ToArray();
+                contents = rewards.Select(RewardContents).ToArray();
             }
 
             internal bool Matches(List<ITelepadDeliverableContainer> options)
             {
-                return cards.Length == options.Count && Enumerable.Range(0, cards.Length).All(index =>
-                    ReferenceEquals(cards[index], options[index]) &&
-                    ReferenceEquals(rewards[index], RewardIdentity(options[index])));
+                if (cards.Length != options.Count)
+                    return false;
+                for (int index = 0; index < cards.Length; index++)
+                {
+                    var reward = RewardIdentity(options[index]);
+                    if (!ReferenceEquals(cards[index], options[index]) || !ReferenceEquals(rewards[index], reward)
+                        || !JToken.DeepEquals(contents[index], RewardContents(reward)))
+                        return false;
+                }
+                return true;
             }
 
             private static object RewardIdentity(ITelepadDeliverableContainer card)
                 => card is CharacterContainer duplicant ? (object)duplicant.Stats : (card as CarePackageContainer)?.Info;
+
+            private static JToken RewardContents(object reward)
+            {
+                if (reward is MinionStartingStats stats)
+                {
+                    var details = DuplicantCandidateInfo.Describe(stats);
+                    details["model"] = stats.personality?.model.ToString();
+                    details["valid"] = stats.IsValid;
+                    return JObject.FromObject(details);
+                }
+                if (reward is CarePackageInfo package)
+                    return JObject.FromObject(new { package.id, package.quantity, package.facadeID });
+                return JValue.CreateNull();
+            }
         }
 
         private sealed class ImmigrantCandidate
@@ -63,17 +86,9 @@ namespace OniMcp.Tools
 
             internal Dictionary<string, object> Describe()
             {
-                return new Dictionary<string, object>
-                {
-                    ["candidateId"] = Id,
-                    ["name"] = Stats.Name,
-                    ["personalityId"] = Stats.personality?.Id,
-                    ["startingLevels"] = Stats.StartingLevels,
-                    ["traits"] = Stats.Traits.Where(t => t != null).Select(t => t.Id).ToArray(),
-                    ["aptitudes"] = Stats.skillAptitudes.ToDictionary(p => p.Key.Id, p => p.Value),
-                    ["stressTrait"] = Stats.stressTrait?.Id,
-                    ["joyTrait"] = Stats.joyTrait?.Id
-                };
+                var result = DuplicantCandidateInfo.Describe(Stats);
+                result["candidateId"] = Id;
+                return result;
             }
         }
 
@@ -163,8 +178,12 @@ namespace OniMcp.Tools
                 || !offer.Rejection.Matches(containers))
                 return CallToolResult.Error("Provide the current offerId from a reject_all dry run at this pod.");
 
-            // The native callback consumes the offer. It may throw after
-            // rejection, so the preview cannot authorize a second attempt.
+            var rejection = offer.Rejection;
+            var immigration = Immigration.Instance;
+            float timeRemaining = immigration.GetTimeRemaining();
+
+            // Retire this token before entering native code, regardless of the outcome.
+            offer.Rejection = null;
             offer.ResolutionAttempted = true;
             try
             {
@@ -172,10 +191,20 @@ namespace OniMcp.Tools
             }
             catch (TargetInvocationException e)
             {
+                // Native EndImmigration clears availability before changing the cooldown or cards.
+                // Allow a new preview only if the same, still-ready offer survived the callback.
+                if (ReferenceEquals(immigration, Immigration.Instance) && ReferenceEquals(screen, ImmigrantScreen.instance)
+                    && HasImmigrantOffer(telepad, out var currentContainers) && ReferenceEquals(containers, currentContainers)
+                    && timeRemaining.Equals(immigration.GetTimeRemaining()) && rejection.Matches(containers))
+                {
+                    offer.ResolutionAttempted = false;
+                    return CallToolResult.Error("Native rejection failed before consuming the offer. Preview again to get a new offerId: "
+                        + (e.InnerException ?? e).Message);
+                }
                 return CallToolResult.Error("Native offer rejection outcome is unknown. Inspect the pod before continuing: "
                     + (e.InnerException ?? e).Message);
             }
-            return JsonResult(new Dictionary<string, object> { ["rejected"] = true, ["offerId"] = offer.Rejection.Id });
+            return JsonResult(new Dictionary<string, object> { ["rejected"] = true, ["offerId"] = rejection.Id });
         }
 
         private static CallToolResult ClaimPrintingDuplicant(JObject args, Telepad telepad)

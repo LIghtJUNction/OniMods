@@ -212,6 +212,7 @@ namespace OniMcp.Tools
                 ["query"] = new McpToolParameter { Type = "string", Description = "action=list 时按名称、prefabId、状态或物品筛选；artifact 也可筛选 artifact id", Required = false },
                 ["limit"] = new McpToolParameter { Type = "integer", Description = "action=list 返回上限", Required = false },
                 ["itemId"] = new McpToolParameter { Type = "string", Description = "kind=dispenser action=select_item 或 kind=telepad action=claim 时的目标 Tag/prefab id", Required = false },
+                ["dryRun"] = new McpToolParameter { Type = "boolean", Description = "预览打印舱领取操作，或预览 reject_all 并返回确认所需的 offerId", Required = false },
                 ["offerId"] = new McpToolParameter { Type = "string", Description = "Exact offer ID returned by a Printing Pod reject_all dry run.", Required = false },
                 ["candidateId"] = new McpToolParameter { Type = "string", Description = "list_immigrants 返回的当前候选 ID；claim_duplicant 支持 dryRun 预览，确认招募时传 confirm=true", Required = false },
                 ["rewardIndex"] = new McpToolParameter { Type = "integer", Description = "kind=telepad action=claim 时领取 rewards[index]，默认 0", Required = false },

@@ -138,7 +138,7 @@ namespace OniMcp.Tools
                     ["candidateId"] = new McpToolParameter { Type = "string", Description = "list_immigrants 返回的当前候选 ID；claim_duplicant 支持 dryRun 预览，确认招募时传 confirm=true", Required = false },
                     ["rewardIndex"] = new McpToolParameter { Type = "integer", Description = "action=claim 时领取 rewards[index]，默认 0", Required = false },
                     ["itemId"] = new McpToolParameter { Type = "string", Description = "action=claim 时按奖励 prefab/tag/id 匹配", Required = false },
-                    ["dryRun"] = new McpToolParameter { Type = "boolean", Description = "action=claim 时只预览不领取，默认 false", Required = false },
+                    ["dryRun"] = new McpToolParameter { Type = "boolean", Description = "预览 claim 或 claim_duplicant 时不领取；预览 reject_all 时返回确认所需的 offerId", Required = false },
                     ["confirm"] = new McpToolParameter { Type = "boolean", Description = "打开 UI 或领取奖励时必须为 true；list_rewards/status 不需要", Required = false }
                 }),
                 Handler = args =>
