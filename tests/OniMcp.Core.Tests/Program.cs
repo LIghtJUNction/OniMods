@@ -338,6 +338,30 @@ internal static class Program
         var scalar = OniToolRegistry.BuildSchemaProperty(new McpToolParameter { Type = "string" });
         Require(scalar.Items == null, "Scalar schema advertised items.");
 
+        var sharedItems = new SchemaProperty
+        {
+            Type = "object",
+            Properties = new Dictionary<string, SchemaProperty>
+            {
+                ["name"] = new SchemaProperty { Type = "string" }
+            }
+        };
+        var first = OniToolRegistry.BuildSchemaProperty(new McpToolParameter
+        {
+            Type = "array",
+            Items = sharedItems
+        });
+        first.Items.Properties["name"].Type = "integer";
+        Require(sharedItems.Properties["name"].Type == "string",
+            "Caller mutation leaked into the parameter item schema.");
+        var second = OniToolRegistry.BuildSchemaProperty(new McpToolParameter
+        {
+            Type = "array",
+            Items = sharedItems
+        });
+        Require(second.Items.Properties["name"].Type == "string",
+            "Caller mutation leaked into a later metadata build.");
+
         var info = new McpToolInfo
         {
             Name = "schema_probe",

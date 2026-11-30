@@ -150,7 +150,7 @@ namespace OniMcp.Tools
                 Type = parameter.Type,
                 Description = parameter.Description,
                 Enum = parameter.SchemaEnumValues,
-                Items = parameter.Items
+                Items = CopySchemaProperty(parameter.Items)
             };
             if (property.Items == null
                 && string.Equals(property.Type, "array", StringComparison.Ordinal))
@@ -161,6 +161,24 @@ namespace OniMcp.Tools
                 property.Items = new SchemaProperty { Type = "string" };
             }
             return property;
+        }
+
+        private static SchemaProperty CopySchemaProperty(SchemaProperty source)
+        {
+            if (source == null)
+                return null;
+            return new SchemaProperty
+            {
+                Type = source.Type,
+                Description = source.Description,
+                Enum = source.Enum == null ? null : new List<object>(source.Enum),
+                Items = CopySchemaProperty(source.Items),
+                Properties = source.Properties == null
+                    ? null
+                    : source.Properties.ToDictionary(
+                        pair => pair.Key,
+                        pair => CopySchemaProperty(pair.Value))
+            };
         }
 
         public static int GetDefaultToolInfoCount()
