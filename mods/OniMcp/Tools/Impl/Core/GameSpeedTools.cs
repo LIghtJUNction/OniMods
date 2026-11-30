@@ -78,7 +78,7 @@ namespace OniMcp.Tools
                     ["maxWallSeconds"] = new McpToolParameter { Type = "number", Description = "step_until 真实世界最大等待秒数，默认 15，范围 0.5–30", Required = false },
                     ["wait"] = new McpToolParameter { Type = "boolean", Description = "step_until 是否等待执行结果完成后返回，默认 true；false 为后台执行", Required = false },
                     ["requestId"] = new McpToolParameter { Type = "string", Description = "step_status/step_cancel 的等待句柄；省略时查询当前等待或最近完成结果", Required = false },
-                    ["targetCells"] = new McpToolParameter { Type = "array", Description = "step_until 监控的 cell 数组；捕获涉及这些格子的挖掘、建筑及先挖后建流程，直到各流程终止；不传则捕获当前世界", Required = false }
+                    ["targetCells"] = new McpToolParameter { Type = "array", Description = "step_until 监控的 cell 数组；捕获涉及这些格子的挖掘、建筑及先挖后建流程，直到各流程终止；不传则捕获当前世界", Items = new SchemaProperty { Type = "integer" }, Required = false }
                 },
                 Handler = args =>
                 {

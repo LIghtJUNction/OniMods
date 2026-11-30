@@ -48,6 +48,7 @@ internal static class Program
         Run("search continuations name executable public tools", SearchGuidanceRegression.Run);
         Run("tool cache respects visibility after all-tools access", CacheVisibility);
         Run("public catalog preserves schemas and internal operation isolation", MetadataIsolation);
+        Run("array schemas declare JSON Schema items", ArraySchemaItems);
         Run("all static resources dispatch to their registered operation", StaticResources);
         Run("public read continuations preserve complete state", PublicReadGuidanceRegression.Run);
         Run("dynamic resource routes preserve read actions and reject sandbox routes", DynamicResources);
@@ -320,6 +321,40 @@ internal static class Program
         infos.Clear();
         Require(OniToolRegistry.GetToolInfos().Count == expected.Length
             && OniToolRegistry.GetDefaultToolInfoCount() == expected.Length, "Caller removed cached metadata entries.");
+    }
+
+    private static void ArraySchemaItems()
+    {
+        var explicitItems = OniToolRegistry.BuildSchemaProperty(new McpToolParameter
+        {
+            Type = "array",
+            Items = new SchemaProperty { Type = "integer" }
+        });
+        Require(explicitItems.Items != null && explicitItems.Items.Type == "integer",
+            "Explicit array item type was not preserved.");
+        var fallback = OniToolRegistry.BuildSchemaProperty(new McpToolParameter { Type = "array" });
+        Require(fallback.Items != null && fallback.Items.Type == "string",
+            "Array schema without items did not fall back to string items.");
+        var scalar = OniToolRegistry.BuildSchemaProperty(new McpToolParameter { Type = "string" });
+        Require(scalar.Items == null, "Scalar schema advertised items.");
+
+        var info = new McpToolInfo
+        {
+            Name = "schema_probe",
+            InputSchema = new InputSchema
+            {
+                Properties = new Dictionary<string, SchemaProperty>
+                {
+                    ["cells"] = explicitItems,
+                    ["tags"] = fallback
+                }
+            }
+        };
+        var json = Serialize(info);
+        Require((string)json["inputSchema"]["properties"]["cells"]["items"]["type"] == "integer",
+            "Serialized array schema omitted explicit items.");
+        Require((string)json["inputSchema"]["properties"]["tags"]["items"]["type"] == "string",
+            "Serialized array schema omitted fallback items.");
     }
 
     private static JObject Read(string uri)

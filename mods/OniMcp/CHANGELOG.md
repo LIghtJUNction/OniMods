@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## Unreleased
+
+- 为公开工具的 `array` 参数声明 JSON Schema `items`，修复 VS Code + GitHub Copilot 等客户端无法加载 `building_control` 等工具的问题。见 [#591](https://github.com/LIghtJUNction/OniMods/issues/591)。
+- Declare JSON Schema `items` for public tool array parameters so clients such as VS Code + GitHub Copilot can load `building_control` and the other affected tools.
+
 ## 2026-11-30 — 0.2.12
 
 - 恢复 MCP 2025-06-18 会话的工具和资源访问，修复 Codex CLI 0.172.0 初始化失败。Tasks 仅在 2025-11-25 会话中可用。见 [#588](https://github.com/LIghtJUNction/OniMods/issues/588)。

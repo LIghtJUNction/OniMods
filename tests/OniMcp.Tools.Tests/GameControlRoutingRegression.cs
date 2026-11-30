@@ -30,6 +30,8 @@ internal static class GameControlRoutingRegression
             Require(tool.Parameters.ContainsKey(parameter), "condition execution input must be discoverable: " + parameter);
         Require(tool.Parameters["until"].Type == "object", "until must advertise structured expressions");
         Require(tool.Parameters["requestId"].Type == "string", "wait handles must be discoverable as strings");
+        Require(tool.Parameters["targetCells"].Items?.Type == "integer",
+            "targetCells must advertise integer array items");
         Require(tool.Parameters.Count - stepInputs.Length <= 34, "unrelated game control inputs must stay within their existing schema budget");
         Require(tool.Handler(null).IsError, "missing domain must return an error");
 

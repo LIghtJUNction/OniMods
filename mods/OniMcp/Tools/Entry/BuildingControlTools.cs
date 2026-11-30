@@ -41,7 +41,7 @@ namespace OniMcp.Tools
                     ["recipeId"] = new McpToolParameter { Type = "string", Description = "Target recipe ID for production set/batch/list_recipes.", Required = false },
                     ["categoryId"] = new McpToolParameter { Type = "string", Description = "Recipe category ID for production list_recipes.", Required = false },
                     ["count"] = new McpToolParameter { Type = "integer", Description = "Queue count for production set/batch, interpreted by mode.", Required = false },
-                    ["items"] = new McpToolParameter { Type = "array", Description = "Batch queue items for production batch.", Required = false },
+                    ["items"] = new McpToolParameter { Type = "array", Description = "Batch queue items for production batch.", Items = new SchemaProperty { Type = "object" }, Required = false },
                     ["defaults"] = new McpToolParameter { Type = "object", Description = "Default parameters for production batch.", Required = false },
                     ["queuedOnly"] = new McpToolParameter { Type = "boolean", Description = "For production list, only return fabricators or recipes that currently have queued work.", Required = false },
                     ["includeRecipes"] = new McpToolParameter { Type = "boolean", Description = "Include recipe summaries when listing fabricators.", Required = false },
@@ -49,7 +49,7 @@ namespace OniMcp.Tools
                     ["forbid"] = new McpToolParameter { Type = "boolean", Description = "For production set_mutant_seeds, true forbids mutant seeds.", Required = false },
                     ["resource"] = new McpToolParameter { Type = "string", Description = "Storage filter tag or building name filter for domain=storage action=list.", Required = false },
                     ["tag"] = new McpToolParameter { Type = "string", Description = "Target tag or element for domain=filter action=set kind=single.", Required = false },
-                    ["tags"] = new McpToolParameter { Type = "array", Description = "Tag list to write for domain=storage/filter.", Required = false },
+                    ["tags"] = new McpToolParameter { Type = "array", Description = "Tag list to write for domain=storage/filter.", Items = new SchemaProperty { Type = "string" }, Required = false },
                     ["itemTag"] = new McpToolParameter { Type = "string", Description = "Target item tag for domain=tile_selection action=set.", Required = false },
                     ["entityTag"] = new McpToolParameter { Type = "string", Description = "Entity tag for domain=receptacle action=request.", Required = false },
                     ["additionalTag"] = new McpToolParameter { Type = "string", Description = "Additional tag for domain=receptacle action=request.", Required = false },
@@ -81,7 +81,7 @@ namespace OniMcp.Tools
                     ["dir"] = new McpToolParameter { Type = "string", Description = "Alias of direction for planning repair_line.", Required = false },
                     ["steps"] = new McpToolParameter { Type = "integer", Description = "For planning repair_line, cells to connect in direction, default 1.", Required = false },
                     ["pendingBuildId"] = new McpToolParameter { Type = "string", Description = "planning pending_build: one handle for full status or cancellation.", Required = false },
-                    ["pendingBuildIds"] = new McpToolParameter { Type = "array", Description = "planning pending_build status: 1 to 128 handle strings from pendingBuilds. Returns compact rows in input order, including unknown handles.", Required = false },
+                    ["pendingBuildIds"] = new McpToolParameter { Type = "array", Description = "planning pending_build status: 1 to 128 handle strings from pendingBuilds. Returns compact rows in input order, including unknown handles.", Items = new SchemaProperty { Type = "string" }, Required = false },
                     ["pendingBuildAction"] = new McpToolParameter { Type = "string", Description = "planning pending_build: status (default) or cancel. Cancellation uses one pendingBuildId, dryRun=false and confirm=true.", Required = false, EnumValues = new List<string> { "status", "cancel" } }
                 },
                 Handler = args =>

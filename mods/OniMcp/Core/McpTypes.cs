@@ -256,6 +256,9 @@ namespace OniMcp.Core
         [JsonProperty("enum")]
         public List<object> Enum { get; set; }
 
+        [JsonProperty("items", NullValueHandling = NullValueHandling.Ignore)]
+        public SchemaProperty Items { get; set; }
+
         [JsonProperty("properties", NullValueHandling = NullValueHandling.Ignore)]
         public Dictionary<string, SchemaProperty> Properties { get; set; }
 
