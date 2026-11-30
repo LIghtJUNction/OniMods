@@ -202,7 +202,7 @@ internal static class Program
                 });
                 Check("HTTP rejects retired protocol versions before allocating sessions", () =>
                 {
-                    foreach (string version in new[] { "2025-06-18", "2026-07-28" })
+                    foreach (string version in new[] { "2026-07-28", "2027-01-01" })
                     using (var request = new HttpRequestMessage(HttpMethod.Post, ""))
                     {
                         request.Content = new StringContent("{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"id\":105,\"params\":{\"protocolVersion\":\"" + version + "\"}}", Encoding.UTF8, "application/json");
@@ -212,14 +212,12 @@ internal static class Program
                             Assert(response.StatusCode == HttpStatusCode.BadRequest, "Retired protocol header was accepted");
                             var error = ReadJson(response)["error"];
                             Assert((int)error["code"] == -32022, "Unsupported version used the wrong error code");
-                            Assert(error["data"]["supported"].Values<string>().SequenceEqual(new[] { "2025-11-25" }),
+                            Assert(error["data"]["supported"].Values<string>().SequenceEqual(new[] { "2025-11-25", "2025-06-18" }),
                                 "Unsupported version response advertised an inactive protocol");
                         }
                     }
-                    foreach (string version in new[] { "2025-06-18", "2026-07-28" })
+                    foreach (string version in new[] { "2026-07-28", "2027-01-01" })
                     {
-                        using (var response = Post(client, "{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"id\":106,\"params\":{\"protocolVersion\":\"" + version + "\"}}"))
-                            Assert((int)ReadJson(response)["error"]["code"] == -32022, "Retired initialize version was accepted");
                         using (var response = Post(client, "{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"id\":107,\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"" + version + "\"}}}"))
                         {
                             Assert(response.StatusCode == HttpStatusCode.BadRequest, "Retired metadata route was accepted");
@@ -249,7 +247,7 @@ internal static class Program
                         "{\"method\":\"initialize\",\"id\":1,\"params\":{\"protocolVersion\":\"2025-11-25\"}}",
                         "{\"jsonrpc\":\"2.0\",\"method\":42,\"id\":1}",
                         "{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"id\":{},\"params\":{\"protocolVersion\":\"2025-11-25\"}}",
-                        "{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"id\":1,\"params\":{\"protocolVersion\":\"invalid\"}}",
+                        "{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"id\":1,\"params\":{\"protocolVersion\":\"\"}}",
                         "{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"id\":1,\"params\":{\"protocolVersion\":{}}}",
                         "{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}"
                     })
@@ -337,11 +335,13 @@ internal static class Program
         try
         {
             using (var client = new HttpClient { BaseAddress = new Uri(OniMcpOptions.Current.EndpointUrl) })
+            foreach (string version in new[] { "2025-11-25", "2025-06-18" })
             foreach (string token in new[] { null, "wrong", "regression-token" })
             using (var request = new HttpRequestMessage(HttpMethod.Post, ""))
             {
-                request.Content = new StringContent("{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"id\":110,\"params\":{\"protocolVersion\":\"2025-11-25\"}}", Encoding.UTF8, "application/json");
+                request.Content = new StringContent("{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"id\":110,\"params\":{\"protocolVersion\":\"" + version + "\"}}", Encoding.UTF8, "application/json");
                 if (token != null) request.Headers.Add("Authorization", "Bearer " + token);
+                int sessionCount = server.GetSessionSummaries().Count;
                 var work = client.SendAsync(request);
                 PumpUntil(work);
                 using (var response = work.GetAwaiter().GetResult())
@@ -349,7 +349,7 @@ internal static class Program
                     bool authorized = token == "regression-token";
                     Assert(response.StatusCode == (authorized ? HttpStatusCode.OK : HttpStatusCode.Unauthorized),
                         "Initialization bypassed token authentication");
-                    Assert(authorized ? ReadJson(response)["result"] != null : server.GetSessionSummaries().Count == 0,
+                    Assert(authorized ? ReadJson(response)["result"] != null : server.GetSessionSummaries().Count == sessionCount,
                         "Unauthorized initialization allocated state");
                 }
             }

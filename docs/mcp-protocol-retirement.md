@@ -1,7 +1,7 @@
 # MCP protocol regression coverage
 
-OniMcp supports the `2025-11-25` protocol with `initialize` and a server-issued
-`Mcp-Session-Id`. The `2026-07-28` transport has been retired.
+OniMcp supports `2025-06-18` and `2025-11-25` with `initialize` and a server-issued
+`Mcp-Session-Id`. Tasks require `2025-11-25`. The `2026-07-28` transport has been retired.
 
 ## Executable checks
 
@@ -13,8 +13,9 @@ server and main-thread bridge, with game APIs supplied by host doubles.
 | --- | --- |
 | Discovery | Supported tool discovery succeeds; retired discovery is rejected. |
 | Headers | Retired protocol headers and metadata are rejected; forged sessions and foreign origins allocate no sessions. |
-| Protocol | Unsupported versions fail before JSON parsing; supported initialization, JSON-RPC errors and tool dispatch remain correct. |
+| Protocol | Unsupported version headers fail before JSON parsing; supported initialization, JSON-RPC errors and tool dispatch remain correct. |
 | Resources | Retired reads/listing perform no resource or catalog reads; supported reads preserve contents and missing-resource errors. |
+| June compatibility | June initializes and can list and call tools and read resources. Unsupported body versions negotiate November. Task capabilities and methods are restricted to November sessions. |
 
 The rejection assertions check HTTP status, JSON-RPC error data, supported
 versions, tool calls, resource/catalog reads and session counts. Run them with:

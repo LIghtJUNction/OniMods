@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 2026-11-30 — 0.2.12
+
+- 恢复 MCP 2025-06-18 会话的工具和资源访问，修复 Codex CLI 0.172.0 初始化失败。Tasks 仅在 2025-11-25 会话中可用。见 [#588](https://github.com/LIghtJUNction/OniMods/issues/588)。
+- Restore tool and resource access for MCP 2025-06-18 clients, including Codex CLI 0.172.0. MCP Tasks are available to 2025-11-25 sessions.
+
 ## 2026-11-27 — 0.2.11
 
 - 在天然地块上规划地板或建筑时，一次地图编辑即可安排挖掘和后续建造。回执中的 `pendingStatusRead` 可以直接交给 `world_editor`，一次查询最多 128 项，查看各格坐标、状态和当前阻塞原因。

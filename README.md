@@ -8,7 +8,7 @@
   <p>Rust developer tooling · .NET mods · MCP colony operations · performance and multiplayer experiments</p>
 
   [![License](https://img.shields.io/badge/license-AUL%201.0--draft.1-5663a8?style=flat-square)](LICENSE)
-  [![Stars](https://img.shields.io/github/stars/LIghtJUNction/OniMods?style=flat-square)](https://github.com/LIghtJUNction/OniMods/stargazers)
+  [![Stars](https://img.shields.io/github/stars/LIghtJUNction/OniMods?style=flat-square)](https://github.com/LIghtJUNction/OniMods)
   [![Issues](https://img.shields.io/github/issues/LIghtJUNction/OniMods?style=flat-square)](https://github.com/LIghtJUNction/OniMods/issues)
   [![Last commit](https://img.shields.io/github/last-commit/LIghtJUNction/OniMods?style=flat-square)](https://github.com/LIghtJUNction/OniMods/commits/main)
 
@@ -29,7 +29,7 @@
 
 > **Test attribution: The screenshots below are from a video of someone else's OniMcp test, not a test by the project author.**
 
-[![GPT operating an Oxygen Not Included colony through OniMcp](docs/images/gpt-oni-demo/colony-overview.jpg)](https://b23.tv/isOd72t)
+[![GPT operating an Oxygen Not Included colony through OniMcp](docs/images/gpt-oni-demo/colony-overview.jpg)](https://www.bilibili.com/video/BV1StHe6qESd/)
 
 The linked gameplay demo shows an MCP client reading colony state and issuing bounded operations for construction and farming. It is a real integration run, including the failures encountered along the way—not a scripted product animation.
 

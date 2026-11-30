@@ -128,7 +128,12 @@ namespace OniMcp.Tools
         public static List<McpToolInfo> GetToolInfos()
         {
             return new[] { "server_control", "world_editor", "navigation_control", "building_control", "game_control", "orders_control", "benchmark" }
-                .Select(name => new McpToolInfo { Name = name, InputSchema = new InputSchema() }).ToList();
+                .Select(name => new McpToolInfo
+                {
+                    Name = name,
+                    InputSchema = new InputSchema(),
+                    Execution = new ToolExecution { TaskSupport = "optional" }
+                }).ToList();
         }
 
         public static CallToolResult CallTool(string name, JObject arguments)

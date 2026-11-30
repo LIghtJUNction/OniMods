@@ -47,11 +47,11 @@
 
 > **测试来源：以下截图取自其他人测试 OniMcp 的视频，并非本项目作者本人测试。**
 
-[我把《缺氧》交给 GPT，这三个小人能活下来吗？-哔哩哔哩](https://b23.tv/isOd72t)
+[我把《缺氧》交给 GPT，这三个小人能活下来吗？-哔哩哔哩](https://www.bilibili.com/video/BV1StHe6qESd/)
 
 让 GPT 通过 OniMcp 操作缺氧殖民地，看看它如何建造、种植，以及过程中遇到的问题。以下截图均取自视频，展示这次实验的实际过程。
 
-[![视频 03:05：GPT 操作后的殖民地全景](docs/images/gpt-oni-demo/colony-overview.jpg)](https://b23.tv/isOd72t)
+[![视频 03:05：GPT 操作后的殖民地全景](docs/images/gpt-oni-demo/colony-overview.jpg)](https://www.bilibili.com/video/BV1StHe6qESd/)
 
 | 读取状态、下达操作 · 00:18 | 建造与挖掘过程 · 02:10 |
 | --- | --- |
@@ -102,7 +102,7 @@
 
 它目前更适合作为“半自动操作助手”。复杂世界规划、长期自治游玩和高质量决策仍然需要人工监督。
 
-相关 AI Skill 实现参考：[zhuiyun.skill](https://github.com/LIghtJUNction/zhuiyun.skill)
+相关 AI Skill 实现参考：`zhuiyun.skill`
 
 </details>
 

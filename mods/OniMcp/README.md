@@ -16,7 +16,7 @@ OniMcp 把正在运行的《缺氧》开放为本地 MCP 服务，让支持 MCP 
 2. 将 MCP 客户端连接到 `http://localhost:8788/mcp/`。浏览器状态入口是 `http://localhost:8788/`。
 3. 先发现当前会话的工具与资源，再读取状态。殖民地数据需要已经载入存档；地图准备好后才能读取殖民地数据。
 
-服务使用 MCP `2025-11-25`：先 `initialize`，后续会话请求携带服务返回的 `Mcp-Session-Id` 和 `Mcp-Protocol-Version: 2025-11-25`。正常 MCP 客户端应完成这些步骤。具体连接配置见[客户端接入指南](../../docs/api-developer-guide.md)。
+服务支持 MCP `2025-06-18` 和 `2025-11-25` 的工具及资源访问。先发送 `initialize`，后续请求携带服务返回的 `Mcp-Session-Id` 和协商得到的 `Mcp-Protocol-Version`。Tasks 仅对 `2025-11-25` 会话开放。正常 MCP 客户端应完成这些步骤。具体连接配置见[客户端接入指南](https://github.com/LIghtJUNction/OniMods/blob/main/docs/api-developer-guide.md)。
 
 ## 先读，再决定做什么
 
@@ -52,23 +52,23 @@ OniMcp 把正在运行的《缺氧》开放为本地 MCP 服务，让支持 MCP 
 
 默认监听本机，`AuthEnabled=false`。如果改为非回环地址，必须启用认证；缺少认证时服务拒绝这种监听配置。Bearer token 负责访问认证，不会加密传输。跨机器使用应通过你配置的 VPN 或 TLS 反向代理，后端保留回环监听。
 
-设置文件为 `OniMcpConfig.json`，配置项与加载逻辑见[实现](ModInfo.cs)。修改后按选项中的重启服务操作或重启游戏。客户端对读档、重启和大范围世界修改应先说明操作范围并征得用户同意。
+设置文件为 `OniMcpConfig.json`，配置项与加载逻辑见[实现](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/ModInfo.cs)。修改后按选项中的重启服务操作或重启游戏。客户端对读档、重启和大范围世界修改应先说明操作范围并征得用户同意。
 
 ## 验证范围
 
 本轮已在 U60 实机检查公开七入口发现、当前状态 JSON 和格子读取；独立宿主覆盖了协议校验、后台任务响应及公开续读路由。当前状态与公开读取提示的定向宿主回归通过 50 个断言，但宿主中的游戏处理器使用替身。
 
-最新六处后续提示修正已提交，实机复查尚待完成。其余工具、第三方客户端及长时间自主游玩仍需分别验收；游戏帧率需另行实测。细节见[更新记录](CHANGELOG.md)、[协议兼容说明](../../docs/mcp-protocol-retirement.md)和[接口核验脚本](../../scripts/verify_onimcp_tool_surface.py)。
+最新六处后续提示修正已提交，实机复查尚待完成。其余工具、第三方客户端及长时间自主游玩仍需分别验收；游戏帧率需另行实测。细节见[更新记录](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md)、[协议兼容说明](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md)和[接口核验脚本](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py)。
 
 ## 演示与反馈
 
 以下为仓库保留的历史演示图，展示的是历史操作场景：
 
-![MCP 工作流历史演示](../../docs/images/gpt-oni-demo/mcp-workflow.jpg)
+![MCP 工作流历史演示](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/mcp-workflow.jpg)
 
-![殖民地建造历史演示](../../docs/images/gpt-oni-demo/colony-building.jpg)
+![殖民地建造历史演示](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-building.jpg)
 
-![殖民地总览历史演示](../../docs/images/gpt-oni-demo/colony-overview.jpg)
+![殖民地总览历史演示](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-overview.jpg)
 
 反馈请附游戏版本、Mod 版本、调用参数、错误返回和最小复现步骤，并移除日志中的令牌、私人地址及其他账号信息。[提交问题](https://github.com/LIghtJUNction/OniMods/issues)。
 

@@ -138,7 +138,7 @@ namespace OniMcp.Server
                 response.Headers["Mcp-Session-Id"] = sessionId;
         }
 
-        private string EnsureSession(HttpListenerResponse response, string sessionId)
+        private string EnsureSession(HttpListenerResponse response, string sessionId, string protocolVersion)
         {
             List<McpSession> prunedSessions = null;
             bool capacityExceeded = false;
@@ -162,7 +162,7 @@ namespace OniMcp.Server
                             Id = sessionId,
                             CreatedAt = now,
                             LastActivityAt = now,
-                            ProtocolVersion = CurrentProtocolVersion
+                            ProtocolVersion = protocolVersion
                         };
                     }
                 }
@@ -226,7 +226,7 @@ namespace OniMcp.Server
                             ["clientInfo"] = session.ClientInfo,
                             ["supportsSampling"] = capabilities?.Sampling != null,
                             ["supportsElicitation"] = capabilities?.Elicitation != null,
-                            ["supportsTasks"] = capabilities?.Tasks != null,
+                            ["supportsTasks"] = session.ProtocolVersion == CurrentProtocolVersion && capabilities?.Tasks != null,
                             ["sseConnections"] = session.SseConnections,
                             ["queuedClientMessages"] = session.QueuedOutboundCount,
                             ["capabilities"] = capabilities

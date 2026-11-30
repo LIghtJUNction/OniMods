@@ -20,6 +20,7 @@ using OniMcp.Tools;
 internal static class RetiredProtocolRegression
 {
     private const string Current = "2025-11-25";
+    private const string June = "2025-06-18";
     private const string Retired = "2026-07-28";
 
     internal static void Run()
@@ -28,6 +29,7 @@ internal static class RetiredProtocolRegression
         RunScenario(VerifyHeaders);
         RunScenario(VerifyProtocol);
         RunScenario(VerifyResources);
+        RunScenario(VerifyJuneCompatibility);
     }
 
     private static void RunScenario(Action<HttpClient, JlibDispatcher, McpHttpServer> verify)
@@ -152,7 +154,7 @@ internal static class RetiredProtocolRegression
 
     private static void VerifyProtocol(HttpClient client, JlibDispatcher bridge, McpHttpServer server)
     {
-        foreach (string invalidVersion in new[] { Retired, "2025-06-18", "2027-01-01" })
+        foreach (string invalidVersion in new[] { Retired, "2027-01-01" })
             AssertRetired(client, bridge, server, "initialize", "{broken json",
                 invalidVersion, null);
 
@@ -259,6 +261,61 @@ internal static class RetiredProtocolRegression
         }
     }
 
+    private static void VerifyJuneCompatibility(HttpClient client, JlibDispatcher bridge, McpHttpServer server)
+    {
+        string juneSession = Initialize(client, bridge, server, June, June, sendHeader: false);
+        string novemberSession = Initialize(client, bridge, server, Retired, Current, sendHeader: false);
+        Require(juneSession != novemberSession, "Version negotiation reused a session");
+
+        foreach (var session in new[] { (Id: juneSession, Version: June), (Id: novemberSession, Version: Current) })
+        {
+            using (var response = Post(client, bridge, Rpc("tools/list", 6001, new JObject()),
+                session.Version, session.Id))
+            {
+                var benchmark = ((JArray)Json(response)["result"]["tools"])
+                    .Single(tool => (string)tool["name"] == "benchmark");
+                Require((string)benchmark["execution"]?["taskSupport"] ==
+                    (session.Version == Current ? "optional" : null),
+                    "Tool execution capability leaked across sessions");
+            }
+        }
+
+        using (var mismatch = Post(client, bridge, Rpc("tasks/list", 6002, new JObject()),
+            Current, juneSession))
+            Require(mismatch.StatusCode == HttpStatusCode.BadRequest, "A version header upgraded the June session");
+
+        using (var reinitialize = Post(client, bridge,
+            Rpc("initialize", 6008, new JObject { ["protocolVersion"] = Current }), Current, juneSession))
+            Require(reinitialize.StatusCode == HttpStatusCode.BadRequest, "Reinitialization upgraded the June session");
+
+        foreach (string method in new[] { "tasks/list", "tasks/get", "tasks/result", "tasks/cancel" })
+        {
+            using (var response = Post(client, bridge, Rpc(method, 6003, new JObject { ["taskId"] = "test" }),
+                June, juneSession))
+                Require((int)Json(response)["error"]["code"] == McpErrorCode.MethodNotFound,
+                    "June session exposed " + method);
+        }
+
+        var args = new JObject { ["name"] = "benchmark", ["task"] = new JObject() };
+        int calls = OniToolRegistry.Calls;
+        using (var response = Post(client, bridge, Rpc("tools/call", 6004, args), June, juneSession))
+            Require((int)Json(response)["error"]["code"] == McpErrorCode.InvalidParams,
+                "June session accepted task augmentation");
+        Require(OniToolRegistry.Calls == calls, "Rejected task request invoked a tool");
+        args.Remove("task");
+        using (var response = Post(client, bridge, Rpc("tools/call", 6005, args), June, juneSession))
+            Require(Json(response)["result"] != null, "June session could not call a tool");
+        Require(OniToolRegistry.Calls == calls + 1, "June tool call did not dispatch exactly once");
+
+        using (var response = Post(client, bridge,
+            Rpc("resources/read", 6006, new JObject { ["uri"] = "oni://test" }), June, juneSession))
+            Require((string)Json(response)["result"]?["contents"]?[0]?["text"] == "test",
+                "June session could not read a resource");
+
+        using (var response = Post(client, bridge, Rpc("tasks/list", 6007, new JObject()), Current, novemberSession))
+            Require(Json(response)["result"]?["tasks"] is JArray, "November session lost task access");
+    }
+
     private static void AssertRetired(HttpClient client, JlibDispatcher bridge,
         McpHttpServer server, string method, string body, string version,
         Dictionary<string, string> headers)
@@ -280,7 +337,7 @@ internal static class RetiredProtocolRegression
             Require((string)json["error"]["data"]["requested"] == (version ?? Retired),
                 "Rejected protocol identifier disappeared");
             var supported = json["error"]["data"]["supported"] as JArray;
-            Require(supported != null && supported.Values<string>().SequenceEqual(new[] { Current }),
+            Require(supported != null && supported.Values<string>().SequenceEqual(new[] { Current, June }),
                 "Retired request advertised unsupported protocols");
             Require(!response.Headers.Contains("Mcp-Session-Id"),
                 "Retired request allocated a legacy session header");
@@ -292,23 +349,35 @@ internal static class RetiredProtocolRegression
             "Rejected retired request dispatched a tool, read a resource or allocated a session: " + method);
     }
 
-    private static string Initialize(HttpClient client, JlibDispatcher bridge, McpHttpServer server)
+    private static string Initialize(HttpClient client, JlibDispatcher bridge, McpHttpServer server,
+        string requested = Current, string negotiated = Current, bool sendHeader = true)
     {
         using (var response = Post(client, bridge,
-            Rpc("initialize", 9001, new JObject { ["protocolVersion"] = Current }),
-            Current, null))
+            Rpc("initialize", 9001, new JObject
+            {
+                ["protocolVersion"] = requested,
+                ["capabilities"] = new JObject(),
+                ["clientInfo"] = new JObject { ["name"] = "version-check", ["version"] = "1.0" }
+            }), sendHeader ? requested : null))
         {
             Require(response.StatusCode == HttpStatusCode.OK,
                 "Current initialize returned an unsuccessful HTTP status");
             JObject json = Json(response);
-            Require((string)json["result"]?["protocolVersion"] == Current,
-                "Current initialize negotiated a retired protocol");
+            Require((string)json["result"]?["protocolVersion"] == negotiated
+                && response.Headers.GetValues("Mcp-Protocol-Version").Single() == negotiated,
+                "Initialize returned the wrong negotiated protocol");
+            var capabilities = json["result"]["capabilities"];
+            Require(capabilities["tools"] != null && capabilities["resources"] != null,
+                "Initialize omitted basic capabilities");
+            Require((capabilities["tasks"] != null) == (negotiated == Current),
+                "Initialize advertised the wrong task capability");
             Require((string)json["result"]?["serverInfo"]?["name"] == "OniMcp",
                 "Current server identity was lost");
             Require(response.Headers.Contains("Mcp-Session-Id"),
                 "Current initialize did not allocate a session");
             string session = response.Headers.GetValues("Mcp-Session-Id").Single();
-            Require(server.GetSessionSummaries().Any(s => (string)s["id"] == session),
+            Require(server.GetSessionSummaries().Any(s => (string)s["id"] == session
+                && (string)s["protocolVersion"] == negotiated),
                 "Initialized session was not registered");
             return session;
         }

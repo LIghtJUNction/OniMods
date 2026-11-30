@@ -16,7 +16,7 @@ A single map edit can queue excavation and construction on natural terrain. Pass
 2. Connect your MCP client to `http://localhost:8788/mcp/`. The browser status page is `http://localhost:8788/`.
 3. Discover this session's tools and resources before reading state. Colony data requires a loaded save; a service responding in the main menu does not mean a map is ready.
 
-The service supports MCP `2025-11-25`. Call `initialize`, then send the returned `Mcp-Session-Id` and `Mcp-Protocol-Version: 2025-11-25` on session requests. A conforming MCP client should handle this exchange. See the [client integration guide](../../docs/api-developer-guide.md).
+The service supports MCP `2025-06-18` and `2025-11-25` for tool and resource access. Call `initialize`, then send the returned `Mcp-Session-Id` and negotiated `Mcp-Protocol-Version` on session requests. Tasks require a `2025-11-25` session. A conforming MCP client should handle this exchange. See the [client integration guide](https://github.com/LIghtJUNction/OniMods/blob/main/docs/api-developer-guide.md).
 
 ## Read first, then choose an action
 
@@ -52,23 +52,23 @@ Pressure and volume fractions have separate availability fields. The current Oni
 
 The default listener is local, with `AuthEnabled=false`. A non-loopback listener requires authentication; the service rejects that configuration without it. A Bearer token authenticates access but does not encrypt traffic. For remote access, use a VPN or TLS reverse proxy you configure, retaining a loopback backend.
 
-Settings are in `OniMcpConfig.json`; see the [implementation](ModInfo.cs) for configuration and precedence. Restart the service through its options or restart the game after changes. A client should explain and obtain user approval for loading saves, restarting, or making large world changes.
+Settings are in `OniMcpConfig.json`; see the [implementation](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/ModInfo.cs) for configuration and precedence. Restart the service through its options or restart the game after changes. A client should explain and obtain user approval for loading saves, restarting, or making large world changes.
 
 ## Validation scope
 
 This iteration checked discovery of the seven public tools, current-state JSON and cell reads in a U60 game. Separate hosts exercise protocol validation, background task responses and public continuation routing. The focused current-state/public-read regression passed 50 assertions, with game handlers stubbed.
 
-The latest six follow-up hint corrections are committed; their game recheck remains pending. These checks do not validate every tool, every third-party client or long autonomous campaigns, and do not establish an FPS improvement. See the [changelog](CHANGELOG.md), [protocol compatibility record](../../docs/mcp-protocol-retirement.md) and [interface verification script](../../scripts/verify_onimcp_tool_surface.py).
+The latest six follow-up hint corrections are committed; their game recheck remains pending. These checks do not validate every tool, every third-party client or long autonomous campaigns, and do not establish an FPS improvement. See the [changelog](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md), [protocol compatibility record](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md) and [interface verification script](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py).
 
 ## Demonstrations and feedback
 
 These retained images show historical repository demonstrations, not this iteration's U60 acceptance run.
 
-![Historical MCP workflow](../../docs/images/gpt-oni-demo/mcp-workflow.jpg)
+![Historical MCP workflow](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/mcp-workflow.jpg)
 
-![Historical colony building](../../docs/images/gpt-oni-demo/colony-building.jpg)
+![Historical colony building](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-building.jpg)
 
-![Historical colony overview](../../docs/images/gpt-oni-demo/colony-overview.jpg)
+![Historical colony overview](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-overview.jpg)
 
 Please include the game/mod versions, request arguments, error response and a minimal reproduction in an [issue](https://github.com/LIghtJUNction/OniMods/issues). Remove tokens, private addresses and account details from logs.
 

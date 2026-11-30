@@ -22,14 +22,11 @@ namespace OniMcp.Server
                     return parameterError;
                 switch (request.Method)
                 {
-                    case "initialize":
-                        return HandleInitialize(request.Id, request.Params?.ToObject<InitializeParams>(), sessionId);
-
                     case "notifications/initialized":
                         return null;
 
                     case "tools/list":
-                        return new ListToolsResult { Tools = OniToolRegistry.GetToolInfos() };
+                        return ListTools(sessionId);
 
                     case "tools/call":
                         var callParams = request.Params?.ToObject<CallToolParams>();
@@ -66,11 +63,12 @@ namespace OniMcp.Server
             }
         }
 
+        private const string JuneProtocolVersion = "2025-06-18";
         private const string CurrentProtocolVersion = "2025-11-25";
 
         private const int LegacyResourceNotFoundErrorCode = -32002;
 
-        private static readonly string[] SupportedProtocolVersions = { CurrentProtocolVersion };
+        private static readonly string[] SupportedProtocolVersions = { CurrentProtocolVersion, JuneProtocolVersion };
 
         private static bool IsSupportedProtocolVersion(string protocolVersion)
         {
@@ -83,24 +81,35 @@ namespace OniMcp.Server
                 $"Unsupported protocol version: {requestedVersion}", new JObject
                 {
                     ["requested"] = requestedVersion,
-                    ["supported"] = new JArray(CurrentProtocolVersion)
+                    ["supported"] = new JArray(SupportedProtocolVersions)
                 });
         }
 
-        private object HandleInitialize(object id, InitializeParams @params, string sessionId)
+        private bool SessionSupportsTasks(string sessionId)
         {
-            string clientVersion = @params?.ProtocolVersion;
-            if (string.IsNullOrEmpty(clientVersion))
+            lock (_sessionLock)
             {
-                return JsonRpcResponse.MakeError(id, McpErrorCode.InvalidParams, "Missing initialize.protocolVersion");
+                return sessionId != null && _sessions.TryGetValue(sessionId, out var session)
+                    && session.ProtocolVersion == CurrentProtocolVersion;
             }
+        }
 
-            if (!IsSupportedProtocolVersion(clientVersion))
+        private ListToolsResult ListTools(string sessionId)
+        {
+            return new ListToolsResult
             {
-                return UnsupportedProtocolVersion(id, clientVersion);
-            }
+                Tools = SessionSupportsTasks(sessionId) ? _toolManifest : _toolManifest
+                    .Select(tool => new McpToolInfo
+                    {
+                        Name = tool.Name,
+                        Description = tool.Description,
+                        InputSchema = tool.InputSchema
+                    }).ToList()
+            };
+        }
 
-            string negotiatedVersion = clientVersion;
+        private object HandleInitialize(InitializeParams @params, string sessionId, string negotiatedVersion)
+        {
             if (!string.IsNullOrEmpty(sessionId))
             {
                 lock (_sessionLock)
@@ -108,7 +117,6 @@ namespace OniMcp.Server
                     McpSession session;
                     if (_sessions.TryGetValue(sessionId, out session))
                     {
-                        session.ProtocolVersion = negotiatedVersion;
                         session.ClientInfo = @params?.ClientInfo;
                         session.Capabilities = @params?.Capabilities;
                     }
@@ -122,7 +130,7 @@ namespace OniMcp.Server
                 {
                     Tools = new ToolsCapability { ListChanged = false },
                     Resources = new ResourcesCapability { Subscribe = false, ListChanged = false },
-                    Tasks = new TasksCapability
+                    Tasks = negotiatedVersion == CurrentProtocolVersion ? new TasksCapability
                     {
                         Requests = new JObject
                         {
@@ -131,7 +139,7 @@ namespace OniMcp.Server
                                 ["call"] = new JObject()
                             }
                         }
-                    },
+                    } : null,
                     Experimental = new JObject
                     {
                         ["streamableHttpSse"] = new JObject(),

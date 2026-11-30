@@ -5,15 +5,15 @@
 ## 快速开始
 
 - MCP 地址: `http://localhost:8788/mcp/`
-- 支持协议: `2025-11-25`，使用 `initialize` 和服务端签发的 `Mcp-Session-Id`
+- 支持协议为 `2025-06-18` 和 `2025-11-25`，使用 `initialize` 和服务端签发的 `Mcp-Session-Id`
 - Public tools: 7 entrypoints: `benchmark`, `world_editor`, `game_control`, `navigation_control`, `building_control`, `orders_control`, `server_control`
 - 旧聚合入口: 仅作为虚拟文件工作流的内部操作，不再注册为 MCP 工具
 - `coordinate_control` 不属于当前公开运行时；普通聚合工具拒绝 raw coordinates
 - Tool descriptions: default-public tool descriptions and parameter descriptions are in English
 
-客户端先以 `2025-11-25` 调用 `initialize`，读取响应中的 `Mcp-Session-Id`。后续会话请求携带该 ID 和 `Mcp-Protocol-Version: 2025-11-25`，再调用 `tools/list` 获取当前工具清单。
+客户端先调用 `initialize`，读取响应中的 `Mcp-Session-Id` 和协商版本。后续会话请求携带该 ID 和对应的 `Mcp-Protocol-Version`，再调用 `tools/list` 获取当前工具清单。Tasks 仅对 `2025-11-25` 会话开放。
 
-`2026-07-28` 无会话路径、`server/discover` 以及 `2025-06-18` 已退出支持范围。历史资料见 [协议回归与历史来源](mcp-protocol-retirement.md)。
+`2026-07-28` 无会话路径和 `server/discover` 已退出支持范围。历史资料见 [协议回归与历史来源](mcp-protocol-retirement.md)。
 
 ## 定位与执行原则
 

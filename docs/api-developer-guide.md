@@ -52,9 +52,9 @@ Claude Desktop / Cursor 的示例配置:
 
 ### 3. 协议协商
 
-OniMcp 当前支持 MCP `2025-11-25`。客户端先发送 `initialize`，读取服务端签发的 `Mcp-Session-Id`，再使用该会话调用工具和读取资源。
+OniMcp 支持 MCP `2025-06-18` 和 `2025-11-25` 的工具和资源访问。客户端先发送 `initialize`，保存服务端签发的 `Mcp-Session-Id` 和协商版本。客户端提议的版本受支持时，服务端返回该版本，否则返回 `2025-11-25`。Tasks 仅对 `2025-11-25` 会话开放。
 
-`2026-07-28` 无会话协议及 `server/discover` 已停用；`2025-06-18` 也已退出支持列表。旧记录见 [协议回归与历史来源](mcp-protocol-retirement.md)。
+`2026-07-28` 无会话协议及 `server/discover` 已停用。旧记录见 [协议回归与历史来源](mcp-protocol-retirement.md)。
 
 初始化示例会打印响应头，便于读取会话 ID：
 
@@ -143,7 +143,7 @@ curl -sS -X POST http://localhost:8788/mcp/ \
   }'
 ```
 
-后续请求沿用初始化返回的 `Mcp-Session-Id` 和 `Mcp-Protocol-Version: 2025-11-25`。工具清单以当前会话的 `tools/list` 结果为准。
+后续请求沿用初始化返回的 `Mcp-Session-Id` 和协商版本。工具清单以当前会话的 `tools/list` 结果为准。
 
 ### 搜索工具
 
@@ -327,7 +327,7 @@ mods/OniMcp/
 
 ## 客户端兼容建议
 
-- 客户端使用 `2025-11-25` 完成 `initialize`，保存服务端签发的 `Mcp-Session-Id`，并通过当前会话的 `tools/list` 发现可用工具。
+- 客户端使用受支持的版本完成 `initialize`，保存服务端签发的 `Mcp-Session-Id`，并通过当前会话的 `tools/list` 发现可用工具。
 - 不要硬编码旧版细粒度工具列表。
 - Do not pass coordinates to ordinary tools. Exact orders use `/active/ops/orders.md`; exact construction edits map tokens in `/active/map/viewport.md`. Ignore hidden coordinate compatibility entries.
 - 先读取 manifest，再按 `domain/action` 组织调用。

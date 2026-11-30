@@ -16,8 +16,8 @@ DOCUMENTS = (
 )
 
 
-def validate_document(text: str, version: str) -> None:
-    for required in (version, "initialize", "Mcp-Session-Id"):
+def validate_document(text: str, current: str, june: str) -> None:
+    for required in (current, "initialize", "Mcp-Session-Id"):
         if required not in text:
             raise ValueError(f"missing supported session guidance: {required}")
 
@@ -28,7 +28,7 @@ def validate_document(text: str, version: str) -> None:
         versions += re.findall(
             r'"(?:io\.modelcontextprotocol/)?protocolVersion"\s*:\s*"([^"]+)"', example
         )
-        if any(value != version for value in versions):
+        if any(value not in (current, june) for value in versions):
             raise ValueError(f"example uses an unsupported protocol: {versions}")
         if re.search(r'"method"\s*:\s*"server/discover"', example):
             raise ValueError("example invokes retired server/discover")
@@ -38,17 +38,18 @@ def main() -> int:
     try:
         source = PROTOCOL_SOURCE.read_text(encoding="utf-8")
         version = re.search(r'CurrentProtocolVersion\s*=\s*"([^"]+)"', source)
-        if version is None:
+        june = re.search(r'JuneProtocolVersion\s*=\s*"([^"]+)"', source)
+        if version is None or june is None:
             raise ValueError("supported protocol version is missing from the server")
         for path in DOCUMENTS:
             try:
-                validate_document(path.read_text(encoding="utf-8"), version.group(1))
+                validate_document(path.read_text(encoding="utf-8"), version.group(1), june.group(1))
             except ValueError as error:
                 raise ValueError(f"{path.relative_to(ROOT)}: {error}") from error
     except (OSError, ValueError) as error:
         print(f"FAIL: {error}", file=sys.stderr)
         return 1
-    print(f"OK: public examples use the supported {version.group(1)} session protocol")
+    print(f"OK: public examples use supported session protocols {version.group(1)} and {june.group(1)}")
     return 0
 
 

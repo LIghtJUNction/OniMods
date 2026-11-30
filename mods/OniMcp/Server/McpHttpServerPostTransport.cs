@@ -147,15 +147,11 @@ namespace OniMcp.Server
             bool isNotification = rawMessage.Property("id") == null;
             bool isPingRequest = rpcRequest.Method == "ping" && !isNotification;
             var initializeVersion = rpcRequest.Params?["protocolVersion"];
-            if (isInitialize && (isNotification || initializeVersion?.Type != JTokenType.String))
+            if (isInitialize && (isNotification || initializeVersion?.Type != JTokenType.String
+                || string.IsNullOrWhiteSpace((string)initializeVersion)))
             {
                 SendJson(response, JsonRpcResponse.MakeError(rpcRequest.Id, McpErrorCode.InvalidParams,
                     "initialize requires a request id and a protocolVersion string"), 200);
-                return;
-            }
-            if (isInitialize && !IsSupportedProtocolVersion((string)initializeVersion))
-            {
-                SendJson(response, UnsupportedProtocolVersion(rpcRequest.Id, (string)initializeVersion), 200);
                 return;
             }
             if (!isInitialize)
@@ -180,6 +176,13 @@ namespace OniMcp.Server
             }
 
             var parameterError = ValidateMethodParameters(rpcRequest);
+            if (IsTaskMetadataMethod(rpcRequest.Method) && !SessionSupportsTasks(sessionId))
+                parameterError = JsonRpcResponse.MakeError(rpcRequest.Id, McpErrorCode.MethodNotFound,
+                    "Task methods require MCP " + CurrentProtocolVersion);
+            else if (rpcRequest.Method == "tools/call" && rpcRequest.Params?["task"] is JObject
+                && !SessionSupportsTasks(sessionId))
+                parameterError = JsonRpcResponse.MakeError(rpcRequest.Id, McpErrorCode.InvalidParams,
+                    "Task-augmented tool calls require MCP " + CurrentProtocolVersion);
             // Task state is guarded by _taskLock and has no Unity dependency.
             // Keep errors and task inspection/cancellation responsive even when
             // every gameplay admission slot is occupied or the game is loading.
@@ -204,9 +207,13 @@ namespace OniMcp.Server
             if (!TryAcquireMainThreadHttpAdmission(response, rpcRequest.Id, sessionId, out admission))
                 return;
 
+            string negotiatedVersion = null;
             if (isInitialize)
             {
-                sessionId = EnsureSession(response, sessionId);
+                string requestedVersion = (string)initializeVersion;
+                negotiatedVersion = IsSupportedProtocolVersion(requestedVersion)
+                    ? requestedVersion : CurrentProtocolVersion;
+                sessionId = EnsureSession(response, sessionId, negotiatedVersion);
                 if (sessionId == null)
                 {
                     admission.Release();
@@ -233,8 +240,8 @@ namespace OniMcp.Server
                     else
                     {
                         object metadata = isInitialize
-                            ? HandleInitialize(rpcRequest.Id, rpcRequest.Params?.ToObject<InitializeParams>(), sessionId)
-                            : new ListToolsResult { Tools = _toolManifest };
+                            ? HandleInitialize(rpcRequest.Params?.ToObject<InitializeParams>(), sessionId, negotiatedVersion)
+                            : ListTools(sessionId);
                         SendPostResponse(response, rpcRequest.Id, metadata, null, sessionId);
                     }
                 }
