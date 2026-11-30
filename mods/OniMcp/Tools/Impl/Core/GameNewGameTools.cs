@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Klei.CustomSettings;
 using Newtonsoft.Json.Linq;
@@ -12,10 +13,22 @@ namespace OniMcp.Tools
 {
     internal static class GameNewGameTools
     {
+        private static readonly ConditionalWeakTable<CharacterContainer, RerollChoice> Rerolls =
+            new ConditionalWeakTable<CharacterContainer, RerollChoice>();
+
+        private sealed class RerollChoice
+        {
+            internal MinionSelectScreen Screen;
+            internal MinionStartingStats Candidate;
+            internal int Slot;
+            internal string Id;
+        }
+
         private sealed class Choice
         {
             internal string Id;
             internal bool Enabled;
+            internal int? RerollSlot;
             internal System.Action Click;
         }
 
@@ -59,7 +72,7 @@ namespace OniMcp.Tools
             if (!ToolUtil.GetBool(args, "confirm", false))
                 return CallToolResult.Error("confirm=true is required");
 
-            if (stage == "characters" && !NewGamePauseWatcher.Begin(Game.Instance))
+            if (stage == "characters" && choice.Id == "embark" && !NewGamePauseWatcher.Begin(Game.Instance))
                 return CallToolResult.Error("New-game pause guard is unavailable or already active; no Embark was submitted");
             choice.Click();
             return Scheduled(stage, choice.Id);
@@ -113,7 +126,12 @@ namespace OniMcp.Tools
                 AddButton(result, "generate_world", Field<KButton>(screen, "launchButton"));
             else if (screen is MinionSelectScreen crew && crew.IsStarterMinion
                 && Game.Instance != null && !Game.Instance.baseAlreadyCreated)
+            {
                 AddButton(result, "embark", Field<KButton>(crew, "proceedButton"));
+                var candidates = Crew(crew);
+                for (int i = 0; i < candidates.Count; i++)
+                    AddReroll(result, crew, candidates[i], i);
+            }
             return result;
         }
 
@@ -153,6 +171,37 @@ namespace OniMcp.Tools
             var containers = Field<IList>(screen, "containers");
             return containers == null ? new List<CharacterContainer>()
                 : containers.OfType<CharacterContainer>().ToList();
+        }
+
+        private static void AddReroll(
+            List<Choice> choices, MinionSelectScreen screen, CharacterContainer card, int slot)
+        {
+            var candidate = card.Stats;
+            var button = Field<KButton>(card, "reshuffleButton");
+            if (candidate?.IsValid != true || !Usable(button))
+                return;
+
+            var reroll = Rerolls.GetValue(card, _ => new RerollChoice());
+            if (!ReferenceEquals(reroll.Screen, screen) || !ReferenceEquals(reroll.Candidate, candidate)
+                || reroll.Slot != slot || reroll.Id == null)
+            {
+                reroll.Screen = screen;
+                reroll.Candidate = candidate;
+                reroll.Slot = slot;
+                reroll.Id = $"reroll_slot_{slot}_{Guid.NewGuid():N}";
+            }
+            choices.Add(new Choice
+            {
+                Id = reroll.Id,
+                Enabled = button.isInteractable,
+                RerollSlot = slot,
+                Click = () =>
+                {
+                    // Retire the advertised choice even if the native click throws or leaves the card unchanged.
+                    reroll.Id = null;
+                    button.SignalClick(KKeyCode.Mouse0);
+                }
+            });
         }
 
         private static bool StarterCrewReady(MinionSelectScreen screen)
@@ -200,8 +249,24 @@ namespace OniMcp.Tools
             }
             if (screen is MinionSelectScreen crew)
             {
-                result["startingCandidates"] = Crew(crew).Count;
+                var candidates = Crew(crew);
+                result["startingCandidates"] = candidates.Count;
                 result["crewReady"] = StarterCrewReady(crew);
+                var listedCandidates = new JArray();
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    var stats = candidates[i].Stats;
+                    if (stats?.IsValid != true)
+                        continue;
+                    var candidate = JObject.FromObject(DuplicantCandidateInfo.Describe(stats));
+                    candidate["model"] = stats.personality?.model.ToString();
+                    candidate["slotIndex"] = i;
+                    var reroll = choices.FirstOrDefault(choice => choice.RerollSlot == i && choice.Enabled);
+                    if (reroll != null)
+                        candidate["rerollChoiceId"] = reroll.Id;
+                    listedCandidates.Add(candidate);
+                }
+                result["candidates"] = listedCandidates;
             }
             return CallToolResult.Text(result.ToString(Newtonsoft.Json.Formatting.None));
         }
