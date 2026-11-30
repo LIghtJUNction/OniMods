@@ -22,6 +22,11 @@ namespace OniMcp.Tools
                 {
                     Name = dupe.GetProperName(),
                     Idle = idle,
+                    Breath = DupeAmountUtil.AmountValueByName(dupe, "Breath", 100f),
+                    CaloriesKcal = DupeAmountUtil.AmountValueByName(dupe, "Calories", 4000000f) / 1000f,
+                    Stress = DupeAmountUtil.StressValue(dupe),
+                    Health = DupeAmountUtil.AmountValueByName(dupe, "HitPoints", 100f),
+                    Incapacitated = dupe.HasTag(GameTags.Incapacitated),
                     ScheduleGroupId = dupe.GetComponent<Schedulable>()?.GetSchedule()?.GetCurrentScheduleBlock()?.GroupId,
                     WorkScheduleGroupId = workGroupId
                 });

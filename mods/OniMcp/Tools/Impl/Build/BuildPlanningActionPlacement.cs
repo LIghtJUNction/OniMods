@@ -180,7 +180,7 @@ namespace OniMcp.Tools
                     ["dryRun"] = new McpToolParameter { Type = "boolean", Description = "仅预检，不生成蓝图", Required = false },
                     ["confirm"] = new McpToolParameter { Type = "boolean", Description = "执行修改必须为 true；dryRun=true 时可省略", Required = false },
                     ["maxCells"] = new McpToolParameter { Type = "integer", Description = "最多处理路径格数，默认 200，最大 500", Required = false },
-                    ["autoDigObstructions"] = new McpToolParameter { Type = "boolean", Description = "默认 true，遇到自然固体自动标记挖掘", Required = false },
+                    ["autoDigObstructions"] = new McpToolParameter { Type = "boolean", Description = "Default false (agent safety): pass true to dig natural solids on the path; unsafe cells (liquid beside/above, falling solid above) are still refused unless allowUnsafeDig=true", Required = false },
                     ["autoUprootObstructions"] = new McpToolParameter { Type = "boolean", Description = "默认 true，遇到可铲植物自动标记铲除", Required = false },
                     ["maxAutoDigCells"] = new McpToolParameter { Type = "integer", Description = "最多自动标记挖掘/铲除格，默认 100，最大 500", Required = false }
                 },
@@ -219,7 +219,7 @@ return CallToolResult.Error("utility_auto_connect only supports linear utility p
                     if (args["material"] == null)
                         args["material"] = "auto";
                     if (args["autoDigObstructions"] == null)
-                        args["autoDigObstructions"] = true;
+                        args["autoDigObstructions"] = false;
                     if (args["autoUprootObstructions"] == null)
                         args["autoUprootObstructions"] = true;
                     int worldId = ToolUtil.ResolveWorldId(args);

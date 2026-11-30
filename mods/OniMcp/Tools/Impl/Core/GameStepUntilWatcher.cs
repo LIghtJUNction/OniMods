@@ -32,6 +32,7 @@ namespace OniMcp.Tools
             private string _observationError;
             private string _criticalThreat;
             private StepConditionFacts _lastFacts = new StepConditionFacts();
+            private StepConditionFacts _baselineFacts;
             private Dictionary<string, object> _orderTracking;
             private bool _runStarted;
 
@@ -64,7 +65,9 @@ namespace OniMcp.Tools
                 _initialNotificationKeys = new HashSet<string>();
                 foreach (var n in GetAllNotifications())
                     if (n != null) _initialNotificationKeys.Add(GetNotificationKey(n));
+                CaptureIgnoredCriticalThreats(condition.ContainsNewOnly());
                 _lastFacts = Observe(out _);
+                _baselineFacts = _lastFacts;
                 _completed = false;
             }
 
@@ -89,7 +92,8 @@ namespace OniMcp.Tools
                     CycleEnded = GameUtil.GetCurrentCycle() > _startCycle,
                     PrintingPodReady = StepPrintingPodState.IsAvailable,
                     ResearchComplete = _research?.HasCompleted ?? false,
-                    Duplicants = _condition.ContainsFact("dupes_idle") ? ReadStepDupeFacts(_worldId) : new List<StepDupeFact>(), Alarms = alarms, Alerts = alerts, Notifications = notes
+                    Duplicants = (_condition.ContainsFact("dupes_idle") || _condition.ContainsFact("vitals")) ? ReadStepDupeFacts(_worldId) : new List<StepDupeFact>(), Alarms = alarms, Alerts = alerts, Notifications = notes,
+                    Baseline = _baselineFacts
                 };
                 return _lastFacts;
             }

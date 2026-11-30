@@ -130,6 +130,23 @@ namespace OniMcp.Tools
             if (digTargets.Count == 0 && uprootTargets.Count == 0)
                 return null;
 
+            if (digTargets.Count > 0 && !ToolUtil.GetBool(args, "allowUnsafeDig", false))
+            {
+                var unsafeCells = DigSafety.UnsafeCells(digTargets.Select(t => t.Cell).ToList());
+                if (unsafeCells.Count > 0)
+                {
+                    return new Dictionary<string, object>
+                    {
+                        ["enabled"] = true,
+                        ["refused"] = true,
+                        ["reasonCode"] = "unsafe_auto_dig",
+                        ["error"] = "Automatic dig refused: " + string.Join("; ", unsafeCells.Select(kv => DigSafety.Describe(kv.Key) + " " + kv.Value)) + ". Pass allowUnsafeDig=true only after sealing the hazard.",
+                        ["targetCount"] = digTargets.Count,
+                        ["marked"] = 0
+                    };
+                }
+            }
+
             bool dryRun = IsDryRun(args);
             context = context ?? AutoDigContext.FromArgs(args);
             var targetResults = new List<Dictionary<string, object>>();

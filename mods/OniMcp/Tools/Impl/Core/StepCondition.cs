@@ -17,6 +17,15 @@ namespace OniMcp.Tools
         internal double StableSeconds;
         internal string Combination;
         internal List<StepCondition> Children;
+        // vitals thresholds (null = not checked)
+        internal double? MinBreath;
+        internal double? MinCalories;
+        internal double? MaxStress;
+        internal double? MinHealth;
+        internal bool Incapacitated;
+        // newOnly: ignore problems that were already present when the step started
+        // (vitals already out of range only re-trigger after getting clearly worse).
+        internal bool NewOnly;
 
         internal static bool TryParse(JObject args, out StepCondition condition, out string error)
         {
@@ -83,7 +92,8 @@ namespace OniMcp.Tools
                     node.StableSeconds = 2;
                     break;
                 case "notification":
-                    allowed.UnionWith(new[] { "contains", "type" });
+                    allowed.UnionWith(new[] { "contains", "type", "newOnly" });
+                    node.NewOnly = BoolValue(obj, "newOnly");
                     node.Contains = StringValue(obj, "contains");
                     node.Type = StringValue(obj, "type");
                     if (node.Type != null && !new[] { "Good", "Bad", "BadMinor", "Messages", "Event" }.Contains(node.Type))
@@ -93,8 +103,23 @@ namespace OniMcp.Tools
                     allowed.Add("contains");
                     node.Contains = StringValue(obj, "contains");
                     break;
-                case "orders_complete": case "cycle_end": case "alert": case "new_notification":
-                case "printing_pod_ready": case "research_complete":
+                case "vitals":
+                    allowed.UnionWith(new[] { "minBreath", "minCalories", "maxStress", "minHealth", "incapacitated", "newOnly" });
+                    node.NewOnly = BoolValue(obj, "newOnly");
+                    node.MinBreath = NumberValue(obj, "minBreath", 0, 100);
+                    node.MinCalories = NumberValue(obj, "minCalories", 0, 20000);
+                    node.MaxStress = NumberValue(obj, "maxStress", 0, 100);
+                    node.MinHealth = NumberValue(obj, "minHealth", 0, 100);
+                    node.Incapacitated = obj["incapacitated"] == null || (obj["incapacitated"].Type == JTokenType.Boolean && (bool)obj["incapacitated"]);
+                    if (node.MinBreath == null && node.MinCalories == null && node.MaxStress == null && node.MinHealth == null && !node.Incapacitated)
+                        throw new ArgumentException("vitals needs at least one threshold.");
+                    break;
+                case "alert":
+                    allowed.Add("newOnly");
+                    node.NewOnly = BoolValue(obj, "newOnly");
+                    break;
+                case "orders_complete": case "cycle_end": case "new_notification":
+                case "printing_pod_ready": case "research_complete": case "never":
                     break;
                 default: throw new ArgumentException("Unknown until fact: " + node.Fact);
             }
@@ -123,6 +148,39 @@ namespace OniMcp.Tools
             return value;
         }
 
+        private static bool BoolValue(JObject obj, string key)
+        {
+            var token = obj[key];
+            if (token == null) return false;
+            if (token.Type != JTokenType.Boolean) throw new ArgumentException(key + " must be a boolean.");
+            return (bool)token;
+        }
+
+        private static double? NumberValue(JObject obj, string key, double min, double max)
+        {
+            var token = obj[key];
+            if (token == null) return null;
+            if ((token.Type != JTokenType.Integer && token.Type != JTokenType.Float)
+                || !double.TryParse(token.ToString(Newtonsoft.Json.Formatting.None), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double value)
+                || double.IsNaN(value) || double.IsInfinity(value) || value < min || value > max)
+                throw new ArgumentException(key + " must be a number from " + min + " to " + max + ".");
+            return value;
+        }
+
+        // Default "danger" bundle: stop on anything an agent must react to before it becomes fatal.
+        // Problems already present when the step starts do not stop it again (the agent has seen them
+        // in the dashboard), so time can still advance while a fix is being carried out.
+        internal static JObject DangerBundle()
+        {
+            return new JObject { ["any"] = new JArray(
+                new JObject { ["fact"] = "alert", ["newOnly"] = true },
+                new JObject { ["fact"] = "notification", ["type"] = "Bad", ["newOnly"] = true },
+                new JObject { ["fact"] = "vitals", ["minBreath"] = 80, ["minCalories"] = 800, ["maxStress"] = 60, ["minHealth"] = 80, ["incapacitated"] = true, ["newOnly"] = true },
+                Atom("printing_pod_ready"),
+                Atom("research_complete")) };
+        }
+
         private static JObject Atom(string fact) => new JObject { ["fact"] = fact };
 
         private static JObject FromLegacy(string value)
@@ -140,6 +198,9 @@ namespace OniMcp.Tools
                 case "alert": case "threat": return Atom("alert");
                 case "print": case "printing_pod": case "printable": case "immigrant": case "printing_pod_ready": return Atom("printing_pod_ready");
                 case "research": case "research_complete": return Atom("research_complete");
+                case "danger": case "watch": case "agent": return DangerBundle();
+                case "time": case "none": case "timeout": return Atom("never");
+                case "vitals": return new JObject { ["fact"] = "vitals", ["minBreath"] = 80, ["minCalories"] = 800, ["maxStress"] = 60, ["minHealth"] = 80, ["incapacitated"] = true };
                 case "notify:good": case "good": return new JObject { ["fact"] = "notification", ["type"] = "Good" };
                 case "notify:bad": case "bad": case "notify:problem":
                     return new JObject { ["any"] = new JArray(new JObject { ["fact"] = "notification", ["type"] = "Bad" }, new JObject { ["fact"] = "notification", ["type"] = "BadMinor" }) };
@@ -164,13 +225,25 @@ namespace OniMcp.Tools
         internal bool ContainsFact(string fact) => Fact == fact
             || (Children != null && Children.Any(child => child.ContainsFact(fact)));
 
+        internal bool ContainsNewOnly() => NewOnly
+            || (Children != null && Children.Any(child => child.ContainsNewOnly()));
+
         internal JObject ToJson()
         {
             if (Children != null) return new JObject { [Combination] = new JArray(Children.Select(c => c.ToJson())) };
             var result = Atom(Fact);
             if (Fact == "dupes_idle") { result["quantifier"] = Quantifier; result["schedule"] = Schedule; }
             if (Contains != null) result["contains"] = Contains;
+            if (Fact == "vitals")
+            {
+                if (MinBreath != null) result["minBreath"] = MinBreath.Value;
+                if (MinCalories != null) result["minCalories"] = MinCalories.Value;
+                if (MaxStress != null) result["maxStress"] = MaxStress.Value;
+                if (MinHealth != null) result["minHealth"] = MinHealth.Value;
+                result["incapacitated"] = Incapacitated;
+            }
             if (Type != null) result["type"] = Type;
+            if (NewOnly) result["newOnly"] = true;
             result["stableSeconds"] = StableSeconds;
             return result;
         }
@@ -224,7 +297,11 @@ namespace OniMcp.Tools
                     if (matches.Count == 0 || (node.Quantifier == "all" && matches.Count != f.Duplicants.Count)) return false;
                     reason = node.Quantifier == "all" ? "all_dupes_idle" : "dupe_idle:" + matches[0].Name;
                     return true;
-                case "alert": if (f.Alerts.Count == 0) return false; reason = "alert:" + f.Alerts[0]; return true;
+                case "alert":
+                    string alert = node.NewOnly && f.Baseline != null
+                        ? f.Alerts.FirstOrDefault(a => !f.Baseline.Alerts.Contains(a))
+                        : f.Alerts.FirstOrDefault();
+                    if (alert == null) return false; reason = "alert:" + alert; return true;
                 case "alarm":
                     string alarm = f.Alarms.FirstOrDefault(a => Includes(a, node.Contains));
                     if (alarm == null) return false; reason = "alarm:" + alarm; return true;
@@ -233,8 +310,24 @@ namespace OniMcp.Tools
                     if (fresh == null) return false; reason = "notification:" + fresh.Title; return true;
                 case "notification":
                     var note = f.Notifications.FirstOrDefault(n => (node.Type == null || n.Type == node.Type)
+                        && (!node.NewOnly || n.IsNew)
                         && (Includes(n.Title, node.Contains) || Includes(n.Notifier, node.Contains)));
                     if (note == null) return false; reason = "notification:" + note.Title; return true;
+                case "vitals":
+                    foreach (var d in f.Duplicants)
+                    {
+                        var start = node.NewOnly && f.Baseline != null ? f.Baseline.Duplicants.FirstOrDefault(b => b.Name == d.Name) : null;
+                        if (node.Incapacitated && d.Incapacitated && (start == null || !start.Incapacitated)) { reason = "vitals:" + d.Name + " incapacitated"; return true; }
+                        if (node.MinBreath != null && d.Breath < node.MinBreath.Value
+                            && (start == null || start.Breath >= node.MinBreath.Value || d.Breath <= start.Breath - 20)) { reason = "vitals:" + d.Name + " breath=" + Math.Round(d.Breath, 1); return true; }
+                        if (node.MinHealth != null && d.Health < node.MinHealth.Value
+                            && (start == null || start.Health >= node.MinHealth.Value || d.Health <= start.Health - 20)) { reason = "vitals:" + d.Name + " health=" + Math.Round(d.Health, 1); return true; }
+                        if (node.MinCalories != null && d.CaloriesKcal < node.MinCalories.Value
+                            && (start == null || start.CaloriesKcal >= node.MinCalories.Value || d.CaloriesKcal <= start.CaloriesKcal - 400)) { reason = "vitals:" + d.Name + " calories=" + Math.Round(d.CaloriesKcal); return true; }
+                        if (node.MaxStress != null && d.Stress > node.MaxStress.Value
+                            && (start == null || start.Stress <= node.MaxStress.Value || d.Stress >= start.Stress + 15)) { reason = "vitals:" + d.Name + " stress=" + Math.Round(d.Stress, 1); return true; }
+                    }
+                    return false;
                 case "printing_pod_ready": reason = "notification:printing_pod_ready"; return f.PrintingPodReady;
                 case "research_complete": reason = "notification:research_complete"; return f.ResearchComplete;
                 default: return false;
@@ -256,6 +349,8 @@ namespace OniMcp.Tools
         internal List<string> Alarms = new List<string>();
         internal List<string> Alerts = new List<string>();
         internal List<StepNotificationFact> Notifications = new List<StepNotificationFact>();
+        // Facts observed when the step started; used by newOnly conditions.
+        internal StepConditionFacts Baseline;
     }
 
     internal sealed class StepDupeFact
@@ -264,6 +359,11 @@ namespace OniMcp.Tools
         public bool Idle;
         public string ScheduleGroupId;
         public string WorkScheduleGroupId;
+        public double Breath = 100;
+        public double CaloriesKcal = 4000;
+        public double Stress;
+        public double Health = 100;
+        public bool Incapacitated;
         public bool WorkScheduled => !string.IsNullOrEmpty(WorkScheduleGroupId)
             && string.Equals(ScheduleGroupId, WorkScheduleGroupId, StringComparison.Ordinal);
     }

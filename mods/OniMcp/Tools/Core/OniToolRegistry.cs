@@ -33,6 +33,7 @@ namespace OniMcp.Tools
             Register(CoreToolEnglishDescriptions.Apply(GameControlEntryTools.ControlGame()));
             Register(CoreToolEnglishDescriptions.Apply(OrdersControlEntryTools.ControlOrders()));
             Register(BenchmarkTools.Benchmark());
+            Register(AgentControlTools.ControlAgent());
             RegisterInternal(ColonyTools.ControlColony());
             RegisterInternal(DuplicantTools.ControlDupes());
             RegisterInternal(ReadTools.ControlRead());
@@ -224,7 +225,8 @@ namespace OniMcp.Tools
         internal static bool IsCoordinateTool(string name)
         {
             return string.Equals(name, "coordinate_control", StringComparison.Ordinal)
-                || string.Equals(name, "world_editor", StringComparison.Ordinal);
+                || string.Equals(name, "world_editor", StringComparison.Ordinal)
+                || string.Equals(name, "agent_control", StringComparison.Ordinal);
         }
 
         internal static bool IsCoordinateParameter(string name)

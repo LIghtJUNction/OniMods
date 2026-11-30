@@ -13,10 +13,25 @@ namespace OniMcp.Tools
             private static readonly FieldInfo ScreenNotificationsField = AccessTools.Field(typeof(NotificationScreen), "notifications");
             private static readonly FieldInfo ManagerNotificationsField = AccessTools.Field(typeof(NotificationManager), "notifications");
 
+            // Critical threats already active when a newOnly (danger) step started; they do not stop it again.
+            private HashSet<string> _ignoredCriticalThreats = new HashSet<string>();
+
+            private void CaptureIgnoredCriticalThreats(bool newOnly)
+            {
+                _ignoredCriticalThreats = newOnly ? new HashSet<string>(CollectCriticalThreats()) : new HashSet<string>();
+            }
+
             private string ReadCriticalThreat()
             {
+                foreach (var threat in CollectCriticalThreats())
+                    if (!_ignoredCriticalThreats.Contains(threat)) return threat;
+                return null;
+            }
+
+            private static IEnumerable<string> CollectCriticalThreats()
+            {
                 if (ClusterManager.Instance?.activeWorld?.AlertManager != null
-                    && ClusterManager.Instance.activeWorld.AlertManager.IsRedAlert()) return "red_alert";
+                    && ClusterManager.Instance.activeWorld.AlertManager.IsRedAlert()) yield return "red_alert";
 
                 if (Components.LiveMinionIdentities != null)
                 {
@@ -24,28 +39,27 @@ namespace OniMcp.Tools
                     {
                         if (dupe == null) continue;
                         if (DupeAmountUtil.AmountValueByName(dupe, "Breath", 100f) < 20f)
-                            return dupe.GetProperName() + "_suffocating";
+                            yield return dupe.GetProperName() + "_suffocating";
                         if (DupeAmountUtil.AmountValueByName(dupe, "HitPoints", 100f) < 35f)
-                            return dupe.GetProperName() + "_low_health";
+                            yield return dupe.GetProperName() + "_low_health";
                     }
                 }
 
                 var screen = NotificationScreen.Instance;
                 var manager = NotificationManager.Instance;
-                string notificationThreat = FindCriticalNotification(screen == null ? null : ScreenNotificationsField?.GetValue(screen));
-                return notificationThreat ?? FindCriticalNotification(manager == null ? null : ManagerNotificationsField?.GetValue(manager));
+                foreach (var t in FindCriticalNotifications(screen == null ? null : ScreenNotificationsField?.GetValue(screen))) yield return t;
+                foreach (var t in FindCriticalNotifications(manager == null ? null : ManagerNotificationsField?.GetValue(manager))) yield return t;
             }
 
-            private static string FindCriticalNotification(object source)
+            private static IEnumerable<string> FindCriticalNotifications(object source)
             {
                 var notifications = source as IEnumerable<Notification>;
-                if (notifications == null) return null;
+                if (notifications == null) yield break;
                 foreach (var notification in notifications)
                 {
                     if (notification == null || notification.Type != NotificationType.DuplicantThreatening) continue;
-                    return string.IsNullOrEmpty(notification.titleText) ? "DuplicantThreatening" : notification.titleText;
+                    yield return string.IsNullOrEmpty(notification.titleText) ? "DuplicantThreatening" : notification.titleText;
                 }
-                return null;
             }
 
             private void ScanNotificationsAndAlarms(
@@ -67,7 +81,7 @@ namespace OniMcp.Tools
                 if (ClusterManager.Instance?.activeWorld?.AlertManager != null &&
                     ClusterManager.Instance.activeWorld.AlertManager.IsRedAlert())
                 {
-                    threatAlert = "red_alert";
+                    if (!_ignoredCriticalThreats.Contains("red_alert")) threatAlert = "red_alert";
                     activeAlerts.Add("red_alert");
                 }
 
@@ -81,7 +95,7 @@ namespace OniMcp.Tools
                         if (breath < 20f)
                         {
                             string s = $"{dupe.GetProperName()}_suffocating";
-                            if (threatAlert == null) threatAlert = s;
+                            if (threatAlert == null && !_ignoredCriticalThreats.Contains(s)) threatAlert = s;
                             activeAlerts.Add(s);
                         }
 
@@ -89,7 +103,7 @@ namespace OniMcp.Tools
                         if (hp < 35f)
                         {
                             string s = $"{dupe.GetProperName()}_low_health";
-                            if (threatAlert == null) threatAlert = s;
+                            if (threatAlert == null && !_ignoredCriticalThreats.Contains(s)) threatAlert = s;
                             activeAlerts.Add(s);
                         }
                     }
@@ -126,7 +140,7 @@ namespace OniMcp.Tools
                     if (n.Type == NotificationType.DuplicantThreatening)
                     {
                         string threatName = string.IsNullOrEmpty(title) ? "DuplicantThreatening" : title;
-                        if (threatAlert == null) threatAlert = threatName;
+                        if (threatAlert == null && !_ignoredCriticalThreats.Contains(threatName)) threatAlert = threatName;
                         activeAlerts.Add(threatName);
                     }
                     else if (n.Type == NotificationType.Bad)
