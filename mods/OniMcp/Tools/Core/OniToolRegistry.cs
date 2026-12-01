@@ -113,12 +113,7 @@ namespace OniMcp.Tools
                             && !CameraCoordinatePolicy.ExposesParameter(tool.Name, param.Key))
                             continue;
 
-                        properties[param.Key] = new SchemaProperty
-                        {
-                            Type = param.Value.Type,
-                            Description = param.Value.Description,
-                            Enum = param.Value.SchemaEnumValues
-                        };
+                        properties[param.Key] = BuildSchemaProperty(param.Value);
                         if (param.Value.Required)
                             required.Add(param.Key);
                     }
@@ -144,6 +139,47 @@ namespace OniMcp.Tools
                 });
             }
             return infos;
+        }
+
+        internal static SchemaProperty BuildSchemaProperty(McpToolParameter parameter)
+        {
+            if (parameter == null)
+                return null;
+
+            var property = new SchemaProperty
+            {
+                Type = parameter.Type,
+                Description = parameter.Description,
+                Enum = parameter.SchemaEnumValues,
+                Items = CopySchemaProperty(parameter.Items)
+            };
+            if (property.Items == null
+                && string.Equals(property.Type, "array", StringComparison.Ordinal))
+            {
+                // JSON Schema clients reject array parameters without items.
+                // Legacy and internal parameters may omit the precise item type;
+                // keep the advertised schema valid with the common string form.
+                property.Items = new SchemaProperty { Type = "string" };
+            }
+            return property;
+        }
+
+        private static SchemaProperty CopySchemaProperty(SchemaProperty source)
+        {
+            if (source == null)
+                return null;
+            return new SchemaProperty
+            {
+                Type = source.Type,
+                Description = source.Description,
+                Enum = source.Enum == null ? null : new List<object>(source.Enum),
+                Items = CopySchemaProperty(source.Items),
+                Properties = source.Properties == null
+                    ? null
+                    : source.Properties.ToDictionary(
+                        pair => pair.Key,
+                        pair => CopySchemaProperty(pair.Value))
+            };
         }
 
         public static int GetDefaultToolInfoCount()
@@ -298,6 +334,7 @@ namespace OniMcp.Tools
         public string Type { get; set; }
         public string Description { get; set; }
         public bool Required { get; set; }
+        public SchemaProperty Items { get; set; }
         public List<string> EnumValues { get; set; }
 
         public List<object> SchemaEnumValues

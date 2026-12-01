@@ -29,7 +29,7 @@ namespace OniMcp.Tools
                     ["maxWallSeconds"] = new McpToolParameter { Type = "number", Description = "step_until 最大真实秒数，默认 15，范围 0.5–30", Required = false },
                     ["wait"] = new McpToolParameter { Type = "boolean", Description = "step_until 默认 true 等待自动暂停；false 后台运行，通过 step_status/step_cancel 管理", Required = false },
                     ["requestId"] = new McpToolParameter { Type = "string", Description = "step_status/step_cancel 的等待句柄；省略时查询当前等待或最近的完成结果", Required = false },
-                    ["targetCells"] = new McpToolParameter { Type = "array", Description = "step_until/step_facts 选定格子；捕获已有挖掘、建筑及先挖后建流程，不传则当前世界；终态移出待办，失败/取消不证明建成", Required = false },
+                    ["targetCells"] = new McpToolParameter { Type = "array", Description = "step_until/step_facts 选定格子；捕获已有挖掘、建筑及先挖后建流程，不传则当前世界；终态移出待办，失败/取消不证明建成", Items = new SchemaProperty { Type = "integer" }, Required = false },
                     ["enabled"] = new McpToolParameter { Type = "boolean", Description = "set_red_alert：true 开启，false 关闭", Required = false },
                     ["worldId"] = new McpToolParameter { Type = "integer", Description = "state/step_until/step_facts 的世界 ID；默认当前世界", Required = false },
                     ["allWorlds"] = new McpToolParameter { Type = "boolean", Description = "state 是否作用于全部已加载世界；默认 false", Required = false },

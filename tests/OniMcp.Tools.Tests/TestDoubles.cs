@@ -26,6 +26,7 @@ namespace OniMcp.Tools
         public string Type { get; set; }
         public string Description { get; set; }
         public bool Required { get; set; }
+        public SchemaProperty Items { get; set; }
         public List<string> EnumValues { get; set; }
     }
 
