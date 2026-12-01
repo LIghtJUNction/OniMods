@@ -1,95 +1,148 @@
-# OniMcp
+<div align="center">
+  <h1>OniMcp</h1>
+  <p><strong>用一段 JavaScript 控制《缺氧》殖民地。单工具 <code>code_mode</code> · 虚拟世界文件 · 可 <code>await</code> 游戏事件。</strong></p>
 
-[![OniMcp 预览图](preview.png)](README_EN.md)
+  <p>
+    <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922"><img src="https://img.shields.io/badge/Steam%20Workshop-OniMcp-1b2838?style=flat-square&logo=steam&logoColor=white" alt="Steam Workshop"></a>
+    <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839"><img src="https://img.shields.io/badge/Requires-Jlib%20%E2%89%A5%200.3.10-c2410c?style=flat-square" alt="Requires Jlib"></a>
+    <img src="https://img.shields.io/badge/Version-0.2.12-ea580c?style=flat-square" alt="Version">
+    <img src="https://img.shields.io/badge/MCP-2025--11--25-1c1917?style=flat-square" alt="MCP">
+    <img src="https://img.shields.io/badge/Tool%20Surface-code__mode-15803d?style=flat-square" alt="code_mode">
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AUL%201.0--draft.1-57534e?style=flat-square" alt="License"></a>
+  </p>
 
-OniMcp 把正在运行的《缺氧》开放为本地 MCP 服务，让支持 MCP 的客户端读取殖民地状态、定位问题，并调用明确的游戏操作。Mod 提供接口；模型与客户端由你选择。
+  <p>
+    <a href="#快速开始">快速开始</a> ·
+    <a href="#code_mode-实战示例">实战示例</a> ·
+    <a href="#oni-原语与事件速查">原语与事件</a> ·
+    <a href="#多组分数据">多组分</a> ·
+    <a href="#连接与安全边界">安全边界</a> ·
+    <a href="#验证范围">验证范围</a> ·
+    <a href="README_EN.md">English</a>
+  </p>
 
-本文介绍 **OniMcp 0.2.11** 的功能与改进。使用时需要启用 **Jlib 0.3.10 或更新的兼容版本**。多个依赖 Mod 共用一份 Jlib。实际安装包与客户端支持范围请分别核对。
+  <a href="README_EN.md"><img src="preview.png" width="720" alt="OniMcp 预览图"></a>
+</div>
 
-打开打印舱后，用 `building_control` 的 `list_immigrants` 查看本轮候选人和属性。对选中的 `candidateId`，先用 `claim_duplicant` 和 `dryRun=true` 预览，再用 `confirm=true` 招募。补给包继续使用 `list_rewards` 和 `claim`。
+---
 
-在天然地块上规划地板或建筑时，一次地图编辑即可安排挖掘和后续建造。回执中的 `pendingStatusRead` 可以直接交给 `world_editor`，一次查询最多 128 项，查看各格坐标、状态和当前阻塞原因。
+OniMcp 将正在运行的《缺氧》暴露为本地 MCP（Model Context Protocol）服务，让任意 MCP 客户端读取殖民地状态、定位问题、下达安全受限的游戏操作。Mod 提供接口；模型与客户端由你选择。
 
-## 从这里开始
+本文介绍 **OniMcp 0.2.12**，需启用 **Jlib 0.3.10 或更新的兼容版本**（多个依赖 Mod 共用一份 Jlib）。
 
-1. 订阅并在游戏的 **Mods** 菜单启用 [Jlib](https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839) 和 [OniMcp](https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922)，重启游戏。
-2. 将 MCP 客户端连接到 `http://localhost:8788/mcp/`。浏览器状态入口是 `http://localhost:8788/`。
-3. 先发现当前会话的工具与资源，再读取状态。殖民地数据需要已经载入存档；地图准备好后才能读取殖民地数据。
+## 为什么是 `code_mode`？
 
-服务支持 MCP `2025-06-18` 和 `2025-11-25` 的工具及资源访问。先发送 `initialize`，后续请求携带服务返回的 `Mcp-Session-Id` 和协商得到的 `Mcp-Protocol-Version`。Tasks 仅对 `2025-11-25` 会话开放。正常 MCP 客户端应完成这些步骤。具体连接配置见[客户端接入指南](https://github.com/LIghtJUNction/OniMods/blob/main/docs/api-developer-guide.md)。
+传统 MCP 会塞给模型几十个零碎工具，既浪费上下文又只能反复轮询。OniMcp 默认只公开 **1 个工具 `code_mode`**（内置 Jint ES2020 引擎）：
 
-## 先读，再决定做什么
-
-当前公开工具共八个。通过 `tools/list` 查看本次加载的实际参数，不要调用已退出公开接口的 `read_control`。
-
-| 入口 | 用途 |
+| 维度 | 做法 |
 | --- | --- |
-| `world_editor` | 像浏览目录一样列出、搜索、读取世界数据，并执行支持的编辑 |
-| `game_control` | 暂停、速度、受限时长推进和其他游戏控制 |
-| `navigation_control` | 镜头、叠加层和截图 |
-| `building_control` | 建筑规划、放置与设施操作 |
-| `orders_control` | 挖掘、清扫、拖地、拆除等任务 |
-| `server_control` | 服务状态、目录与任务管理 |
-| `benchmark` | 工具调用路径的测量与诊断 |
-| `agent_control` | 面向自主 agent 的紧凑坐标入口：总览、文本地图、带安全检查的挖掘/建造/电线、打印舱与受限观察 |
+| **观测** | 像读代码仓库一样读取虚拟世界文件（`/active/map/viewport.md`、`/active/colony/status.oni`、`/active/dupes/index.oni`） |
+| **操作** | 用 `SEARCH/REPLACE` 编辑虚拟文本，或调用带危险检查的类型化原语（`oni.dig`、`oni.build`、`oni.wire` 等） |
+| **时间** | 在脚本里原生 `await oni.waitEvent(...)` / `oni.waitFor(...)`，阻塞脚本而不卡住游戏 |
+| **自发现** | `oni.tools()` 列出全部底层操作与参数 schema，不再靠提示词背诵工具表 |
 
-三个常用读取：
+> 需要兼容旧版多工具列表？启动游戏前设置环境变量 `ONIMCP_LEGACY_TOOLS=1` 即可恢复。
 
-- 完整当前状态：`world_editor command=read path=/active/colony/current.oni`。
-- 指定格子的结构化信息：`resources/read`，参数 `{"uri":"oni://world/cell/81/111"}`。坐标请换成当前地图中的格子。
-- 可继续探索的格子文档：`world_editor command=read path=/active/map/cell_81_111.md`。
+## `code_mode` 实战示例
 
-`oni://tools/manifest`、`oni://tools/guide`、`oni://colony/status` 和 `oni://resources/inventory` 是其他常用资源。用 `resources/list` 与 `resources/templates/list` 发现当前提供的 URI。
+```js
+// 停、看、干、等事件、再复查 —— 一次工具调用完成完整闭环
+await oni.pause();
 
-当前状态的目录预览保留完整 JSON 结构，并给出完整文档入口；它只包含摘要；完整结果通过文档入口读取。工具返回的下一步提示仍需服从本次会话的公开工具与资源清单。
+const status = await oni.read('/active/colony/status.oni');
+const water = oni.element('Water');
+print('Water SHC:', water.specificHeatCapacity, 'kDTU for 1t +10C:', oni.calc.heatKDTU(1000, water.specificHeatCapacity, 10));
 
-## 面向自主 agent 的 `agent_control`
+await oni.dig(112, 205, 118, 208);
 
-`agent_control` 用一个 `action` 参数加原始 `x`/`y`（或 `x1,y1,x2,y2`）坐标封装现有控制，返回简短 JSON，适合长时间无人值守的会话。
+// waitEvent 会自动恢复游戏并在事件触发或超时后重新暂停
+const hit = await oni.waitEvent(['building_complete', 'dupe_suffocating', 'cycle_start'], {
+  maxGameSeconds: 120,
+  speed: 3
+});
 
-- `dashboard`：复制人生命体征与头部气体、库存、**可达**食物热量（复制人够不到的食物单独列出并给出位置）、电力、警报、通知、研究、打印舱倒计时、待建项目、不可达任务和已禁用建筑。
-- `map` / `ports`：区域文本地图（含电线、管道字形）与建筑端口格。
-- `dig`：标记前检查相邻液体与上方坠落固体；数帧后报告无人可达的挖掘并默认取消（`keepUnreachable=true` 保留），同时指出会困住复制人的格子。
-- `build` / `wire`：默认材料不足时拒绝，而不是悄悄锁定一种缺货材料；可用 `material` 显式指定。
-- `mop`、`sweep`、`cancel`、`harvest`、`uproot`（支持 `prefabId` 过滤）、`plant`、`deconstruct`（支持 `type` 指定图层，如 `wire`）。
-- `enable` / `priority`：按坐标启停或设置建筑优先级，建造完成后实例 ID 变化也不受影响。
-- `filter`、`research`、`move_dupe`、`pod_list` / `pod_claim`（液体、气体补给包会标注“会在打印舱周围泄出”）。
-- `watch`：推进模拟直到条件满足、出现新危险或超时，返回摘要与总览。`step_until` 的危险条件只对**新出现或明显恶化**的警报、负面通知和生命体征触发。
+return { status, hit };
+```
 
-## 多组分数据怎样读
+## 快速开始
 
-启用提供多组分库存的 Mod 后，格子资源中的 `multicomponent` 会给出提供者可用性、完整组分及其质量和温度。没有快照时返回 `available=false` 和原因，请先检查可用性，再解释格子内容。
+1. 在 Steam 创意工坊订阅并启用 [Jlib](https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839) 和 [OniMcp](https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922)，确保 Jlib 排在前面，重启游戏。
+2. 将 MCP 客户端连接到 `http://localhost:8788/mcp/`（浏览器状态页：`http://localhost:8788/`）。
+3. 发起 `initialize`，后续请求携带服务端返回的 `Mcp-Session-Id` 与协商的 `Mcp-Protocol-Version`。支持 MCP `2025-11-25`（含 Tasks）与 `2025-06-18`。
 
-压力和体积分数另有可用性字段。当前 OniSim 尚未计算校准后的气液压力与分压，因此接口明确报告不可用；解释这些字段前请检查可用性标记。液体占格比例按求解器的标称容量计算，是占格份额；压力则使用 kPa。客户端应先检查 `pressureAvailable`、`liquidVolumeFractionAvailable` 及各组分的对应字段。
+```json
+{
+  "mcpServers": {
+    "oni": {
+      "url": "http://localhost:8788/mcp/"
+    }
+  }
+}
+```
 
-## 连接与操作边界
+> 详细接入与协议说明见 [客户端接入指南](https://github.com/LIghtJUNction/OniMods/blob/main/docs/api-developer-guide.md)。殖民地数据需要已载入存档；主菜单响应不代表地图就绪。每次工具调用都需填写 `task` 字段，以便在游戏鼠标旁提示当前动作。
 
-默认监听本机，`AuthEnabled=false`。如果改为非回环地址，必须启用认证；缺少认证时服务拒绝这种监听配置。Bearer token 负责访问认证，不会加密传输。跨机器使用应通过你配置的 VPN 或 TLS 反向代理，后端保留回环监听。
+## `oni` 原语与事件速查
 
-设置文件为 `OniMcpConfig.json`，配置项与加载逻辑见[实现](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/ModInfo.cs)。修改后按选项中的重启服务操作或重启游戏。客户端对读档、重启和大范围世界修改应先说明操作范围并征得用户同意。
+| 分类 | 常用接口 | 说明 |
+| --- | --- | --- |
+| **虚拟文件** | `oni.read(path)` · `oni.ls(path)` · `oni.grep(pat, path)` · `oni.search(q)` · `oni.edit(path, patch, opts)` | 读取地图/殖民地/复制人虚拟文档；`edit` 使用 `SEARCH/REPLACE` 块，`{confirm:false}` 仅预览 |
+| **时间与等待** | `oni.pause()` · `oni.resume(speed)` · `oni.time()` · `oni.waitFor(until, opts)` · `oni.sleep(sec)` · `oni.until(fn, opts)` | 推进模拟并在条件满足、出现新危险或超时后自动暂停 |
+| **事件中心** | `oni.waitEvent(types, opts)` · `oni.events.since(seq, types)` · `oni.events.seq()` | 监听 `cycle_start`、`day_start`、`night_start`、`red_alert_on/off`、`dupe_arrived/died/suffocating/low_health/starving`、`building_complete`、`research_complete`、`notification`、`game_loaded` 或 `*` |
+| **带检查操作** | `oni.dashboard()` · `oni.map(x1,y1,x2,y2)` · `oni.ports(x,y,prefab)` · `oni.dig` · `oni.build` · `oni.wire` · `oni.mop/sweep/harvest/cancel` · `oni.deconstruct` · `oni.enable` · `oni.priority` · `oni.research` · `oni.moveDupe` · `oni.pod.list()/claim()` | 挖掘前查相邻液体与落沙、自动取消无人可达任务；建造默认缺料拒绝；打印舱液体/气体包附泄出提示 |
+| **物理与计算** | `oni.element(name)` · `oni.calc.cToK/kToC/heatKDTU/perCycle/perSecond/clamp` | 直接查游戏元素比热容、导热率与相变点，辅助热平衡和产能计算 |
+| **自发现与底层** | `oni.tools(name?)` · `oni.call(tool, args)` · `oni.agent(action, args)` | 查询并调用所有内部/隐藏原语（如 `world_editor`、`game_control`、`building_control` 等） |
+
+<details>
+<summary>常用虚拟路径与 MCP 资源 URI</summary>
+
+- 完整当前状态：`oni.read('/active/colony/current.oni')`
+- 殖民地摘要与复制人索引：`oni.read('/active/colony/status.oni')`、`oni.read('/active/dupes/index.oni')`
+- 区域地图与单格文档：`oni.read('/active/map/viewport.md')`、`oni.read('/active/map/cell_81_111.md')`
+- MCP Resources：`oni://world/cell/{x}/{y}`、`oni://tools/manifest`、`oni://tools/guide`、`oni://colony/status`、`oni://resources/inventory`
+
+</details>
+
+## 多组分数据
+
+启用提供多组分库存的 Mod（如 CycleTrim / OniSim）后，格子资源中的 `multicomponent` 会报告提供者可用性及各组分的质量与温度；无快照时返回 `available=false` 与原因。
+
+压力与液体占格比例分别带有 `pressureAvailable`、`liquidVolumeFractionAvailable` 标记。当前 OniSim 尚未计算校准后的气液压力与分压，接口会明确报告不可用，解释字段前请先核对可用性标记。
+
+## 连接与安全边界
+
+- **本地优先**：默认仅监听回环地址（`AuthEnabled=false`）。若绑定非回环地址，必须开启认证，否则服务拒绝启动。
+- **传输加密**：Bearer token 仅用于鉴权，不加密传输；跨机访问请通过 VPN 或 TLS 反向代理，后端保持回环监听。
+- **配置文件**：`OniMcpConfig.json`（加载逻辑见 [`ModInfo.cs`](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/ModInfo.cs)），修改后在选项中重启服务或重启游戏。
+- **高风险操作**：读档、重启游戏、大规模挖改或招募复制人前，客户端应先说明范围并征得用户同意。
 
 ## 验证范围
 
-本轮已在 U60 实机检查公开入口发现、当前状态 JSON 和格子读取；独立宿主覆盖了协议校验、后台任务响应及公开续读路由。当前状态与公开读取提示的定向宿主回归通过 50 个断言，但宿主中的游戏处理器使用替身。
+按工程规范分开汇报不同层级的验证结果：
 
-最新六处后续提示修正已提交，实机复查尚待完成。其余工具、第三方客户端及长时间自主游玩仍需分别验收；游戏帧率需另行实测。细节见[更新记录](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md)、[协议兼容说明](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md)和[接口核验脚本](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py)。
+| 层级 | 当前状态 |
+| --- | --- |
+| **构建与宿主回归** | `0.2.12` 编译打包通过；协议校验、任务路由与 Jint 预置脚本在独立宿主测试通过 |
+| **实机已验证** | 游戏加载 `0.2.12` 后 `tools/list` 仅暴露 `code_mode`；`oni.tools()` 返回完整原语目录；`oni.call('game_control', ...)` 成功触发存档加载 |
+| **实机待复查** | 载入殖民地后的 `oni.dashboard()`、`oni.waitEvent` 与 `GameEventHub` 实时事件触发；事件中心轮询降频（基础 1 s、建筑/研究 5 s）后的帧率表现（降频版尚未在运行中的游戏里部署实测） |
+
+详见 [更新记录](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md)、[协议兼容说明](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md) 和 [接口核验脚本](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py)。
 
 ## 演示与反馈
 
-以下为仓库保留的历史演示图，展示的是历史操作场景：
+以下为仓库保留的历史操作演示图（非本轮 0.2.12 验收截图）：
 
-![MCP 工作流历史演示](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/mcp-workflow.jpg)
+| 读取状态与下达操作 | 殖民地建造 | 殖民地总览 |
+| --- | --- | --- |
+| ![MCP 工作流历史演示](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/mcp-workflow.jpg) | ![殖民地建造历史演示](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-building.jpg) | ![殖民地总览历史演示](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-overview.jpg) |
 
-![殖民地建造历史演示](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-building.jpg)
+反馈请附游戏版本、Mod 版本、调用参数、错误返回和最小复现步骤，并移除日志中的令牌与隐私信息：[提交问题](https://github.com/LIghtJUNction/OniMods/issues)。
 
-![殖民地总览历史演示](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-overview.jpg)
-
-反馈请附游戏版本、Mod 版本、调用参数、错误返回和最小复现步骤，并移除日志中的令牌、私人地址及其他账号信息。[提交问题](https://github.com/LIghtJUNction/OniMods/issues)。
-
-支持开发与测试：[捐助](https://donate.lmm.best/?project=onimcp)。
-
-[![OniMcp 捐助进度](https://donate.lmm.best/badge.svg?project=onimcp&currency=CNY&lang=zh-CN&period=all&layout=compact&theme=dark&width=360&title=OniMCP)](https://donate.lmm.best/?project=onimcp)
+<div align="center">
+  <p>支持开发与测试：<a href="https://donate.lmm.best/?project=onimcp">捐助 OniMcp</a></p>
+  <a href="https://donate.lmm.best/?project=onimcp"><img src="https://donate.lmm.best/badge.svg?project=onimcp&currency=CNY&lang=zh-CN&period=all&layout=compact&theme=dark&width=360&title=OniMCP" alt="OniMcp 捐助进度"></a>
+</div>
 
 ## 来源
 
-OniMcp 属于 [OniMods](https://github.com/LIghtJUNction/OniMods)，开发和发布流程见仓库文档。项目采用 AI 辅助生成与迭代；[MCP](https://github.com/modelcontextprotocol)、[Harmony](https://github.com/pardeike/Harmony)、[PLib](https://github.com/peterhaneve/ONIMods) 等第三方代码、规范和游戏素材保留各自作者与许可，不归入本项目的原创 AI 内容。
+OniMcp 属于 [OniMods](https://github.com/LIghtJUNction/OniMods)，其 `code_mode` + 虚拟文件 + 可 `await` 事件方法论已沉淀为通用技能项目 [cae](https://github.com/LIghtJUNction/cae)。第三方组件（[MCP](https://github.com/modelcontextprotocol)、[Jint](https://github.com/sebastienros/jint)、[Harmony](https://github.com/pardeike/Harmony)、[PLib](https://github.com/peterhaneve/ONIMods) 等）保留各自作者与许可。

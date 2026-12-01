@@ -89,20 +89,15 @@
 
 `OniMcp` 是为缺氧量身定制的 MCP 服务器 Mod。安装后，支持 MCP 的 AI 客户端可以通过本地 HTTP 接口读取殖民地状态、分析局势，并在授权后执行游戏操作。
 
-目前公开工具面是一组会出现在 `tools/list` 中的聚合入口：
+默认公开工具面已收敛为单一的 **`code_mode`** 脚本工具（内置 Jint ES2020）：
 
-- `world_editor`：代码文件风格的世界编辑器。将存档视为虚拟目录，客户端通过读取文件观察状态，并通过 `edit` 配合 SEARCH/REPLACE 块来下达修改意图（如挖掘、建造、连接管线和设置优先级）。
-- `game_control`：游戏状态、速度、存档、UI 与游戏级操作。
-- `navigation_control`：相机、视图、覆盖层和截图操作。
-- `building_control`：建筑规划、放置、配置、生产与管线连接。
-- `orders_control`：挖掘、清扫、拖地、拆除等任务标记。
-- `server_control`：MCP 服务状态、会话清单、截图任务和后台任务管理。
+- **虚拟世界文件**（`oni.read` / `oni.ls` / `oni.grep` / `oni.edit`）：将存档视为虚拟目录，读文件观察状态、用 `SEARCH/REPLACE` 编辑文本下达修改。
+- **带检查的类型化原语**（`oni.dashboard`、`oni.dig`、`oni.build`、`oni.wire`、`oni.pod` 等）：封装挖掘安全检查、缺料保护与打印舱操作，并通过 `oni.tools()` / `oni.call(...)` 动态发现与调用底层操作。
+- **原生 `await` 事件中心**（`oni.waitEvent` / `oni.waitFor` / `oni.until`）：脚本可阻塞等待周期、建造完成、研究完成、红警或复制人生理事件，无需高频轮询。
 
-原有的 `colony_control`、`dupes_control`、`read_control`、`search_control` 和 `coordinate_control` 已降级为虚拟文件工作流的内部操作，不再注册为 MCP 工具，也不支持客户端按名称直接调用。
+如需兼容旧版多工具列表（`world_editor`、`game_control`、`navigation_control`、`building_control`、`orders_control`、`server_control`、`agent_control`），可设置环境变量 `ONIMCP_LEGACY_TOOLS=1`。
 
 它目前更适合作为“半自动操作助手”。复杂世界规划、长期自治游玩和高质量决策仍然需要人工监督。
-
-相关 AI Skill 实现参考：`zhuiyun.skill`
 
 </details>
 

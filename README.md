@@ -93,18 +93,15 @@ init → dev → inspect → install → publish
 
 ## OniMcp: the operational boundary
 
-OniMcp is an MCP-native operations layer, not an unrestricted automation backdoor. Its public surface is grouped by intent:
+OniMcp is an MCP-native operations layer, not an unrestricted automation backdoor. Its default public surface is a single **`code_mode`** scripting tool (embedded Jint ES2020) built around three primitives:
 
-- `world_editor` — virtual-file SEARCH/REPLACE workflows for save-like artifacts;
-- `game_control` — pause, speed, save and load orchestration;
-- `navigation_control` — camera, overlays and screenshots;
-- `building_control` — building and utility operations;
-- `orders_control` — dig, sweep, clean and deconstruct orders;
-- `server_control` — manifests, diagnostics, sessions and screenshot lifecycle.
+- **Virtual world files** (`oni.read` / `oni.ls` / `oni.grep` / `oni.edit`) — observe state as text and issue `SEARCH/REPLACE` edits;
+- **Guarded typed actions** (`oni.dashboard`, `oni.map`, `oni.dig`, `oni.build`, `oni.wire`, `oni.pod`, …) — hazard-checked wrappers over the underlying handlers, plus `oni.tools()` / `oni.call(...)` for runtime discovery;
+- **Awaitable game events** (`oni.waitEvent`, `oni.waitFor`, `oni.until`) — block the script (not the game) until cycle, building, research, alert or duplicant events fire.
 
-Critical operations remain bounded and should be preceded by read-only inspection and explicit task framing. The project does not claim that autonomous play replaces human oversight.
+Set `ONIMCP_LEGACY_TOOLS=1` if you need the legacy multi-tool list (`world_editor`, `game_control`, `navigation_control`, `building_control`, `orders_control`, `server_control`, `agent_control`). Critical operations remain bounded and should be preceded by read-only inspection and explicit task framing. The project does not claim that autonomous play replaces human oversight.
 
-> **Pre-1.0 compatibility:** OniMcp may still introduce breaking API changes. Pin exact versions for clients and plugins, then verify the live surface through `oni://tools/manifest` rather than assuming a README is the runtime contract.
+> **Pre-1.0 compatibility:** OniMcp may still introduce breaking API changes. Pin exact versions for clients and plugins, then verify the live surface through `tools/list` and `oni.tools()` rather than assuming a README is the runtime contract.
 
 ## Repository map
 

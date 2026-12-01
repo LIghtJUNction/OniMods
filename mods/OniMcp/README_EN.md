@@ -1,102 +1,148 @@
-# OniMcp
+<div align="center">
+  <h1>OniMcp</h1>
+  <p><strong>Drive an Oxygen Not Included colony with JavaScript. One <code>code_mode</code> tool · virtual world files · awaitable game events.</strong></p>
 
-[![OniMcp preview](preview.png)](README.md)
+  <p>
+    <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922"><img src="https://img.shields.io/badge/Steam%20Workshop-OniMcp-1b2838?style=flat-square&logo=steam&logoColor=white" alt="Steam Workshop"></a>
+    <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839"><img src="https://img.shields.io/badge/Requires-Jlib%20%E2%89%A5%200.3.10-c2410c?style=flat-square" alt="Requires Jlib"></a>
+    <img src="https://img.shields.io/badge/Version-0.2.12-ea580c?style=flat-square" alt="Version">
+    <img src="https://img.shields.io/badge/MCP-2025--11--25-1c1917?style=flat-square" alt="MCP">
+    <img src="https://img.shields.io/badge/Tool%20Surface-code__mode-15803d?style=flat-square" alt="code_mode">
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AUL%201.0--draft.1-57534e?style=flat-square" alt="License"></a>
+  </p>
 
-OniMcp exposes a running **Oxygen Not Included** game as a local MCP service. A compatible client can inspect a colony, investigate a problem, and request explicit game actions. The mod supplies the interface; you choose the model and client.
+  <p>
+    <a href="#quick-start">Quick start</a> ·
+    <a href="#see-code_mode-in-action">In action</a> ·
+    <a href="#oni-primitives-and-events">Primitives &amp; events</a> ·
+    <a href="#multicomponent-cells">Multicomponent</a> ·
+    <a href="#connection-and-safety-boundaries">Safety</a> ·
+    <a href="#validation-scope">Validation</a> ·
+    <a href="README.md">简体中文</a>
+  </p>
 
-This README describes **OniMcp 0.2.11**, which requires an enabled **Jlib 0.3.10 or a newer compatible provider**. Dependent mods share one Jlib installation. Check the installed package and your client's support separately.
+  <a href="README.md"><img src="preview.png" width="720" alt="OniMcp preview"></a>
+</div>
 
-After opening the Printing Pod, use `building_control` with `domain=side_surface surface=facility kind=printing_pod action=list_immigrants` to inspect the current candidates and their stats. Preview your chosen `candidateId` with `claim_duplicant` and `dryRun=true`. Recruit with the same ID and `confirm=true`. Use `list_rewards` and `claim` for care packages.
+---
 
-A single map edit can queue excavation and construction on natural terrain. Pass the returned `pendingStatusRead` to `world_editor` to check the coordinates, status and current blocker for up to 128 deferred placements at once.
+OniMcp exposes a running **Oxygen Not Included** game as a local MCP (Model Context Protocol) server. Any MCP client can inspect a colony, diagnose problems, and run bounded game operations. The mod provides the interface; you choose the model and client.
 
-## Start here
+This README describes **OniMcp 0.2.12**, which requires an enabled **Jlib 0.3.10 or newer compatible provider** (dependent mods share one Jlib installation).
 
-1. Subscribe to and enable [Jlib](https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839) and [OniMcp](https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922) in the game's **Mods** menu, then restart.
-2. Connect your MCP client to `http://localhost:8788/mcp/`. The browser status page is `http://localhost:8788/`.
-3. Discover this session's tools and resources before reading state. Colony data requires a loaded save; a service responding in the main menu does not mean a map is ready.
+## Why `code_mode`?
 
-The service supports MCP `2025-06-18` and `2025-11-25` for tool and resource access. Call `initialize`, then send the returned `Mcp-Session-Id` and negotiated `Mcp-Protocol-Version` on session requests. Tasks require a `2025-11-25` session. A conforming MCP client should handle this exchange. See the [client integration guide](https://github.com/LIghtJUNction/OniMods/blob/main/docs/api-developer-guide.md).
+Instead of flooding the model with dozens of narrow tools and polling loops, OniMcp exposes **one public tool: `code_mode`** (powered by an embedded Jint ES2020 engine):
 
-## Read first, then choose an action
-
-Eight tools form the public interface. Use `tools/list` for their current parameters. `read_control` is no longer a public tool.
-
-| Entry | Purpose |
+| Dimension | Design |
 | --- | --- |
-| `world_editor` | List, search and read world data through virtual paths; perform supported edits |
-| `game_control` | Pause, speed, bounded simulation advance and other game controls |
-| `navigation_control` | Camera, overlays and screenshots |
-| `building_control` | Building plans, placement and facility controls |
-| `orders_control` | Digging, sweeping, mopping, deconstruction and related orders |
-| `server_control` | Service status, catalog and task management |
-| `benchmark` | Measurement and diagnostics of tool call paths |
-| `agent_control` | Compact, coordinate-based entry for autonomous agents: dashboard, text map, guarded dig/build/wire, Printing Pod and bounded watch |
+| **Observation** | Read the live world like a repo of virtual files (`/active/map/viewport.md`, `/active/colony/status.oni`, `/active/dupes/index.oni`) |
+| **Action** | Apply `SEARCH/REPLACE` text edits to virtual files, or call hazard-checked typed primitives (`oni.dig`, `oni.build`, `oni.wire`, …) |
+| **Time** | `await oni.waitEvent(...)` / `oni.waitFor(...)` directly in JavaScript — the script blocks while the game keeps running |
+| **Discovery** | `oni.tools()` returns every underlying operation and parameter schema at runtime |
 
-Useful starting reads:
+> Need the legacy multi-tool surface? Set `ONIMCP_LEGACY_TOOLS=1` before starting the game.
 
-- Complete current state: `world_editor command=read path=/active/colony/current.oni`.
-- Structured cell data: `resources/read` with `{"uri":"oni://world/cell/81/111"}`. Replace the coordinates with a cell in your map.
-- A cell document with further reads: `world_editor command=read path=/active/map/cell_81_111.md`.
+## See `code_mode` in action
 
-Other starting resources include `oni://tools/manifest`, `oni://tools/guide`, `oni://colony/status` and `oni://resources/inventory`. Discover URI templates with `resources/list` and `resources/templates/list`.
+```js
+// Pause, observe, act, await an event, verify — one tool call
+await oni.pause();
 
-The directory's current-state preview remains valid JSON and points to the complete document. A preview is not the full result. Follow-up guidance must still match the tools and resources exposed by the current session.
+const status = await oni.read('/active/colony/status.oni');
+const water = oni.element('Water');
+print('Water SHC:', water.specificHeatCapacity, 'kDTU for 1t +10C:', oni.calc.heatKDTU(1000, water.specificHeatCapacity, 10));
 
-## `agent_control` for autonomous agents
+await oni.dig(112, 205, 118, 208);
 
-`agent_control` wraps the existing controls behind one `action` argument with raw `x`/`y` (or `x1,y1,x2,y2`) coordinates and short JSON results. It is meant for long unattended sessions where every token and every mistake counts.
+// waitEvent resumes the game and pauses again once an event fires or times out
+const hit = await oni.waitEvent(['building_complete', 'dupe_suffocating', 'cycle_start'], {
+  maxGameSeconds: 120,
+  speed: 3
+});
 
-| Action | What it does |
-| --- | --- |
-| `dashboard` | Dupe vitals and head-cell gas, stocks, **reachable** food kcal (stored or loose food no dupe can reach is reported separately with its location), power, alerts, notifications, research, pod timer, pending builds, unreachable orders and disabled buildings |
-| `map` | Plain-text map of an area with building, wire and pipe glyphs |
-| `ports` | Input/output port cells of a building at a coordinate |
-| `dig` | Marks digs after a safety check (liquid next to the cell, falling solids above). A few frames later it reports digs no dupe can reach and cancels them unless `keepUnreachable=true`; the BFS also names cells that would strand a dupe |
-| `build`, `wire` | Places a building or wire run. Refuses when the default material is short instead of silently locking an unavailable material; pass `material` to override |
-| `mop`, `sweep`, `cancel`, `harvest`, `uproot`, `plant`, `deconstruct` | Area orders. `uproot` accepts a `prefabId` filter; `deconstruct` accepts `type` (for example `wire`) to target one layer |
-| `enable`, `priority` | Toggle or reprioritise the building at a coordinate, which survives the instance-id change after construction finishes |
-| `filter`, `research` | Storage filters and the active research target |
-| `move_dupe` | Sends a named duplicant to a cell |
-| `pod_list`, `pod_claim` | Lists the current Printing Pod offer (care packages of liquids or gases are flagged because they spill at the pod) and claims one |
-| `watch` | Advances the simulation until a condition, a new danger or a timeout, then returns a summary plus the dashboard |
+return { status, hit };
+```
 
-`watch` and the `step_until` danger bundle only stop on alerts, bad notifications and vitals that are **new or clearly worse** than when the wait started, so a long-standing warning no longer stops every wait immediately.
+## Quick start
 
-## Reading multicomponent cells
+1. Subscribe to and enable [Jlib](https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839) and [OniMcp](https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922) in the game's **Mods** menu (keep Jlib ordered first), then restart.
+2. Point your MCP client at `http://localhost:8788/mcp/` (browser status page: `http://localhost:8788/`).
+3. Send `initialize`, then include the returned `Mcp-Session-Id` and negotiated `Mcp-Protocol-Version` headers. Supports MCP `2025-11-25` (including Tasks) and `2025-06-18`.
 
-When a mod provides multicomponent inventory, the cell resource's `multicomponent` object reports provider availability and all published components, including mass and temperature. Without a snapshot it returns `available=false` and a reason. Missing data does not mean an empty cell.
+```json
+{
+  "mcpServers": {
+    "oni": {
+      "url": "http://localhost:8788/mcp/"
+    }
+  }
+}
+```
 
-Pressure and volume fractions have separate availability fields. The current OniSim provider does not supply calibrated gas/liquid pressure or partial pressure; those quantities are unavailable. Do not interpret a missing value, or an older zero placeholder, as a vacuum. Liquid occupancy is calculated from the solver's nominal capacity; it is not a measured geometric volume or a pressure in kPa. Check `pressureAvailable`, `liquidVolumeFractionAvailable` and the corresponding component flags first.
+> See the [client integration guide](https://github.com/LIghtJUNction/OniMods/blob/main/docs/api-developer-guide.md) for full protocol details. Colony data requires a loaded save; responding in the main menu does not mean a map is ready. Every tool call requires a short `task` description displayed near the player's cursor in-game.
 
-## Connection and action boundaries
+## `oni` primitives and events
 
-The default listener is local, with `AuthEnabled=false`. A non-loopback listener requires authentication; the service rejects that configuration without it. A Bearer token authenticates access but does not encrypt traffic. For remote access, use a VPN or TLS reverse proxy you configure, retaining a loopback backend.
+| Area | API | Notes |
+| --- | --- | --- |
+| **Virtual files** | `oni.read(path)` · `oni.ls(path)` · `oni.grep(pat, path)` · `oni.search(q)` · `oni.edit(path, patch, opts)` | Read map, colony and duplicant files; `edit` applies `SEARCH/REPLACE` patches (`{confirm:false}` previews) |
+| **Time & waits** | `oni.pause()` · `oni.resume(speed)` · `oni.time()` · `oni.waitFor(until, opts)` · `oni.sleep(sec)` · `oni.until(fn, opts)` | Advance simulation and pause automatically on condition, new danger, or timeout |
+| **Event hub** | `oni.waitEvent(types, opts)` · `oni.events.since(seq, types)` · `oni.events.seq()` | Edge-triggered events: `cycle_start`, `day_start`, `night_start`, `red_alert_on/off`, `dupe_arrived/died/suffocating/low_health/starving`, `building_complete`, `research_complete`, `notification`, `game_loaded`, or `*` |
+| **Guarded actions** | `oni.dashboard()` · `oni.map(x1,y1,x2,y2)` · `oni.ports(x,y,prefab)` · `oni.dig` · `oni.build` · `oni.wire` · `oni.mop/sweep/harvest/cancel` · `oni.deconstruct` · `oni.enable` · `oni.priority` · `oni.research` · `oni.moveDupe` · `oni.pod.list()/claim()` | Dig checks adjacent liquids/falling solids and cancels unreachable cells; build refuses missing material by default; pod claims flag liquid/gas spills |
+| **Physics & math** | `oni.element(name)` · `oni.calc.cToK/kToC/heatKDTU/perCycle/perSecond/clamp` | Live element SHC, thermal conductivity and phase points for heat/throughput math |
+| **Discovery** | `oni.tools(name?)` · `oni.call(tool, args)` · `oni.agent(action, args)` | Inspect and invoke every internal/hidden operation (`world_editor`, `game_control`, `building_control`, …) |
 
-Settings are in `OniMcpConfig.json`; see the [implementation](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/ModInfo.cs) for configuration and precedence. Restart the service through its options or restart the game after changes. A client should explain and obtain user approval for loading saves, restarting, or making large world changes.
+<details>
+<summary>Common virtual paths and MCP resource URIs</summary>
+
+- Full current state: `oni.read('/active/colony/current.oni')`
+- Colony summary & duplicant index: `oni.read('/active/colony/status.oni')`, `oni.read('/active/dupes/index.oni')`
+- Viewport map & cell doc: `oni.read('/active/map/viewport.md')`, `oni.read('/active/map/cell_81_111.md')`
+- MCP Resources: `oni://world/cell/{x}/{y}`, `oni://tools/manifest`, `oni://tools/guide`, `oni://colony/status`, `oni://resources/inventory`
+
+</details>
+
+## Multicomponent cells
+
+When a multicomponent provider mod (such as CycleTrim / OniSim) is enabled, the cell resource's `multicomponent` object reports provider availability plus every component's mass and temperature. Without a snapshot it returns `available=false` with a reason.
+
+Pressure and liquid occupancy expose separate `pressureAvailable` and `liquidVolumeFractionAvailable` flags. OniSim does not currently publish calibrated gas/liquid pressure or partial pressure — check the availability flags before interpreting those fields.
+
+## Connection and safety boundaries
+
+- **Local by default**: listens on loopback with `AuthEnabled=false`. Non-loopback bindings require authentication and are rejected without it.
+- **Transport security**: Bearer tokens authenticate access without encrypting traffic. Use a VPN or TLS reverse proxy for remote access and keep the backend on loopback.
+- **Configuration**: `OniMcpConfig.json` (see [`ModInfo.cs`](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/ModInfo.cs)). Restart the service or game after edits.
+- **High-impact actions**: clients should explain and confirm save loads, restarts, large world edits, or duplicant recruitment with the player.
 
 ## Validation scope
 
-This iteration checked discovery of the public tools, current-state JSON and cell reads in a U60 game. Separate hosts exercise protocol validation, background task responses and public continuation routing. The focused current-state/public-read regression passed 50 assertions, with game handlers stubbed.
+Build, host and live-game evidence are reported separately:
 
-The latest six follow-up hint corrections are committed; their game recheck remains pending. These checks do not validate every tool, every third-party client or long autonomous campaigns, and do not establish an FPS improvement. See the [changelog](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md), [protocol compatibility record](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md) and [interface verification script](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py).
+| Layer | Current status |
+| --- | --- |
+| **Build & host tests** | `0.2.12` builds and packages; protocol checks, task routing and the Jint prelude pass standalone host tests |
+| **Live game (verified)** | Mod loads in ONI; `tools/list` exposes only `code_mode`; `oni.tools()` returns the primitive catalog; `oni.call('game_control', ...)` starts a save load (`loaded: true`) |
+| **Live game (pending)** | `oni.dashboard()`, `oni.waitEvent` and `GameEventHub` firing on a loaded colony; FPS impact of the throttled poller (1 s base, 5 s heavy scans — not yet deployed to a running game) |
+
+See the [changelog](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md), [protocol compatibility record](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md), and [surface verification script](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py).
 
 ## Demonstrations and feedback
 
-These retained images show historical repository demonstrations, not this iteration's U60 acceptance run.
+Historical repository screenshots (not this 0.2.12 acceptance run):
 
-![Historical MCP workflow](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/mcp-workflow.jpg)
+| Read state & act | Colony construction | Colony overview |
+| --- | --- | --- |
+| ![Historical MCP workflow](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/mcp-workflow.jpg) | ![Historical colony building](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-building.jpg) | ![Historical colony overview](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-overview.jpg) |
 
-![Historical colony building](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-building.jpg)
+Include game/mod versions, request arguments, error output and a minimal repro in an [issue](https://github.com/LIghtJUNction/OniMods/issues), redacting tokens and private addresses.
 
-![Historical colony overview](https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-overview.jpg)
-
-Please include the game/mod versions, request arguments, error response and a minimal reproduction in an [issue](https://github.com/LIghtJUNction/OniMods/issues). Remove tokens, private addresses and account details from logs.
-
-Support development and testing: [Donate](https://donate.lmm.best/?project=onimcp).
-
-[![OniMcp donation progress](https://donate.lmm.best/badge.svg?project=onimcp&currency=CNY&lang=en&period=all&layout=compact&theme=dark&width=360&title=OniMCP)](https://donate.lmm.best/?project=onimcp)
+<div align="center">
+  <p>Support development and testing: <a href="https://donate.lmm.best/?project=onimcp">Donate to OniMcp</a></p>
+  <a href="https://donate.lmm.best/?project=onimcp"><img src="https://donate.lmm.best/badge.svg?project=onimcp&currency=CNY&lang=en&period=all&layout=compact&theme=dark&width=360&title=OniMCP" alt="OniMcp donation progress"></a>
+</div>
 
 ## Sources
 
-OniMcp is part of [OniMods](https://github.com/LIghtJUNction/OniMods); development and release instructions live in that repository. The project uses AI-generated development and iteration. Third-party code, specifications and game assets, including [MCP](https://github.com/modelcontextprotocol), [Harmony](https://github.com/pardeike/Harmony) and [PLib](https://github.com/peterhaneve/ONIMods), retain their authorship and licenses.
+OniMcp is part of [OniMods](https://github.com/LIghtJUNction/OniMods); its `code_mode` + virtual files + awaitable events pattern is packaged as a reusable skill in [cae](https://github.com/LIghtJUNction/cae). Third-party components ([MCP](https://github.com/modelcontextprotocol), [Jint](https://github.com/sebastienros/jint), [Harmony](https://github.com/pardeike/Harmony), [PLib](https://github.com/peterhaneve/ONIMods)) retain their respective authors and licenses.
