@@ -23,7 +23,10 @@ namespace OniMcp.Tools
 
             private string ReadCriticalThreat()
             {
-                foreach (var threat in CollectCriticalThreats())
+                var current = CollectCriticalThreats().ToList();
+                // A threat that cleared is no longer part of the starting state: if it returns, it is new.
+                _ignoredCriticalThreats.IntersectWith(current);
+                foreach (var threat in current)
                     if (!_ignoredCriticalThreats.Contains(threat)) return threat;
                 return null;
             }

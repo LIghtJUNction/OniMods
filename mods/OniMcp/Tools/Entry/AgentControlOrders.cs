@@ -220,7 +220,9 @@ namespace OniMcp.Tools
             var options = TreeFilterSelection.GetOptions(tree);
             var requested = new List<Tag>();
             var tags = args["tags"];
-            bool all = tags == null || (tags.Type == JTokenType.String && tags.ToString().Equals("all", StringComparison.OrdinalIgnoreCase));
+            bool all = tags == null || tags.Type == JTokenType.Null
+                || (tags.Type == JTokenType.String && tags.ToString().Equals("all", StringComparison.OrdinalIgnoreCase))
+                || (tags is JArray only && only.Count == 1 && only[0].ToString().Equals("all", StringComparison.OrdinalIgnoreCase));
             if (all) requested.AddRange(options);
             else if (tags is JArray arr) requested.AddRange(arr.Select(t => new Tag(t.ToString())));
             else requested.Add(new Tag(tags.ToString()));

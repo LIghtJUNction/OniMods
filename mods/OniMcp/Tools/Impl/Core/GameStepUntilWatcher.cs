@@ -84,6 +84,8 @@ namespace OniMcp.Tools
             {
                 if (!IsForCurrentLoad(Game.Instance, ResolveStepRootWorld(), ResolveStepWorld(_worldId))) throw new InvalidOperationException("Loaded game changed while step_until was active.");
                 ScanNotificationsAndAlarms(out threat, out _, out var alarms, out var alerts, out var notes, out _);
+                // An alert that cleared is no longer part of the starting state: if it recurs, it must stop the wait again.
+                if (_baselineFacts != null) _baselineFacts.Alerts.RemoveAll(a => !alerts.Contains(a));
                 _orderTracking = _orders?.ToJson();
                 _lastFacts = new StepConditionFacts
                 {

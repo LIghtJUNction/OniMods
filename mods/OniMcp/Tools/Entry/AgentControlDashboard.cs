@@ -14,6 +14,9 @@ namespace OniMcp.Tools
     {
         // ------------------------------------------------------------------ dashboard
 
+        // Unexplored cells must not leak what is in them (names, coordinates, counts).
+        private static bool IsRevealed(int cell) => Grid.IsValidCell(cell) && Grid.IsVisible(cell);
+
         private static bool IsLiquidCell(int cell)
         {
             if (!Grid.IsValidCell(cell)) return false;
@@ -92,7 +95,7 @@ namespace OniMcp.Tools
                 var unreachableAt = new List<string>();
                 foreach (var edible in UnityEngine.Object.FindObjectsByType<Edible>(FindObjectsSortMode.None))
                 {
-                    if (edible == null) continue;
+                    if (edible == null || !IsRevealed(Grid.PosToCell(edible))) continue;
                     double kcal = edible.Calories / 1000.0;
                     var pickupable = edible.GetComponent<Pickupable>();
                     bool stored = pickupable != null && pickupable.storage != null;
@@ -192,7 +195,7 @@ namespace OniMcp.Tools
                 var disabled = new List<string>();
                 foreach (var button in UnityEngine.Object.FindObjectsByType<BuildingEnabledButton>(FindObjectsSortMode.None))
                 {
-                    if (button == null || button.IsEnabled) continue;
+                    if (button == null || button.IsEnabled || !IsRevealed(Grid.PosToCell(button))) continue;
                     var kpid = button.GetComponent<KPrefabID>();
                     if (disabled.Count < 12) disabled.Add((kpid != null ? kpid.PrefabTag.Name : button.name) + DigSafety.Describe(Grid.PosToCell(button)));
                 }

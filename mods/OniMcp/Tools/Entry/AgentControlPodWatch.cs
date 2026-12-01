@@ -133,20 +133,42 @@ namespace OniMcp.Tools
             return sb.ToString();
         }
 
+        // One pod operation at a time: an overlapping claim would act on an offer the other one just changed.
+        private static bool _podOperationActive;
+
+        private static bool BeginPodOperation()
+        {
+            if (_podOperationActive) return false;
+            _podOperationActive = true;
+            return true;
+        }
+
+        private static void EndPodOperation() => _podOperationActive = false;
+
+        /// <summary>Identifies the offer text pod_list printed. pod_claim with this offerKey refuses if the offer changed.</summary>
+        private static string PodOfferKey(string offer) => ((uint)offer.GetHashCode()).ToString("x8");
+
         private static CallToolResult PodList(JObject args)
         {
             if (Immigration.Instance == null || !Immigration.Instance.ImmigrantsAvailable)
                 return Json(new Dictionary<string, object> { ["ready"] = false, ["podInSec"] = Immigration.Instance == null ? (object)null : Math.Round(Immigration.Instance.GetTimeRemaining()) });
-            var open = Forward("building_control", PodArgs("open_immigrants"), args);
-            if (open.IsError) { ClosePodScreen(); return open; }
+            if (!BeginPodOperation())
+                return CallToolResult.Error("Another pod operation is still running; wait for it to finish.");
+            CallToolResult open;
+            try { open = Forward("building_control", PodArgs("open_immigrants"), args); }
+            catch { EndPodOperation(); throw; }
+            if (open.IsError) { ClosePodScreen(); EndPodOperation(); return open; }
             return AfterFrames(PodOfferReady, 4f, () =>
             {
                 try
                 {
+                    // The poll can time out before the cards exist; say so rather than list a partial offer.
+                    if (!PodOfferReady())
+                        return Json(new Dictionary<string, object> { ["ready"] = false, ["note"] = "The offer cards did not finish loading. Run pod_list again." });
                     string offer = DescribePodOffer(args, out _);
-                    return CallToolResult.Text("ready: true\n" + offer + "The pod screen is closed again; pod_claim reopens it and claims in one step.");
+                    return CallToolResult.Text("ready: true\nofferKey: " + PodOfferKey(offer) + "\n" + offer + "The pod screen is closed again; pod_claim reopens it and claims in one step.");
                 }
-                finally { ClosePodScreen(); }
+                finally { ClosePodScreen(); EndPodOperation(); }
             });
         }
 
@@ -158,22 +180,37 @@ namespace OniMcp.Tools
             string wantedId = args["candidateId"]?.ToString();
             string wantedName = args["name"]?.ToString();
             int? index = ToolUtil.GetInt(args, "rewardIndex");
+            string expectedKey = args["offerKey"]?.ToString();
             if (string.IsNullOrWhiteSpace(wantedId) && string.IsNullOrWhiteSpace(wantedName) && index == null)
                 return CallToolResult.Error("pod_claim needs rewardIndex (care package) or name/candidateId (duplicant).");
-            var open = Forward("building_control", PodArgs("open_immigrants"), args);
-            if (open.IsError) { ClosePodScreen(); return open; }
+            if (!BeginPodOperation())
+                return CallToolResult.Error("Another pod operation is still running; wait for it to finish.");
+            CallToolResult open;
+            try { open = Forward("building_control", PodArgs("open_immigrants"), args); }
+            catch { EndPodOperation(); throw; }
+            if (open.IsError) { ClosePodScreen(); EndPodOperation(); return open; }
             return AfterFrames(PodOfferReady, 4f, () =>
             {
                 try
                 {
+                    if (!PodOfferReady())
+                        return CallToolResult.Error("The printing pod offer did not finish loading; nothing was claimed. Run pod_list, then pod_claim again.");
                     if (index != null && string.IsNullOrWhiteSpace(wantedId) && string.IsNullOrWhiteSpace(wantedName))
                     {
+                        if (!string.IsNullOrWhiteSpace(expectedKey))
+                        {
+                            string current = DescribePodOffer(args, out _);
+                            if (!string.Equals(PodOfferKey(current), expectedKey, StringComparison.Ordinal))
+                                return CallToolResult.Error("The offer changed since pod_list (offerKey now " + PodOfferKey(current) + "). Nothing was claimed; run pod_list again.");
+                        }
                         var c = PodArgs("claim");
                         c["rewardIndex"] = index.Value;
                         return Compact(Forward("building_control", c, args), args, "pod_claim care package #" + index.Value);
                     }
                     // Refresh the candidate list (registers ids for this offer) and match by id or name.
                     string offer = DescribePodOffer(args, out JArray candidates);
+                    if (!string.IsNullOrWhiteSpace(expectedKey) && !string.Equals(PodOfferKey(offer), expectedKey, StringComparison.Ordinal))
+                        return CallToolResult.Error("The offer changed since pod_list (offerKey now " + PodOfferKey(offer) + "). Nothing was claimed; run pod_list again.");
                     var match = candidates?.FirstOrDefault(c =>
                         (!string.IsNullOrWhiteSpace(wantedId) && c["candidateId"]?.ToString() == wantedId)
                         || (!string.IsNullOrWhiteSpace(wantedName) && string.Equals(c["name"]?.ToString(), wantedName.Trim(), StringComparison.OrdinalIgnoreCase)));
@@ -184,7 +221,7 @@ namespace OniMcp.Tools
                     var result = Forward("building_control", a, args);
                     return result.IsError ? result : CallToolResult.Text("claimed duplicant " + match["name"]);
                 }
-                finally { ClosePodScreen(); }
+                finally { ClosePodScreen(); EndPodOperation(); }
             });
         }
 

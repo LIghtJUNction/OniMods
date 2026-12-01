@@ -40,6 +40,8 @@ namespace OniMcp.Tools
             }
             var safe = cells.Where(c => !unsafeCells.ContainsKey(c)).ToList();
             int priority = ToolUtil.GetInt(args, "priority") ?? 5;
+            // Dig placers that already existed are someone else's orders; cleanup must never cancel them.
+            var preexisting = new HashSet<int>(safe.Where(c => DiggableAt(c) != null));
             int marked = 0;
             var failures = new List<string>();
             if (safe.Count == cells.Count)
@@ -68,12 +70,14 @@ namespace OniMcp.Tools
             bool keepUnreachable = ToolUtil.GetBool(args, "keepUnreachable", false);
             if (stranded.Count > 0 && !keepUnreachable)
             {
-                foreach (int cell in stranded)
+                // Cancel only the digs this call created; the coordinate-wide cancel would also remove other orders there.
+                var ownStranded = stranded.Where(c => !preexisting.Contains(c)).ToList();
+                foreach (int cell in ownStranded)
                 {
                     Grid.CellToXY(cell, out int cx, out int cy);
                     Forward("orders_control", new JObject { ["domain"] = "area", ["action"] = "cancel", ["x1"] = cx, ["y1"] = cy, ["x2"] = cx, ["y2"] = cy, ["confirm"] = true }, args);
                 }
-                marked2 = Math.Max(0, marked2 - stranded.Count);
+                marked2 = Math.Max(0, marked2 - ownStranded.Count);
             }
             var result = new Dictionary<string, object>
             {
@@ -149,9 +153,16 @@ namespace OniMcp.Tools
                 if (navigator == null) continue;
                 int cell = Grid.PosToCell(navigator);
                 if (!Grid.IsValidCell(cell)) continue;
-                floors.Add(Grid.CellBelow(cell));
-                floors.Add(Grid.CellBelow(Grid.CellLeft(cell)));
-                floors.Add(Grid.CellBelow(Grid.CellRight(cell)));
+                int x = Grid.CellColumn(cell), y = Grid.CellRow(cell);
+                // Floor under the duplicant and under the two cells either side: the walkway it uses.
+                // Digging any of these drops a duplicant into a pit it may not climb out of.
+                if (y - 1 < 0) continue;
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    int fx = x + dx;
+                    if (fx < 0 || fx >= Grid.WidthInCells) continue;
+                    floors.Add(Grid.XYToCell(fx, y - 1));
+                }
             }
             return cells.Where(floors.Contains).ToList();
         }
@@ -191,13 +202,13 @@ namespace OniMcp.Tools
             var samples = new List<string>();
             foreach (var diggable in UnityEngine.Object.FindObjectsByType<Diggable>(FindObjectsSortMode.None))
             {
-                if (diggable == null || AnyCanReach(navigators, diggable)) continue;
+                if (diggable == null || !IsRevealed(Grid.PosToCell(diggable)) || AnyCanReach(navigators, diggable)) continue;
                 digs++;
                 if (samples.Count < 8) samples.Add("dig" + DigSafety.Describe(Grid.PosToCell(diggable)));
             }
             foreach (var constructable in UnityEngine.Object.FindObjectsByType<Constructable>(FindObjectsSortMode.None))
             {
-                if (constructable == null || AnyCanReach(navigators, constructable)) continue;
+                if (constructable == null || !IsRevealed(Grid.PosToCell(constructable)) || AnyCanReach(navigators, constructable)) continue;
                 builds++;
                 if (samples.Count < 8) samples.Add(constructable.GetComponent<KPrefabID>()?.PrefabTag.Name + DigSafety.Describe(Grid.PosToCell(constructable)));
             }
@@ -233,6 +244,8 @@ namespace OniMcp.Tools
                 ["confirm"] = true
             };
             if (!string.IsNullOrWhiteSpace(material)) forward["material"] = material;
+            // Carried into deferred retries, which run later without the thread flag set below.
+            if (material != null) forward["agentAllowMaterialShortage"] = true;
             if (args["orientation"] != null) forward["orientation"] = args["orientation"].ToString();
             if (ToolUtil.GetBool(args, "force", false)) forward["allowUnsafeDig"] = true;
             forward["task"] = args["task"]?.ToString() ?? "agent_control build";

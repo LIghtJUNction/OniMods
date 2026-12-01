@@ -65,8 +65,16 @@ namespace OniMcp.Tools
                 }
 
                 var retryArgs = (JObject)item.Args.DeepClone();
-                var result = TryPlanOne(item.PrefabId, item.X, item.Y, retryArgs,
-                    deferredBuildId: item.Id);
+                // agent_control sets the shortage exception only for the first call; carry it into every retry.
+                bool previousShortage = AllowMaterialShortage;
+                Dictionary<string, object> result;
+                AllowMaterialShortage = ToolUtil.GetBool(retryArgs, "agentAllowMaterialShortage", false);
+                try
+                {
+                    result = TryPlanOne(item.PrefabId, item.X, item.Y, retryArgs,
+                        deferredBuildId: item.Id);
+                }
+                finally { AllowMaterialShortage = previousShortage; }
                 AddConstructionDiagnostics(result, item.PrefabId, item.X, item.Y, item.WorldId);
                 item.Attempts++;
                 item.LastResult = result;
