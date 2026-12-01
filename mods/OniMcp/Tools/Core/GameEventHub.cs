@@ -19,7 +19,8 @@ namespace OniMcp.Tools
     public static class GameEventHub
     {
         private const int Capacity = 512;
-        private const float PollSeconds = 0.25f;
+        private const float PollSeconds = 1f;
+        private const int HeavyScanEvery = 5;
 
         private sealed class Waiter
         {
@@ -148,6 +149,8 @@ namespace OniMcp.Tools
             private readonly HashSet<object> _notifications = new HashSet<object>();
             private readonly HashSet<string> _vitalFlags = new HashSet<string>();
 
+            private int _scanCount;
+
             private void Update()
             {
                 if (Time.realtimeSinceStartup < _next) return;
@@ -187,8 +190,11 @@ namespace OniMcp.Tools
                 _redAlert = red;
 
                 ScanDupes(quiet);
-                ScanBuildings(quiet);
-                ScanResearch(quiet);
+                if (quiet || ++_scanCount % HeavyScanEvery == 0)
+                {
+                    ScanBuildings(quiet);
+                    ScanResearch(quiet);
+                }
                 ScanNotifications(quiet);
                 _baselined = true;
                 ExpireGameDeadlines();
