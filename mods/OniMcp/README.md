@@ -1,5 +1,5 @@
 <div align="center">
-  <h1>OniMcp</h1>
+  <img src="./assets/logo.svg" alt="OniMcp" width="320">
   <p><strong>用一段 JavaScript 控制《缺氧》殖民地。<code>search</code> + <code>code_mode</code> 双工具 · 虚拟世界文件 · 可 <code>await</code> 游戏事件。</strong></p>
 
   <p>

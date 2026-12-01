@@ -86,111 +86,16 @@ namespace OniMcp.Tools
                                     }
                                 }
 
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/guide")
-                                {
-                                    var query = ParseQuery(parsed.Query);
-                                    query["domain"] = "catalog";
-                                    query["action"] = "guide";
-                                    return ReadToolResource(uri, "server_control", query, "application/json");
-                                }
-
             if (parsed.Host == "guide" && parsed.AbsolutePath == "/mechanics")
                                 {
                                     return ErrorResource(uri, "guide/mechanics is disabled because in-game database queries are crash-prone on this runtime.");
                                 }
 
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/manifest")
+            if (parsed.Host == "tools" && (parsed.AbsolutePath == "/manifest" || parsed.AbsolutePath == "/search"))
                                 {
                                     var query = ParseQuery(parsed.Query);
                                     query["domain"] = "catalog";
-                                    query["action"] = "manifest";
-                                    return ReadToolResource(uri, "server_control", query, "application/json");
-                                }
-
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/search")
-                                {
-                                    var query = ParseQuery(parsed.Query);
-                                    query["domain"] = "catalog";
-                                    query["action"] = "search";
-                                    return ReadToolResource(uri, "server_control", query, "application/json");
-                                }
-
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/player-action-coverage")
-                                {
-                                    var query = ParseQuery(parsed.Query);
-                                    query["domain"] = "catalog";
-                                    query["action"] = "coverage";
-                                    return ReadToolResource(uri, "server_control", query, "application/json");
-                                }
-
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/side-screen-surfaces")
-                                {
-                                    var query = ParseQuery(parsed.Query);
-                                    query["domain"] = "catalog";
-                                    query["action"] = "surface_audit";
-                                    query["surface"] = "side_screen";
-                                    return ReadToolResource(uri, "server_control", query, "application/json");
-                                }
-
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/user-menu-surfaces")
-                                {
-                                    var query = ParseQuery(parsed.Query);
-                                    query["domain"] = "catalog";
-                                    query["action"] = "surface_audit";
-                                    query["surface"] = "user_menu";
-                                    return ReadToolResource(uri, "server_control", query, "application/json");
-                                }
-
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/management-surfaces")
-                                {
-                                    var query = ParseQuery(parsed.Query);
-                                    query["domain"] = "catalog";
-                                    query["action"] = "surface_audit";
-                                    query["surface"] = "management";
-                                    return ReadToolResource(uri, "server_control", query, "application/json");
-                                }
-
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/tool-menu-surfaces")
-                                {
-                                    var query = ParseQuery(parsed.Query);
-                                    query["domain"] = "catalog";
-                                    query["action"] = "surface_audit";
-                                    query["surface"] = "tool_menu";
-                                    return ReadToolResource(uri, "server_control", query, "application/json");
-                                }
-
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/ui-menu-surfaces")
-                                {
-                                    var query = ParseQuery(parsed.Query);
-                                    query["domain"] = "catalog";
-                                    query["action"] = "surface_audit";
-                                    query["surface"] = "ui_menu";
-                                    return ReadToolResource(uri, "server_control", query, "application/json");
-                                }
-
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/global-control-surfaces")
-                                {
-                                    var query = ParseQuery(parsed.Query);
-                                    query["domain"] = "catalog";
-                                    query["action"] = "surface_audit";
-                                    query["surface"] = "global_control";
-                                    return ReadToolResource(uri, "server_control", query, "application/json");
-                                }
-
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/notification-surfaces")
-                                {
-                                    var query = ParseQuery(parsed.Query);
-                                    query["domain"] = "catalog";
-                                    query["action"] = "surface_audit";
-                                    query["surface"] = "notification";
-                                    return ReadToolResource(uri, "server_control", query, "application/json");
-                                }
-
-            if (parsed.Host == "tools" && parsed.AbsolutePath == "/static-audit")
-                                {
-                                    var query = ParseQuery(parsed.Query);
-                                    query["domain"] = "catalog";
-                                    query["action"] = "static_audit";
+                                    query["action"] = parsed.AbsolutePath.TrimStart('/');
                                     return ReadToolResource(uri, "server_control", query, "application/json");
                                 }
 

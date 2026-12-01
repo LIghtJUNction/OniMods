@@ -1,5 +1,5 @@
 <div align="center">
-  <h1>OniMcp</h1>
+  <img src="./assets/logo.svg" alt="OniMcp" width="320">
   <p><strong>Drive an Oxygen Not Included colony with JavaScript. <code>search</code> + <code>code_mode</code> · virtual world files · awaitable game events.</strong></p>
 
   <p>

@@ -26,22 +26,11 @@ namespace OniMcp.Tools
                 Parameters = new Dictionary<string, McpToolParameter>
                 {
                     ["domain"] = new McpToolParameter { Type = "string", Description = "diagnostics, client_request, catalog, batch, or middleware (default diagnostics)", Required = false, EnumValues = new List<string> { "diagnostics", "client_request", "catalog", "batch", "middleware" } },
-                    ["action"] = new McpToolParameter { Type = "string", Description = "diagnostics: status/capabilities/logs_tail; client_request: create_sampling/create_elicitation; catalog: manifest/search/guide/coverage/static_audit/surface_audit; batch: call_many; middleware: queue/status/clear", Required = true },
+                    ["action"] = new McpToolParameter { Type = "string", Description = "diagnostics: status/capabilities/logs_tail; client_request: create_sampling/create_elicitation; catalog: manifest/search; batch: call_many; middleware: queue/status/clear", Required = true },
                     ["file"] = new McpToolParameter { Type = "string", Description = "diagnostics logs_tail：current 或 previous", Required = false },
                     ["lines"] = new McpToolParameter { Type = "integer", Description = "diagnostics logs_tail：返回末尾行数，默认 120，最大 1000", Required = false },
                     ["filter"] = new McpToolParameter { Type = "string", Description = "diagnostics logs_tail：可选关键词过滤", Required = false },
-                    ["surface"] = new McpToolParameter { Type = "string", Description = "catalog surface_audit：side_screen/user_menu/management/tool_menu/ui_menu/global_control/notification", Required = false, EnumValues = new List<string> { "side_screen", "user_menu", "management", "tool_menu", "ui_menu", "global_control", "notification" } },
-                    ["query"] = new McpToolParameter { Type = "string", Description = "catalog manifest/search/coverage/surface_audit 的关键词或目标意图", Required = false },
-                    ["goal"] = new McpToolParameter { Type = "string", Description = "catalog guide 的玩家目标或操作意图", Required = false },
-                    ["group"] = new McpToolParameter { Type = "string", Description = "catalog manifest/search/coverage 的工具或操作分组过滤", Required = false },
-                    ["mode"] = new McpToolParameter { Type = "string", Description = "catalog manifest/search 过滤 read/write/execute/any", Required = false },
-                    ["risk"] = new McpToolParameter { Type = "string", Description = "catalog manifest/search/static_audit 过滤 none/low/medium/dangerous/any", Required = false },
-                    ["status"] = new McpToolParameter { Type = "string", Description = "catalog coverage/surface_audit 状态过滤", Required = false, EnumValues = new List<string> { "all", "covered", "partial", "missing", "review", "no_action" } },
-                    ["detail"] = new McpToolParameter { Type = "string", Description = "catalog 返回细节：brief/compact/full，按 action 支持", Required = false },
-                    ["includeResources"] = new McpToolParameter { Type = "boolean", Description = "catalog coverage 是否返回 resourceAnchors", Required = false },
-                    ["includeHotkeys"] = new McpToolParameter { Type = "boolean", Description = "catalog coverage 是否返回游戏 Action 枚举热键覆盖摘要", Required = false },
-                    ["includeNoAction"] = new McpToolParameter { Type = "boolean", Description = "catalog surface_audit surface=side_screen 是否返回纯显示/无玩家操作侧屏", Required = false },
-                    ["limit"] = new McpToolParameter { Type = "integer", Description = "catalog manifest/search/coverage 最多返回多少项", Required = false },
+                    ["query"] = new McpToolParameter { Type = "string", Description = "catalog manifest/search 的关键词过滤", Required = false },
                     ["calls"] = new McpToolParameter { Type = "array", Description = "domain=batch action=call_many：要调用的工具数组，格式为 [{\"name\":\"tool_name\",\"arguments\":{...}}]，也兼容短字段 {t,a}；最多 20 个", Items = new SchemaProperty { Type = "object" }, Required = false },
                     ["items"] = new McpToolParameter { Type = "array", Description = "domain=batch action=call_many：calls 的别名", Items = new SchemaProperty { Type = "object" }, Required = false },
                     ["defaults"] = new McpToolParameter { Type = "object", Description = "domain=batch action=call_many：合并到每个子调用 arguments 的默认参数对象；子调用同名参数优先", Required = false },
@@ -73,11 +62,7 @@ namespace OniMcp.Tools
                     if (domain == "client_request" || domain == "client" || domain == "request")
                         return ControlClientRequest().Handler(args);
                     if (domain == "catalog" || domain == "tools" || domain == "tool_catalog")
-                    {
-                        var forwarded = new JObject(args);
-                        forwarded.Remove("domain");
-                        return ToolCatalogTools.ControlToolCatalog().Handler(forwarded);
-                    }
+                        return CallToolResult.Text(CodeModeTools.SearchCatalog(args["query"]?.ToString()));
                     if (domain == "batch" || domain == "call_many" || domain == "many")
                         return ToolBatchTools.CallMany().Handler(args);
                     if (domain == "middleware" || domain == "tool_middleware" || domain == "notice")

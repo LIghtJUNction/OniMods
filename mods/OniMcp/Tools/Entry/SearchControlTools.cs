@@ -91,7 +91,7 @@ namespace OniMcp.Tools
             {
                 case "tools":
                 case "catalog":
-                    return ToolCatalogTools.SearchTools().Handler(args);
+                    return CallToolResult.Text(CodeModeTools.SearchCatalog(args["query"]?.ToString()));
                 case "world":
                 case "map":
                     return WorldSearchTools.SearchWorld().Handler(args);

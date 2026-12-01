@@ -280,7 +280,30 @@ const oni = (() => {
             }, PrimitiveTimeoutMs);
         }
 
-        private static string SearchCatalog(string query)
+        private static readonly string[] VirtualFiles =
+        {
+            "/active/colony/status.oni", "/active/colony/current.oni",
+            "/active/dupes/index.oni", "/active/map/viewport.md", "/active/map/cell_{x}_{y}.md"
+        };
+
+        private static readonly string[] EventTypes =
+        {
+            "game_loaded", "cycle_start", "day_start", "night_start",
+            "red_alert_on", "red_alert_off", "dupe_arrived", "dupe_died",
+            "dupe_suffocating", "dupe_low_health", "dupe_starving",
+            "building_complete", "research_complete", "notification"
+        };
+
+        private static readonly string[] Primitives =
+        {
+            "read", "ls", "grep", "search", "edit", "pause", "resume", "time",
+            "waitFor", "waitEvent", "until", "sleep", "dashboard", "map", "ports",
+            "dig", "build", "wire", "mop", "sweep", "harvest", "cancel",
+            "deconstruct", "enable", "priority", "research", "moveDupe",
+            "pod.list", "pod.claim", "element", "calc.*", "events.seq/since", "tools", "call"
+        };
+
+        internal static string SearchCatalog(string query)
         {
             var all = OniToolRegistry.GetAllOperations()
                 .Where(t => t.Name != ToolName && t.Name != SearchToolName)
@@ -291,19 +314,24 @@ const oni = (() => {
                 var exact = all.FirstOrDefault(t => string.Equals(t.Name, q, StringComparison.OrdinalIgnoreCase));
                 if (exact != null)
                     return JsonConvert.SerializeObject(FormatSchema(exact));
-                var hits = all.Where(t =>
-                    t.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
-                    || (t.Description != null && t.Description.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0))
-                    .Select(t => new { name = t.Name, mode = t.Mode, risk = t.Risk, description = t.Description })
-                    .ToList();
-                return JsonConvert.SerializeObject(new { query = q, matches = hits });
+                bool Match(string s) => !string.IsNullOrEmpty(s) && s.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
+                return JsonConvert.SerializeObject(new
+                {
+                    query = q,
+                    files = VirtualFiles.Where(Match).ToArray(),
+                    events = EventTypes.Where(Match).ToArray(),
+                    primitives = Primitives.Where(Match).ToArray(),
+                    operations = all.Where(t => Match(t.Name) || Match(t.Description))
+                        .Select(t => new { name = t.Name, mode = t.Mode, risk = t.Risk, description = t.Description })
+                        .ToList()
+                });
             }
 
             return JsonConvert.SerializeObject(new
             {
-                files = new[] { "/active/colony/status.oni", "/active/colony/current.oni", "/active/dupes/index.oni", "/active/map/viewport.md", "/active/map/cell_{x}_{y}.md" },
-                events = new[] { "game_loaded", "cycle_start", "day_start", "night_start", "red_alert_on", "red_alert_off", "dupe_arrived", "dupe_died", "dupe_suffocating", "dupe_low_health", "dupe_starving", "building_complete", "research_complete", "notification" },
-                primitives = new[] { "read", "ls", "grep", "search", "edit", "pause", "resume", "time", "waitFor", "waitEvent", "until", "sleep", "dashboard", "map", "ports", "dig", "build", "wire", "mop", "sweep", "harvest", "cancel", "deconstruct", "enable", "priority", "research", "moveDupe", "pod.list", "pod.claim", "element", "calc.*", "events.seq/since", "tools", "call" },
+                files = VirtualFiles,
+                events = EventTypes,
+                primitives = Primitives,
                 operations = all.Select(t => new { name = t.Name, mode = t.Mode, risk = t.Risk }).ToList()
             });
         }

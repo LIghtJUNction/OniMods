@@ -75,42 +75,18 @@ namespace OniMcp.Tools
                                     },
                 new McpResourceTemplateInfo
                                     {
-                                        UriTemplate = "oni://tools/manifest{?query,group,mode,risk,detail,limit}",
+                                        UriTemplate = "oni://tools/manifest{?query}",
                                         Name = "server_control",
                                         Title = "工具清单",
-                                        Description = "通过 server_control domain=catalog action=manifest 读取完整或过滤后的工具清单；detail=brief/compact 用于低 token 清单。",
+                                        Description = "通过 server_control domain=catalog 读取虚拟文件、事件、原语与操作目录。",
                                         MimeType = "application/json"
                                     },
                 new McpResourceTemplateInfo
                                     {
-                                        UriTemplate = "oni://tools/search{?query,group,mode,risk,detail,limit}",
+                                        UriTemplate = "oni://tools/search{?query}",
                                         Name = "server_control",
                                         Title = "工具搜索",
-                                        Description = "通过 server_control domain=catalog action=search 按关键词、分组、模式和风险低 token 检索工具；detail=brief 返回极简结果。",
-                                        MimeType = "application/json"
-                                    },
-                new McpResourceTemplateInfo
-                                    {
-                                        UriTemplate = "oni://tools/guide{?goal,detail}",
-                                        Name = "server_control",
-                                        Title = "工具意图指南",
-                                        Description = "通过 server_control domain=catalog action=guide 按目标生成低 token 工具使用指南，推荐资源、搜索词、工具链、批量策略和规划 harness 流程。",
-                                        MimeType = "application/json"
-                                    },
-                new McpResourceTemplateInfo
-                                    {
-                                        UriTemplate = "oni://tools/player-action-coverage{?query,group,status,detail,includeResources,includeHotkeys,limit}",
-                                        Name = "server_control",
-                                        Title = "玩家操作覆盖",
-                                        Description = "按玩家操作面搜索 MCP 工具/资源覆盖；detail=brief 适合低 token 查询，detail=full 返回资源锚点。",
-                                        MimeType = "application/json"
-                                    },
-                new McpResourceTemplateInfo
-                                    {
-                                        UriTemplate = "oni://tools/static-audit{?includeWarnings}",
-                                        Name = "server_control",
-                                        Title = "静态接口审计",
-                                        Description = "读取工具注册、覆盖表、资源入口和危险工具确认参数的静态自检。",
+                                        Description = "按关键词检索虚拟文件、事件、原语与操作 schema。",
                                         MimeType = "application/json"
                                     },
                 new McpResourceTemplateInfo
@@ -139,46 +115,6 @@ namespace OniMcp.Tools
                                     },
                 new McpResourceTemplateInfo
                                     {
-                                        UriTemplate = "oni://tools/side-screen-surfaces{?query,status,includeNoAction,limit}",
-                                        Name = "server_control",
-                                        Title = "侧屏 surface 覆盖",
-                                        Description = "通过 server_control domain=catalog action=surface_audit surface=side_screen 按运行时 SideScreenContent 类型及辅助侧屏 KScreen 读取 MCP 工具/资源覆盖；status=review 可找缺口。",
-                                        MimeType = "application/json"
-                                    },
-                new McpResourceTemplateInfo
-                                    {
-                                        UriTemplate = "oni://tools/user-menu-surfaces{?query,status,detail,limit}",
-                                        Name = "server_control",
-                                        Title = "用户菜单 surface 覆盖",
-                                        Description = "通过 server_control domain=catalog action=surface_audit surface=user_menu 按源码 UserMenu/context-menu 按钮来源读取 MCP 工具/资源覆盖；detail=brief 适合低 token 查询。",
-                                        MimeType = "application/json"
-                                    },
-                new McpResourceTemplateInfo
-                                    {
-                                        UriTemplate = "oni://tools/management-surfaces{?query,status,detail,limit}",
-                                        Name = "server_control",
-                                        Title = "管理界面 surface 覆盖",
-                                        Description = "通过 server_control domain=catalog action=surface_audit surface=management 按 ManagementMenu/TableScreen/全屏管理界面读取 MCP 工具/资源覆盖；detail=brief 适合低 token 查询。",
-                                        MimeType = "application/json"
-                                    },
-                new McpResourceTemplateInfo
-                                    {
-                                        UriTemplate = "oni://tools/tool-menu-surfaces{?query,status,detail,limit}",
-                                        Name = "server_control",
-                                        Title = "工具栏 surface 覆盖",
-                                        Description = "通过 server_control domain=catalog action=surface_audit surface=tool_menu 按 ToolMenu 主工具栏/沙盒工具栏读取 MCP 工具/资源覆盖；detail=brief 适合低 token 查询。",
-                                        MimeType = "application/json"
-                                    },
-                new McpResourceTemplateInfo
-                                    {
-                                        UriTemplate = "oni://tools/ui-menu-surfaces{?query,status,detail,limit}",
-                                        Name = "server_control",
-                                        Title = "UI 菜单 surface 覆盖",
-                                        Description = "通过 server_control domain=catalog action=surface_audit surface=ui_menu 按 OverlayMenu/BuildCategory/安全 UI hotkey 读取 MCP 工具/资源覆盖；detail=brief 适合低 token 查询。",
-                                        MimeType = "application/json"
-                                    },
-                new McpResourceTemplateInfo
-                                    {
                                         UriTemplate = "oni://colony/notifications{?query,includePending,limit}",
                                         Name = "colony_control",
                                         Title = "通知列表",
@@ -191,22 +127,6 @@ namespace OniMcp.Tools
                                         Name = "read_control",
                                         Title = "资源面板固定和通知",
                                         Description = "读取 AllResourcesScreen 资源行固定显示和通知开关状态；等价于 read_control domain=resources action=pins。",
-                                        MimeType = "application/json"
-                                    },
-                new McpResourceTemplateInfo
-                                    {
-                                        UriTemplate = "oni://tools/global-control-surfaces{?query,status,detail,limit}",
-                                        Name = "server_control",
-                                        Title = "全局控制 surface 覆盖",
-                                        Description = "通过 server_control domain=catalog action=surface_audit surface=global_control 按速度、顶层 HUD、暂停菜单、设置和外部账号菜单读取 MCP 覆盖；detail=brief 适合低 token 查询。",
-                                        MimeType = "application/json"
-                                    },
-                new McpResourceTemplateInfo
-                                    {
-                                        UriTemplate = "oni://tools/notification-surfaces{?query,status,detail,limit}",
-                                        Name = "server_control",
-                                        Title = "通知 surface 覆盖",
-                                        Description = "通过 server_control domain=catalog action=surface_audit surface=notification 按 NotificationScreen/NotificationManager/MessageNotification 读取 MCP 覆盖；detail=brief 适合低 token 查询。",
                                         MimeType = "application/json"
                                     },
                 new McpResourceTemplateInfo

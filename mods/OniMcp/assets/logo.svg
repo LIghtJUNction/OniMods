@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 112" width="360" height="112" role="img" aria-label="OniMcp">
+  <rect x="2" y="2" width="356" height="108" rx="22" fill="#faf6ef" stroke="#e6dccb" stroke-width="2"/>
+
+  <!-- Emblem: terracotta tile grid + oxygen bubble -->
+  <g transform="translate(26, 24)">
+    <rect x="0" y="0" width="64" height="64" rx="16" fill="#1c1917"/>
+    <rect x="12" y="12" width="16" height="16" rx="4" fill="#d95f36"/>
+    <rect x="34" y="12" width="18" height="16" rx="4" fill="#faf6ef" opacity="0.22"/>
+    <rect x="12" y="34" width="16" height="18" rx="4" fill="#faf6ef" opacity="0.22"/>
+    <circle cx="43" cy="43" r="9.5" fill="none" stroke="#faf6ef" stroke-width="3.5"/>
+    <circle cx="46" cy="40" r="2.2" fill="#d95f36"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text x="108" y="64" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="800" letter-spacing="-1.2" fill="#1c1917">
+    Oni<tspan fill="#c2410c">Mcp</tspan>
+  </text>
+
+  <!-- Subtle caption -->
+  <text x="110" y="86" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600" letter-spacing="1.4" fill="#78716c">
+    SEARCH · CODE_MODE · EVENTS
+  </text>
+</svg>
