@@ -15,21 +15,22 @@ class ProtocolDocumentationTests(unittest.TestCase):
             + "2026-07-28 and server/discover have been retired.\n"
             + '```json\n{"method":"initialize","params":{"protocolVersion":"2025-11-25"}}\n```',
             "2025-11-25",
+            "2025-06-18",
         )
 
     def test_retired_request_examples_are_rejected(self):
         for example in (
-            '{"method":"initialize","params":{"protocolVersion":"2025-06-18"}}',
+            '{"method":"initialize","params":{"protocolVersion":"2025-03-26"}}',
             '{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}',
             "curl -H 'MCP-Protocol-Version: 2026-07-28'",
             '{"method":"server/discover"}',
         ):
             with self.subTest(example=example), self.assertRaises(ValueError):
-                validate_document(self.guidance + f"```text\n{example}\n```", "2025-11-25")
+                validate_document(self.guidance + f"```text\n{example}\n```", "2025-11-25", "2025-06-18")
 
     def test_session_guidance_is_required(self):
         with self.assertRaisesRegex(ValueError, "Mcp-Session-Id"):
-            validate_document("Use 2025-11-25 initialize.", "2025-11-25")
+            validate_document("Use 2025-11-25 initialize.", "2025-11-25", "2025-06-18")
 
 
 if __name__ == "__main__":
