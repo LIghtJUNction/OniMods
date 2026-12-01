@@ -73,6 +73,12 @@ namespace OniMcp.Tools
             return TryGetTool(name, out operation) || _internalOperations.TryGetValue(name, out operation);
         }
 
+        internal static List<McpTool> GetAllOperations()
+        {
+            return _tools.Values.Concat(_internalOperations.Values)
+                .OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
+        }
+
         public static List<McpTool> GetTools()
         {
             return ToolCache.GetTools(_tools.Values);

@@ -60,6 +60,7 @@ namespace OniMcp.Tools
             + "oni.sleep(gameSeconds) -> run the game that long (stops early on nothing; use waitFor('danger') for safety)\n"
             + "oni.until(predicate, {everyGameSeconds=5, maxGameSeconds=120, stopOn='danger'}) -> repeatedly sleeps until predicate() is truthy (predicate may be async)\n"
             + "oni.agent(action, args?) -> existing agent_control actions (dashboard, map, dig, build, wire, ...). oni.call(tool, args) -> any operation by name.\n"
+            + "oni.tools() -> [{name,mode,risk,description}] of every operation reachable through oni.call; oni.tools(name) -> full parameter schema.\n"
             + "print(...) appends to the output. Errors from primitives throw; use try/catch. The final `return` value is JSON-encoded in the result.\n"
             + "Keep the game paused while observing; act, then waitFor, then re-read to verify.";
 
@@ -77,6 +78,7 @@ const oni = (() => {
   const game = (action, extra) => call('game_control', Object.assign({ domain: 'speed', action }, extra || {}));
   const api = {
     call,
+    tools: (name) => JSON.parse(__tools(name || '')),
     read: (path, opts) => call('world_editor', Object.assign({ command: 'read', path }, opts || {})),
     ls: (path, opts) => call('world_editor', Object.assign({ command: 'ls', path: path || '/' }, opts || {})),
     grep: (pattern, path, opts) => call('world_editor', Object.assign({ command: 'grep', pattern, path: path || '/active' }, opts || {})),
@@ -160,6 +162,8 @@ const oni = (() => {
                 return CallPrimitive(tool, json, task, () => budget - clock.Elapsed);
             }));
 
+            engine.SetValue("__tools", new Func<string, string>(name => DescribeOperations(name)));
+
             string payload;
             bool failed = false;
             try
@@ -188,6 +192,29 @@ const oni = (() => {
                 body.Append("\nresult: ").Append(payload);
             string text = body.Length == 0 ? "(script finished with no output)" : body.ToString().TrimEnd();
             return failed ? CallToolResult.Error(text) : CallToolResult.Text(text);
+        }
+
+        private static string DescribeOperations(string name)
+        {
+            return MainThreadBridge.Invoke(() =>
+            {
+                var all = OniToolRegistry.GetAllOperations().Where(t => t.Name != ToolName).ToList();
+                if (string.IsNullOrWhiteSpace(name))
+                    return JsonConvert.SerializeObject(all.Select(t => new { name = t.Name, mode = t.Mode, risk = t.Risk, description = t.Description }));
+                var match = all.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (match == null)
+                    return "null";
+                return JsonConvert.SerializeObject(new
+                {
+                    name = match.Name,
+                    mode = match.Mode,
+                    risk = match.Risk,
+                    description = match.Description,
+                    parameters = (match.Parameters ?? new Dictionary<string, McpToolParameter>())
+                        .Where(p => p.Key != ToolCallMiddleware.TaskDescriptionParameter)
+                        .ToDictionary(p => p.Key, p => new { type = p.Value.Type, required = p.Value.Required, description = p.Value.Description, values = p.Value.EnumValues })
+                });
+            }, PrimitiveTimeoutMs);
         }
 
         private static string Describe(Exception ex)
