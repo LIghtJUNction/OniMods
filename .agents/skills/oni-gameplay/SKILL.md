@@ -22,7 +22,7 @@ Do not preload the reference library or inspect implementation source during ord
 
 Use `http://127.0.0.1:8788/mcp/`. Establish the MCP session and read `tools/list` once; reuse it until reconnection, protocol changes, a mod reload or a schema mismatch.
 
-The legacy/default surface exposes seven tools: `benchmark`, `building_control`, `navigation_control`, `game_control`, `orders_control`, `server_control`, `world_editor`. Other protocol surfaces may advertise fewer. Call only advertised tools, including inside batches. Internal `colony_control`, `dupes_control`, `read_control`, `search_control` and `coordinate_control` are unavailable unless explicitly advertised.
+The legacy/default surface exposes eight tools: `agent_control`, `benchmark`, `building_control`, `navigation_control`, `game_control`, `orders_control`, `server_control`, `world_editor`. Other protocol surfaces may advertise fewer. Call only advertised tools, including inside batches. Internal `colony_control`, `dupes_control`, `read_control`, `search_control` and `coordinate_control` are unavailable unless explicitly advertised.
 
 Every tool call needs a nonempty `task` describing its purpose. Example after initialization:
 

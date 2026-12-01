@@ -180,7 +180,8 @@ namespace OniMcp.Tools
                     ["dryRun"] = new McpToolParameter { Type = "boolean", Description = "仅预检，不生成蓝图", Required = false },
                     ["confirm"] = new McpToolParameter { Type = "boolean", Description = "执行修改必须为 true；dryRun=true 时可省略", Required = false },
                     ["maxCells"] = new McpToolParameter { Type = "integer", Description = "最多处理路径格数，默认 200，最大 500", Required = false },
-                    ["autoDigObstructions"] = new McpToolParameter { Type = "boolean", Description = "默认 true，遇到自然固体自动标记挖掘", Required = false },
+                    ["autoDigObstructions"] = new McpToolParameter { Type = "boolean", Description = "默认 true，遇到自然固体自动标记挖掘；旁边或上方有液体、上方有坠落固体的格子会被拒绝，除非 allowUnsafeDig=true", Required = false },
+                    ["allowUnsafeDig"] = new McpToolParameter { Type = "boolean", Description = "默认 false。为 true 时自动挖掘也会处理旁边或上方有液体、上方有坠落固体的格子；仅在封住危险后使用", Required = false },
                     ["autoUprootObstructions"] = new McpToolParameter { Type = "boolean", Description = "默认 true，遇到可铲植物自动标记铲除", Required = false },
                     ["maxAutoDigCells"] = new McpToolParameter { Type = "integer", Description = "最多自动标记挖掘/铲除格，默认 100，最大 500", Required = false }
                 },

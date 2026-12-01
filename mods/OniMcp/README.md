@@ -20,7 +20,7 @@ OniMcp 把正在运行的《缺氧》开放为本地 MCP 服务，让支持 MCP 
 
 ## 先读，再决定做什么
 
-当前公开工具只有七个。通过 `tools/list` 查看本次加载的实际参数，不要调用已退出公开接口的 `read_control`。
+当前公开工具共八个。通过 `tools/list` 查看本次加载的实际参数，不要调用已退出公开接口的 `read_control`。
 
 | 入口 | 用途 |
 | --- | --- |
@@ -31,6 +31,7 @@ OniMcp 把正在运行的《缺氧》开放为本地 MCP 服务，让支持 MCP 
 | `orders_control` | 挖掘、清扫、拖地、拆除等任务 |
 | `server_control` | 服务状态、目录与任务管理 |
 | `benchmark` | 工具调用路径的测量与诊断 |
+| `agent_control` | 面向自主 agent 的紧凑坐标入口：总览、文本地图、带安全检查的挖掘/建造/电线、打印舱与受限观察 |
 
 三个常用读取：
 
@@ -41,6 +42,19 @@ OniMcp 把正在运行的《缺氧》开放为本地 MCP 服务，让支持 MCP 
 `oni://tools/manifest`、`oni://tools/guide`、`oni://colony/status` 和 `oni://resources/inventory` 是其他常用资源。用 `resources/list` 与 `resources/templates/list` 发现当前提供的 URI。
 
 当前状态的目录预览保留完整 JSON 结构，并给出完整文档入口；它只包含摘要；完整结果通过文档入口读取。工具返回的下一步提示仍需服从本次会话的公开工具与资源清单。
+
+## 面向自主 agent 的 `agent_control`
+
+`agent_control` 用一个 `action` 参数加原始 `x`/`y`（或 `x1,y1,x2,y2`）坐标封装现有控制，返回简短 JSON，适合长时间无人值守的会话。
+
+- `dashboard`：复制人生命体征与头部气体、库存、**可达**食物热量（复制人够不到的食物单独列出并给出位置）、电力、警报、通知、研究、打印舱倒计时、待建项目、不可达任务和已禁用建筑。
+- `map` / `ports`：区域文本地图（含电线、管道字形）与建筑端口格。
+- `dig`：标记前检查相邻液体与上方坠落固体；数帧后报告无人可达的挖掘并默认取消（`keepUnreachable=true` 保留），同时指出会困住复制人的格子。
+- `build` / `wire`：默认材料不足时拒绝，而不是悄悄锁定一种缺货材料；可用 `material` 显式指定。
+- `mop`、`sweep`、`cancel`、`harvest`、`uproot`（支持 `prefabId` 过滤）、`plant`、`deconstruct`（支持 `type` 指定图层，如 `wire`）。
+- `enable` / `priority`：按坐标启停或设置建筑优先级，建造完成后实例 ID 变化也不受影响。
+- `filter`、`research`、`move_dupe`、`pod_list` / `pod_claim`（液体、气体补给包会标注“会在打印舱周围泄出”）。
+- `watch`：推进模拟直到条件满足、出现新危险或超时，返回摘要与总览。`step_until` 的危险条件只对**新出现或明显恶化**的警报、负面通知和生命体征触发。
 
 ## 多组分数据怎样读
 
@@ -56,7 +70,7 @@ OniMcp 把正在运行的《缺氧》开放为本地 MCP 服务，让支持 MCP 
 
 ## 验证范围
 
-本轮已在 U60 实机检查公开七入口发现、当前状态 JSON 和格子读取；独立宿主覆盖了协议校验、后台任务响应及公开续读路由。当前状态与公开读取提示的定向宿主回归通过 50 个断言，但宿主中的游戏处理器使用替身。
+本轮已在 U60 实机检查公开入口发现、当前状态 JSON 和格子读取；独立宿主覆盖了协议校验、后台任务响应及公开续读路由。当前状态与公开读取提示的定向宿主回归通过 50 个断言，但宿主中的游戏处理器使用替身。
 
 最新六处后续提示修正已提交，实机复查尚待完成。其余工具、第三方客户端及长时间自主游玩仍需分别验收；游戏帧率需另行实测。细节见[更新记录](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md)、[协议兼容说明](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md)和[接口核验脚本](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py)。
 

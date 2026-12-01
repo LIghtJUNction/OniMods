@@ -1,6 +1,9 @@
 [mcp_servers.oni]
 url = "http://localhost:8788/mcp/"
 
+[mcp_servers.oni.tools.agent_control]
+approval_mode = "approve"
+
 [mcp_servers.oni.tools.benchmark]
 approval_mode = "approve"
 

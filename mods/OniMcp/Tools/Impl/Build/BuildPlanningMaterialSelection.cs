@@ -6,6 +6,9 @@ namespace OniMcp.Tools
 {
     public static partial class BuildPlanningTools
     {
+        [ThreadStatic]
+        internal static bool AllowMaterialShortage;
+
         private sealed class MaterialSelection
         {
             public bool Valid;
@@ -26,6 +29,10 @@ namespace OniMcp.Tools
             {
                 NewPlacements = count;
                 RequiredKg = Recipe != null && Recipe.Known ? Recipe.TotalMassKg * count : 0f;
+                // agent_control sets this when the caller named an explicit material it is about to dig:
+                // the blueprint is placed and waits for that material instead of being refused.
+                if (AllowMaterialShortage)
+                    return;
                 if (!Valid && (ReasonCode != "insufficient_material" || Recipe == null
                     || SlotMaterials.Count != Recipe.Slots.Count))
                     return;

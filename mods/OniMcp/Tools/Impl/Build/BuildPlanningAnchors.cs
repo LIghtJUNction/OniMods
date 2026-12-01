@@ -38,6 +38,7 @@ namespace OniMcp.Tools
                 ["priority"] = new McpToolParameter { Type = "integer", Description = "建造优先级 1..9，默认 5", Required = false },
                 ["allowUnsupported"] = new McpToolParameter { Type = "boolean", Description = "默认 false；OnFloor 建筑无支撑时拒绝", Required = false },
                 ["autoDigObstructions"] = new McpToolParameter { Type = "boolean", Description = "默认 true。建造 footprint 遇到可挖自然固体时，执行建造会先自动标记挖掘，并继续尝试在同一格放置建造蓝图", Required = false },
+                ["allowUnsafeDig"] = new McpToolParameter { Type = "boolean", Description = "默认 false。为 true 时自动挖掘也会处理旁边或上方有液体、上方有坠落固体的格子；仅在封住危险后使用", Required = false },
                 ["autoUprootObstructions"] = new McpToolParameter { Type = "boolean", Description = "默认 true。建造 footprint 遇到可铲植物时自动标记铲除，并继续尝试放置建造蓝图", Required = false },
                 ["maxAutoDigCells"] = new McpToolParameter { Type = "integer", Description = "单次命令最多自动标记多少个挖掘/铲除格，默认 100，最大 500", Required = false },
                 ["dryRun"] = new McpToolParameter { Type = "boolean", Description = "仅预检，不生成蓝图", Required = false }

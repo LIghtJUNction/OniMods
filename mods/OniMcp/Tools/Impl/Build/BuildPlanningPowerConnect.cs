@@ -75,8 +75,29 @@ namespace OniMcp.Tools
                 };
             }
 
+            foreach (var step in path)
+            {
+                int stepCell = Grid.XYToCell(step.x, step.y);
+                if (Grid.IsValidCell(stepCell) && IsNaturalDiggableSolidCell(stepCell, worldId))
+                {
+                    return new Dictionary<string, object>
+                    {
+                        ["enabled"] = true,
+                        ["status"] = "path_blocked_by_natural_solid",
+                        ["input"] = CellCoordDictionary(inputCell),
+                        ["source"] = CellCoordDictionary(sourceCell),
+                        ["blockedAt"] = new { x = step.x, y = step.y },
+                        ["pathCells"] = path.Count,
+                        ["planned"] = 0,
+                        ["failed"] = 0,
+                        ["next"] = "Automatic power wiring never digs. Route the wire yourself through open cells (agent_control action=wire points=[...])."
+                    };
+                }
+            }
+
             var wireArgs = new JObject
             {
+                ["autoDigObstructions"] = false,
                 ["prefabId"] = "Wire",
                 ["material"] = args["wireMaterial"] ?? args["material"] ?? new JValue("auto"),
                 ["autoConnectPower"] = false,

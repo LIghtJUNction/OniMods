@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add the public `agent_control` tool: a compact, coordinate-based entry for autonomous agents with a dashboard (reachable food, disabled buildings, unreachable orders), a text map, guarded dig/build/wire, area orders, coordinate-based enable/priority, Printing Pod listing and claiming, and a bounded `watch`.
+- `dig` checks for adjacent liquid and falling solids, then reports and cancels digs no duplicant can reach. `build` refuses a short default material instead of locking an unavailable one.
+- `step_until` danger conditions only stop on alerts, bad notifications and vitals that are new or clearly worse than at the start of the wait. `time`, `none` and `timeout` are accepted as never-true conditions.
+- Automatic digs refuse cells beside or under liquid and under falling solids unless `allowUnsafeDig=true`, and automatic power wiring stops at natural solids instead of routing through them.
+- 新增公开工具 `agent_control`：面向自主 agent 的紧凑坐标入口，包含可达食物总览、带安全检查的挖掘与建造、打印舱操作和受限观察；`step_until` 的危险条件只对新出现或恶化的问题触发。
 - 为公开工具的 `array` 参数声明 JSON Schema `items`，修复 VS Code + GitHub Copilot 等客户端无法加载 `building_control` 等工具的问题。见 [#591](https://github.com/LIghtJUNction/OniMods/issues/591)。
 - Declare JSON Schema `items` for public tool array parameters so clients such as VS Code + GitHub Copilot can load `building_control` and the other affected tools.
 

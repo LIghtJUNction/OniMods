@@ -199,7 +199,7 @@
     <ZipDirectory SourceDirectory="$(DistModPath)" DestinationFile="$(ZipFile)" Overwrite="true" />
 
     <!-- 打包源码成 tar.gz。Windows tar 不能用单引号包路径；源码包失败会使构建失败。 -->
-    <Exec Command="tar -czf &quot;$(DistPath)$(AssemblyName)-src.tar.gz&quot; -C &quot;$(MSBuildProjectDirectory)/../..&quot; --exclude=bin --exclude=obj --exclude=target --exclude=dist --exclude=history --exclude=artifacts --exclude=__pycache__ mods/OniMcp build/Jlib.Consumer.targets sdk/Jlib.Bootstrap mods/Jlib/Jlib mods/Jlib/PLibCore mods/Jlib/PLibActions mods/Jlib/PLibAVC mods/Jlib/PLibBuildings mods/Jlib/PLibDatabase mods/Jlib/PLibLighting mods/Jlib/PLibOptions mods/Jlib/PLibUI mods/Jlib/LICENSE mods/Jlib/UPSTREAM.toml Directory.Build.props.example LICENSE LICENSE.MIT LICENSING.md UPSTREAM.toml" />
+    <Exec Condition="'$(SkipSourceArchive)' != 'true'" Command="tar -czf &quot;$(DistPath)$(AssemblyName)-src.tar.gz&quot; -C &quot;$(MSBuildProjectDirectory)/../..&quot; --exclude=bin --exclude=obj --exclude=target --exclude=dist --exclude=history --exclude=artifacts --exclude=__pycache__ mods/OniMcp build/Jlib.Consumer.targets sdk/Jlib.Bootstrap mods/Jlib/Jlib mods/Jlib/PLibCore mods/Jlib/PLibActions mods/Jlib/PLibAVC mods/Jlib/PLibBuildings mods/Jlib/PLibDatabase mods/Jlib/PLibLighting mods/Jlib/PLibOptions mods/Jlib/PLibUI mods/Jlib/LICENSE mods/Jlib/UPSTREAM.toml Directory.Build.props.example LICENSE LICENSE.MIT LICENSING.md UPSTREAM.toml" />
 
     <Message Text="Packaged mod -&gt; $(ZipFile)" Importance="high" />
     <Message Text="Packaged source -&gt; $(DistPath)$(AssemblyName)-src.tar.gz" Importance="high" />

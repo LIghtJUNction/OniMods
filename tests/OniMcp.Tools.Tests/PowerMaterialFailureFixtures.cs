@@ -48,5 +48,7 @@ namespace OniMcp.Tools
         private static int GetInt(Dictionary<string, object> result, string name)
             => result.TryGetValue(name, out object value) ? Convert.ToInt32(value) : 0;
         private static List<object> BuildPathSegments(List<CellCoord> path) => new List<object>();
+        internal static int NaturalSolidCellForTest = -1;
+        private static bool IsNaturalDiggableSolidCell(int cell, int worldId) => cell == NaturalSolidCellForTest;
     }
 }
