@@ -60,6 +60,7 @@ namespace OniMcp.Tools
             + "oni.sleep(gameSeconds) -> run the game that long (stops early on nothing; use waitFor('danger') for safety)\n"
             + "oni.until(predicate, {everyGameSeconds=5, maxGameSeconds=120, stopOn='danger'}) -> repeatedly sleeps until predicate() is truthy (predicate may be async)\n"
             + "oni.agent(action, args?) -> existing agent_control actions (dashboard, map, dig, build, wire, ...). oni.call(tool, args) -> any operation by name.\n"
+            + "Typed actions (hazard-checked, coordinates are raw x,y): oni.dashboard() oni.map(x1,y1,x2,y2) oni.ports(x,y,prefab) oni.dig(x1,y1,x2,y2,{force}) oni.build(prefab,x,y,{material,orientation,priority}) oni.wire([[x,y],..],{type}) oni.mop/sweep/harvest/cancel(x1,y1,x2,y2) oni.deconstruct(x,y,type) oni.enable(x,y,bool) oni.priority(x,y,1..9) oni.research(id?) oni.moveDupe(name,x,y) oni.pod.list()/claim({name|rewardIndex|candidateId,offerKey})\n"
             + "oni.tools() -> [{name,mode,risk,description}] of every operation reachable through oni.call; oni.tools(name) -> full parameter schema.\n"
             + "print(...) appends to the output. Errors from primitives throw; use try/catch. The final `return` value is JSON-encoded in the result.\n"
             + "Keep the game paused while observing; act, then waitFor, then re-read to verify.";
@@ -90,6 +91,22 @@ const oni = (() => {
     waitFor: (until, opts) => game('step_until', Object.assign(norm(until), { wait: true, speed: 3 }, opts || {})),
     sleep: (gameSeconds) => game('step_until', { condition: 'never', maxGameSeconds: Math.max(1, Math.min(600, gameSeconds)), wait: true, speed: 3 }),
     agent: (action, args) => call('agent_control', Object.assign({ action }, args || {})),
+    dashboard: () => api.agent('dashboard'),
+    map: (x1, y1, x2, y2) => api.agent('map', { x1, y1, x2, y2 }),
+    ports: (x, y, prefabId) => api.agent('ports', { x, y, prefabId }),
+    dig: (x1, y1, x2, y2, o) => api.agent('dig', Object.assign({ x1, y1, x2, y2, confirm: true }, o || {})),
+    build: (prefabId, x, y, o) => api.agent('build', Object.assign({ prefabId, x, y, confirm: true }, o || {})),
+    wire: (points, o) => api.agent('wire', Object.assign({ points, confirm: true }, o || {})),
+    mop: (x1, y1, x2, y2) => api.agent('mop', { x1, y1, x2, y2, confirm: true }),
+    sweep: (x1, y1, x2, y2) => api.agent('sweep', { x1, y1, x2, y2, confirm: true }),
+    harvest: (x1, y1, x2, y2) => api.agent('harvest', { x1, y1, x2, y2, confirm: true }),
+    cancel: (x1, y1, x2, y2) => api.agent('cancel', { x1, y1, x2, y2, confirm: true }),
+    deconstruct: (x, y, type) => api.agent('deconstruct', { x, y, type, confirm: true }),
+    enable: (x, y, enabled) => api.agent('enable', { x, y, enabled, confirm: true }),
+    priority: (x, y, priority) => api.agent('priority', { x, y, priority, confirm: true }),
+    research: (id) => api.agent('research', { id, confirm: !!id }),
+    moveDupe: (name, x, y) => api.agent('move_dupe', { name, x, y, confirm: true }),
+    pod: { list: () => api.agent('pod_list'), claim: (o) => api.agent('pod_claim', Object.assign({ confirm: true }, o || {})) },
     until: async (predicate, opts) => {
       const o = Object.assign({ everyGameSeconds: 5, maxGameSeconds: 120, stopOn: 'danger' }, opts || {});
       let spent = 0;
