@@ -15,6 +15,7 @@ from verify_world_editor_building_files import verify_world_editor_building_file
 
 
 EXPECTED_REGISTERED = {
+    "agent_control",
     "benchmark",
     "building_control",
     "game_control",

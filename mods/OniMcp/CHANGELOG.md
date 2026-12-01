@@ -1,5 +1,13 @@
 # Changelog / 更新日志
 
+## Unreleased
+
+- Add the public `agent_control` tool: a compact, coordinate-based entry for autonomous agents with a dashboard (reachable food, disabled buildings, unreachable orders), a text map, guarded dig/build/wire, area orders, coordinate-based enable/priority, Printing Pod listing and claiming, and a bounded `watch`.
+- `dig` checks for adjacent liquid and falling solids, then reports and cancels digs no duplicant can reach. `build` refuses a short default material instead of locking an unavailable one.
+- `step_until` danger conditions only stop on alerts, bad notifications and vitals that are new or clearly worse than at the start of the wait. `time`, `none` and `timeout` are accepted as never-true conditions.
+- Automatic digs refuse cells beside or under liquid and under falling solids unless `allowUnsafeDig=true`, and automatic power wiring stops at natural solids instead of routing through them.
+- 新增公开工具 `agent_control`：面向自主 agent 的紧凑坐标入口，包含可达食物总览、带安全检查的挖掘与建造、打印舱操作和受限观察；`step_until` 的危险条件只对新出现或恶化的问题触发。
+
 ## 2026-11-30 — 0.2.12
 
 - 恢复 MCP 2025-06-18 会话的工具和资源访问，修复 Codex CLI 0.172.0 初始化失败。Tasks 仅在 2025-11-25 会话中可用。见 [#588](https://github.com/LIghtJUNction/OniMods/issues/588)。

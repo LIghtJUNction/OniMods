@@ -20,7 +20,7 @@ The service supports MCP `2025-06-18` and `2025-11-25` for tool and resource acc
 
 ## Read first, then choose an action
 
-Seven tools form the public interface. Use `tools/list` for their current parameters. `read_control` is no longer a public tool.
+Eight tools form the public interface. Use `tools/list` for their current parameters. `read_control` is no longer a public tool.
 
 | Entry | Purpose |
 | --- | --- |
@@ -31,6 +31,7 @@ Seven tools form the public interface. Use `tools/list` for their current parame
 | `orders_control` | Digging, sweeping, mopping, deconstruction and related orders |
 | `server_control` | Service status, catalog and task management |
 | `benchmark` | Measurement and diagnostics of tool call paths |
+| `agent_control` | Compact, coordinate-based entry for autonomous agents: dashboard, text map, guarded dig/build/wire, Printing Pod and bounded watch |
 
 Useful starting reads:
 
@@ -41,6 +42,26 @@ Useful starting reads:
 Other starting resources include `oni://tools/manifest`, `oni://tools/guide`, `oni://colony/status` and `oni://resources/inventory`. Discover URI templates with `resources/list` and `resources/templates/list`.
 
 The directory's current-state preview remains valid JSON and points to the complete document. A preview is not the full result. Follow-up guidance must still match the tools and resources exposed by the current session.
+
+## `agent_control` for autonomous agents
+
+`agent_control` wraps the existing controls behind one `action` argument with raw `x`/`y` (or `x1,y1,x2,y2`) coordinates and short JSON results. It is meant for long unattended sessions where every token and every mistake counts.
+
+| Action | What it does |
+| --- | --- |
+| `dashboard` | Dupe vitals and head-cell gas, stocks, **reachable** food kcal (stored or loose food no dupe can reach is reported separately with its location), power, alerts, notifications, research, pod timer, pending builds, unreachable orders and disabled buildings |
+| `map` | Plain-text map of an area with building, wire and pipe glyphs |
+| `ports` | Input/output port cells of a building at a coordinate |
+| `dig` | Marks digs after a safety check (liquid next to the cell, falling solids above). A few frames later it reports digs no dupe can reach and cancels them unless `keepUnreachable=true`; the BFS also names cells that would strand a dupe |
+| `build`, `wire` | Places a building or wire run. Refuses when the default material is short instead of silently locking an unavailable material; pass `material` to override |
+| `mop`, `sweep`, `cancel`, `harvest`, `uproot`, `plant`, `deconstruct` | Area orders. `uproot` accepts a `prefabId` filter; `deconstruct` accepts `type` (for example `wire`) to target one layer |
+| `enable`, `priority` | Toggle or reprioritise the building at a coordinate, which survives the instance-id change after construction finishes |
+| `filter`, `research` | Storage filters and the active research target |
+| `move_dupe` | Sends a named duplicant to a cell |
+| `pod_list`, `pod_claim` | Lists the current Printing Pod offer (care packages of liquids or gases are flagged because they spill at the pod) and claims one |
+| `watch` | Advances the simulation until a condition, a new danger or a timeout, then returns a summary plus the dashboard |
+
+`watch` and the `step_until` danger bundle only stop on alerts, bad notifications and vitals that are **new or clearly worse** than when the wait started, so a long-standing warning no longer stops every wait immediately.
 
 ## Reading multicomponent cells
 
@@ -56,7 +77,7 @@ Settings are in `OniMcpConfig.json`; see the [implementation](https://github.com
 
 ## Validation scope
 
-This iteration checked discovery of the seven public tools, current-state JSON and cell reads in a U60 game. Separate hosts exercise protocol validation, background task responses and public continuation routing. The focused current-state/public-read regression passed 50 assertions, with game handlers stubbed.
+This iteration checked discovery of the public tools, current-state JSON and cell reads in a U60 game. Separate hosts exercise protocol validation, background task responses and public continuation routing. The focused current-state/public-read regression passed 50 assertions, with game handlers stubbed.
 
 The latest six follow-up hint corrections are committed; their game recheck remains pending. These checks do not validate every tool, every third-party client or long autonomous campaigns, and do not establish an FPS improvement. See the [changelog](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md), [protocol compatibility record](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md) and [interface verification script](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py).
 

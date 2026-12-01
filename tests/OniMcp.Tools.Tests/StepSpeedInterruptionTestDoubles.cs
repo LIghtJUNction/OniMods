@@ -74,6 +74,7 @@ namespace OniMcp.Tools
             internal void TestUpdate() => Update();
             internal void TestDestroy() => OnDestroy();
             private string ReadCriticalThreat() => null;
+            private void CaptureIgnoredCriticalThreats(bool newOnly) { }
             private static List<object> GetAllNotifications() => new List<object>();
             private static string GetNotificationKey(object notification) => string.Empty;
 

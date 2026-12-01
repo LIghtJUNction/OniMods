@@ -39,6 +39,27 @@ internal static class UtilityMaterialPreflightRegression
             "one segment's stock must reject the entire two-cell path before placement");
         Check(Convert.ToSingle(aggregate["requiredKg"]) == 100f && Equals(aggregate["satisfied"], false),
             "the response must report the aggregate new-cell demand");
+        BuildPlanningTools.AllowMaterialShortage = true;
+        try
+        {
+            Check(BuildPlanningTools.TestUtilityMaterialPreflight(single, Path(1, 2), "SandStone", out _) == null,
+                "an explicit material with AllowMaterialShortage places the path and waits for the material");
+        }
+        finally
+        {
+            BuildPlanningTools.AllowMaterialShortage = false;
+        }
+        BuildPlanningTools.NaturalSolidCellForTest = Grid.XYToCell(1, 1);
+        try
+        {
+            var blocked = BuildPlanningTools.TestPowerConnectionFailure(single, shortage);
+            Check((string)blocked["status"] == "path_blocked_by_natural_solid" && (int)blocked["planned"] == 0,
+                "automatic power wiring must stop before routing through natural solids");
+        }
+        finally
+        {
+            BuildPlanningTools.NaturalSolidCellForTest = -1;
+        }
         var powerFailure = BuildPlanningTools.TestPowerConnectionFailure(single, shortage);
         Check((string)powerFailure["status"] == "connection_failed" && (int)powerFailure["failed"] == 1
             && (int)powerFailure["planned"] == 0,

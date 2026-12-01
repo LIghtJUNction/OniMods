@@ -39,37 +39,45 @@ namespace OniMcp.Tools
                 Mode = "read/execute",
                 Risk = "medium",
                 Tags = new List<string> { "agent", "dashboard", "map", "dig", "build", "wire", "safety", "watch", "pod" },
-                Description = "Agent-friendly entry with raw x/y coordinates. Reads: action=dashboard (dupes vitals + head-cell gas, food, stocks, power, alerts, notifications, research, pod, pending builds) | action=map x1 y1 x2 y2 (ASCII map with legend; '%' = falling solid, '~' water, 'w' polluted water, '.' oxygen, ':' thin oxygen <0.5kg, 'c' CO2). "
-                    + "Writes (all need confirm=true): action=dig x1 y1 x2 y2 (refuses cells with liquid beside/above or falling solid above unless force=true; cancels and reports cells no duplicant can reach unless keepUnreachable=true) | build prefabId x y [material orientation priority] (prefabId or display name; refuses when no material is lying around unless you name material=<element you will dig>; never auto-routes power wires) | wire points=[[x,y],...] [type=wire|liquid|gas|logic] (one connected run; include existing endpoint cells to join networks; never digs) | mop/sweep/cancel x1 y1 x2 y2 | deconstruct x y | filter x y [tags|all] (storage/ration box accept list) | research [id] (no id = list researchable) | harvest/uproot x1 y1 x2 y2 | plant x1 y1 x2 y2 seed=<tag> | ports x y [prefabId] (power/pipe port cells of a building, or of a planned placement at lower-left x,y). "
-                    + "Pod: action=pod_list (opens, lists, closes the screen) | pod_claim rewardIndex|name|candidateId confirm=true (opens the screen, waits for the cards, claims, closes). Time: action=watch [maxGameSeconds=150 condition=danger] runs the game and auto-pauses on alerts, bad notifications, low breath/calories/health, high stress, incapacitation, pod ready or research complete; returns the stop reason plus a fresh dashboard (verbose=true for the raw step result).",
+                Description = "Agent-friendly entry with raw x/y coordinates. "
+                    + "Reads: action=dashboard (dupe vitals with head-cell gas, reachable food (unreachable food listed separately), stocks, power, alerts, notifications, research, pod timer, pending/unsupplied builds, unreachable orders, disabled buildings, warnings) | "
+                    + "map x1 y1 x2 y2 (plain-text map, max 80x60: '%' falling solid, '~' water, 'w' polluted water, '.' oxygen, ':' thin oxygen, 'c' CO2, 'h' hydrogen, '-' wire, 'L'/'V' pipes) | "
+                    + "ports x y [prefabId] (power/pipe port cells of a building, or of a planned placement at lower-left x,y) | research (list researchable techs). "
+                    + "Writes (confirm=true): dig x1 y1 x2 y2 (refuses cells with liquid beside/above or falling solid above unless force=true; cancels and reports cells no duplicant can reach unless keepUnreachable=true) | "
+                    + "build prefabId x y [material orientation priority] (prefabId or display name; refuses when no material is lying around unless material=<element you will dig>; never auto-routes power) | "
+                    + "wire points=[[x,y],...] [type=wire|liquid|gas|logic] (one connected run, never digs) | mop/sweep/cancel/harvest x1 y1 x2 y2 | uproot x1 y1 x2 y2 [prefabId filter] | plant x1 y1 x2 y2 seed=<tag> | "
+                    + "deconstruct x y [type=building|wire|liquid|gas|solid|logic] | enable x y enabled=true|false | priority x y priority=1..9 | filter x y [tags|all] | research id=<tech> | move_dupe name x y. "
+                    + "Pod: pod_list (opens, waits for the cards, lists, closes; liquid/gas packages are flagged) | pod_claim rewardIndex|name|candidateId. "
+                    + "Time: watch [maxGameSeconds condition=danger|time|...] runs the game (about 90 game seconds per call) and auto-pauses on new problems, pod ready or research complete; returns the stop reason plus a fresh dashboard (verbose=true for the raw step result).",
                 Parameters = new Dictionary<string, McpToolParameter>
                 {
-                    ["action"] = new McpToolParameter { Type = "string", Required = true, Description = "dashboard, map, dig, build, wire, mop, sweep, cancel, deconstruct, harvest, uproot, plant, ports, filter, research, pod_list, pod_claim, watch",
-                        EnumValues = new List<string> { "dashboard", "map", "dig", "build", "wire", "mop", "sweep", "cancel", "deconstruct", "harvest", "uproot", "plant", "ports", "filter", "research", "pod_list", "pod_claim", "watch" } },
-                    ["seed"] = new McpToolParameter { Type = "string", Description = "plant: seed tag, e.g. BasicSingleHarvestPlantSeed." },
-                    ["tags"] = new McpToolParameter { Type = "array", Description = "filter: tags to accept, or omit / \"all\" to accept every option (new storage accepts nothing)." },
-                    ["id"] = new McpToolParameter { Type = "string", Description = "research: tech id (omit to list researchable techs)." },
-                    ["x"] = new McpToolParameter { Type = "integer", Description = "Cell X (build anchor = lower-left footprint cell; deconstruct target)." },
+                    ["action"] = new McpToolParameter { Type = "string", Required = true, Description = "dashboard, map, ports, dig, build, wire, mop, sweep, cancel, harvest, uproot, plant, deconstruct, enable, priority, filter, research, move_dupe, pod_list, pod_claim, watch",
+                        EnumValues = new List<string> { "dashboard", "map", "ports", "dig", "build", "wire", "mop", "sweep", "cancel", "harvest", "uproot", "plant", "deconstruct", "enable", "priority", "filter", "research", "move_dupe", "pod_list", "pod_claim", "watch" } },
+                    ["x"] = new McpToolParameter { Type = "integer", Description = "Cell X (build anchor = lower-left footprint cell; any footprint cell for enable/priority/deconstruct; target cell for move_dupe)." },
                     ["y"] = new McpToolParameter { Type = "integer", Description = "Cell Y." },
                     ["x1"] = new McpToolParameter { Type = "integer", Description = "Rectangle corner X." },
                     ["y1"] = new McpToolParameter { Type = "integer", Description = "Rectangle corner Y." },
                     ["x2"] = new McpToolParameter { Type = "integer", Description = "Rectangle opposite corner X." },
                     ["y2"] = new McpToolParameter { Type = "integer", Description = "Rectangle opposite corner Y." },
-                    ["prefabId"] = new McpToolParameter { Type = "string", Description = "Building prefab id for build (e.g. Bed, Outhouse, MineralDeoxidizer)." },
-                    ["material"] = new McpToolParameter { Type = "string", Description = "Optional material tag, e.g. Cuprite, SandStone." },
-                    ["orientation"] = new McpToolParameter { Type = "string", Description = "Optional orientation: Neutral, R90, R180, R270." },
-                    ["priority"] = new McpToolParameter { Type = "integer", Description = "Priority 1..9 (default 5)." },
+                    ["prefabId"] = new McpToolParameter { Type = "string", Description = "build/ports: building prefab id or display name (e.g. Bed, Outhouse, MineralDeoxidizer). uproot: plant prefab id filter (comma list or array)." },
+                    ["material"] = new McpToolParameter { Type = "string", Description = "build/wire: material tag, e.g. Cuprite, SandStone." },
+                    ["orientation"] = new McpToolParameter { Type = "string", Description = "build: Neutral, R90, R180, R270." },
+                    ["priority"] = new McpToolParameter { Type = "integer", Description = "Priority 1..9 (default 5); the value to set for action=priority." },
                     ["points"] = new McpToolParameter { Type = "array", Description = "wire: ordered path [[x,y],...]; consecutive points must share a row or column." },
-                    ["type"] = new McpToolParameter { Type = "string", Description = "wire: wire (default), liquid, gas, solid, logic." },
+                    ["type"] = new McpToolParameter { Type = "string", Description = "wire: wire (default), liquid, gas, solid, logic. deconstruct: which layer to remove when a cell holds several (building, wire, liquid, gas, solid, logic)." },
+                    ["enabled"] = new McpToolParameter { Type = "boolean", Description = "enable: true to switch the building on, false to switch it off." },
+                    ["seed"] = new McpToolParameter { Type = "string", Description = "plant: seed tag, e.g. BasicSingleHarvestPlantSeed, PrickleFlowerSeed." },
+                    ["tags"] = new McpToolParameter { Type = "array", Description = "filter: tags to accept, or omit / \"all\" to accept every option (new storage accepts nothing)." },
+                    ["id"] = new McpToolParameter { Type = "string", Description = "research: tech id (omit to list researchable techs)." },
+                    ["name"] = new McpToolParameter { Type = "string", Description = "pod_claim: duplicant name from pod_list. move_dupe: duplicant to move." },
                     ["force"] = new McpToolParameter { Type = "boolean", Description = "dig/build: allow hazardous digs after you sealed the hazard." },
                     ["keepUnreachable"] = new McpToolParameter { Type = "boolean", Description = "dig: keep orders no duplicant can reach yet (default false: they are cancelled and reported)." },
                     ["confirm"] = new McpToolParameter { Type = "boolean", Description = "Required for writes." },
                     ["rewardIndex"] = new McpToolParameter { Type = "integer", Description = "pod_claim: care package index from pod_list." },
                     ["candidateId"] = new McpToolParameter { Type = "string", Description = "pod_claim: duplicant candidate id from pod_list." },
-                    ["name"] = new McpToolParameter { Type = "string", Description = "pod_claim: duplicant name from pod_list (alternative to candidateId)." },
-                    ["maxGameSeconds"] = new McpToolParameter { Type = "number", Description = "watch: game seconds to run at most (default 150, max 600)." },
-                    ["condition"] = new McpToolParameter { Type = "string", Description = "watch: step_until condition keyword: danger (default; stops only on NEW problems, pod ready or research done), time (just advance), orders_complete, dupes_idle, cycle_end." },
-                    ["verbose"] = new McpToolParameter { Type = "boolean", Description = "watch: return the raw step_until result instead of the summary + dashboard." },
+                    ["maxGameSeconds"] = new McpToolParameter { Type = "number", Description = "watch: game seconds to run at most (default 150, max 600; one call also stops after 30 wall seconds)." },
+                    ["condition"] = new McpToolParameter { Type = "string", Description = "watch: danger (default; stops only on NEW problems, pod ready or research done), time (just advance), orders_complete, dupes_idle, cycle_end." },
+                    ["verbose"] = new McpToolParameter { Type = "boolean", Description = "watch/build/wire: return the raw underlying result." },
                     ["task"] = new McpToolParameter { Type = "string", Required = true, Description = "Short description shown in game." }
                 },
                 Handler = Handle
@@ -92,6 +100,9 @@ namespace OniMcp.Tools
                     case "wire": return Wire(args);
                     case "mop": case "sweep": case "cancel": return AreaOrder(args, action);
                     case "deconstruct": return Deconstruct(args);
+                    case "enable": return EnableBuilding(args);
+                    case "priority": return SetBuildingPriority(args);
+                    case "move_dupe": return MoveDupe(args);
                     case "pod_list": return PodList(args);
                     case "pod_claim": return PodClaim(args);
                     case "watch": return Watch(args);
@@ -221,8 +232,43 @@ namespace OniMcp.Tools
             }
             d["dupes"] = dupes;
 
-            var food = ReadResourceJson("oni://resources/food");
-            if (food != null) d["foodKcal"] = food["totalCaloriesKcal"];
+            // Food: only count edibles a duplicant can actually reach. Items that fell into a lake or lie
+            // in an unexplored corner look like stock but cannot be eaten (two dupes starved on that).
+            try
+            {
+                var navigators = LiveNavigators();
+                double reachableKcal = 0, unreachableKcal = 0;
+                var unreachableAt = new List<string>();
+                foreach (var edible in UnityEngine.Object.FindObjectsByType<Edible>(FindObjectsSortMode.None))
+                {
+                    if (edible == null) continue;
+                    double kcal = edible.Calories / 1000.0;
+                    var pickupable = edible.GetComponent<Pickupable>();
+                    bool stored = pickupable != null && pickupable.storage != null;
+                    bool reachable = stored ? AnyCanReach(navigators, pickupable.storage.GetComponent<Workable>()) || AnyCanReachCell(navigators, Grid.PosToCell(pickupable.storage))
+                        : pickupable != null && (AnyCanReach(navigators, pickupable) || AnyCanReachCell(navigators, Grid.PosToCell(pickupable)));
+                    if (reachable) reachableKcal += kcal;
+                    else
+                    {
+                        unreachableKcal += kcal;
+                        if (unreachableAt.Count < 6) unreachableAt.Add(global::STRINGS.UI.StripLinkFormatting(edible.GetProperName()) + DigSafety.Describe(Grid.PosToCell(edible)));
+                    }
+                }
+                d["foodKcal"] = Math.Round(reachableKcal);
+                if (unreachableKcal > 0)
+                {
+                    d["foodUnreachableKcal"] = Math.Round(unreachableKcal);
+                    d["foodUnreachableAt"] = unreachableAt;
+                }
+                int dupeCount = Components.LiveMinionIdentities?.Count ?? 0;
+                if (dupeCount > 0 && reachableKcal < dupeCount * 1000.0)
+                    warnings.Add("reachable food " + Math.Round(reachableKcal) + " kcal is less than one day for " + dupeCount + " dupes");
+            }
+            catch
+            {
+                var food = ReadResourceJson("oni://resources/food");
+                if (food != null) d["foodKcal"] = food["totalCaloriesKcal"];
+            }
 
             var stocks = new Dictionary<string, object>();
             var inventory = ClusterManager.Instance?.activeWorld?.worldInventory;
@@ -285,6 +331,19 @@ namespace OniMcp.Tools
             }
             d["pendingBuilds"] = pending;
             d["pendingBuildsWithoutMaterial"] = stuck;
+            // Buildings switched off (easy to forget after a power crisis, e.g. a disabled food machine).
+            try
+            {
+                var disabled = new List<string>();
+                foreach (var button in UnityEngine.Object.FindObjectsByType<BuildingEnabledButton>(FindObjectsSortMode.None))
+                {
+                    if (button == null || button.IsEnabled) continue;
+                    var kpid = button.GetComponent<KPrefabID>();
+                    if (disabled.Count < 12) disabled.Add((kpid != null ? kpid.PrefabTag.Name : button.name) + DigSafety.Describe(Grid.PosToCell(button)));
+                }
+                if (disabled.Count > 0) d["disabledBuildings"] = disabled;
+            }
+            catch { }
             try
             {
                 var unreachable = UnreachableOrders();
@@ -536,6 +595,17 @@ namespace OniMcp.Tools
             foreach (var navigator in navigators)
             {
                 try { if (navigator.CanReach(workable)) return true; }
+                catch { }
+            }
+            return false;
+        }
+
+        private static bool AnyCanReachCell(List<Navigator> navigators, int cell)
+        {
+            if (!Grid.IsValidCell(cell)) return false;
+            foreach (var navigator in navigators)
+            {
+                try { if (navigator.CanReach(cell)) return true; }
                 catch { }
             }
             return false;
@@ -812,7 +882,56 @@ namespace OniMcp.Tools
             if (!Confirmed(args)) return CallToolResult.Error("confirm=true required");
             int? x = ToolUtil.GetInt(args, "x"), y = ToolUtil.GetInt(args, "y");
             if (x == null || y == null) return CallToolResult.Error("deconstruct needs x y");
-            return Forward("orders_control", new JObject { ["domain"] = "designation", ["action"] = "deconstruct", ["x"] = x.Value, ["y"] = y.Value, ["priority"] = ToolUtil.GetInt(args, "priority") ?? 5, ["confirm"] = true }, args);
+            var forward = new JObject { ["domain"] = "designation", ["action"] = "deconstruct", ["x"] = x.Value, ["y"] = y.Value, ["priority"] = ToolUtil.GetInt(args, "priority") ?? 5, ["confirm"] = true };
+            // type picks one layer when a cell holds a building plus wires/pipes: building, wire, liquid, gas, solid, logic.
+            string layer = args["type"]?.ToString();
+            if (!string.IsNullOrWhiteSpace(layer)) forward["type"] = layer.Trim().ToLowerInvariant();
+            return Forward("orders_control", forward, args);
+        }
+
+        /// <summary>The completed building whose footprint covers x,y (ids change when construction finishes, coordinates do not).</summary>
+        private static GameObject BuildingAt(JObject args, out string error)
+        {
+            error = null;
+            int? x = ToolUtil.GetInt(args, "x"), y = ToolUtil.GetInt(args, "y");
+            if (x == null || y == null) { error = "needs x y of the building"; return null; }
+            int cell = Grid.XYToCell(x.Value, y.Value);
+            if (!Grid.IsValidCell(cell)) { error = "invalid cell"; return null; }
+            var go = Grid.Objects[cell, (int)ObjectLayer.Building] ?? Grid.Objects[cell, (int)ObjectLayer.FoundationTile];
+            if (go == null) { error = "No building at (" + x + "," + y + ")."; return null; }
+            return go;
+        }
+
+        private static CallToolResult EnableBuilding(JObject args)
+        {
+            if (!Confirmed(args)) return CallToolResult.Error("confirm=true required");
+            var go = BuildingAt(args, out string error);
+            if (go == null) return CallToolResult.Error(error);
+            var kpid = go.GetComponent<KPrefabID>();
+            bool enabled = ToolUtil.GetBool(args, "enabled", true);
+            var r = Forward("building_control", new JObject { ["action"] = "set_enabled", ["id"] = kpid != null ? kpid.InstanceID : 0, ["enabled"] = enabled, ["confirm"] = true }, args);
+            return r.IsError ? r : Json(new Dictionary<string, object> { ["building"] = kpid?.PrefabTag.Name, ["enabled"] = enabled });
+        }
+
+        private static CallToolResult SetBuildingPriority(JObject args)
+        {
+            if (!Confirmed(args)) return CallToolResult.Error("confirm=true required");
+            var go = BuildingAt(args, out string error);
+            if (go == null) return CallToolResult.Error(error);
+            int? priority = ToolUtil.GetInt(args, "priority");
+            if (priority == null || priority < 1 || priority > 9) return CallToolResult.Error("priority must be 1..9");
+            var kpid = go.GetComponent<KPrefabID>();
+            var r = Forward("orders_control", new JObject { ["domain"] = "priority", ["action"] = "set", ["id"] = kpid != null ? kpid.InstanceID : 0, ["priority"] = priority.Value, ["confirm"] = true }, args);
+            return r.IsError ? r : Json(new Dictionary<string, object> { ["building"] = kpid?.PrefabTag.Name, ["priority"] = priority.Value });
+        }
+
+        private static CallToolResult MoveDupe(JObject args)
+        {
+            if (!Confirmed(args)) return CallToolResult.Error("confirm=true required");
+            string name = args["name"]?.ToString();
+            int? x = ToolUtil.GetInt(args, "x"), y = ToolUtil.GetInt(args, "y");
+            if (string.IsNullOrWhiteSpace(name) || x == null || y == null) return CallToolResult.Error("move_dupe needs name x y (a standable cell the duplicant can reach)");
+            return Forward("dupes_control", new JObject { ["domain"] = "command", ["action"] = "move_to", ["name"] = name, ["x"] = x.Value, ["y"] = y.Value, ["confirm"] = true }, args);
         }
 
         // ------------------------------------------------------------------ ports, farming
@@ -876,7 +995,13 @@ namespace OniMcp.Tools
         {
             if (!Confirmed(args)) return CallToolResult.Error("confirm=true required");
             if (!TryRect(args, out int x1, out int y1, out int x2, out int y2, out string error)) return CallToolResult.Error(error);
+            // Optional prefab filter so an area uproot does not take ripe food plants by accident.
+            var only = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var filter = args["prefabId"];
+            if (filter is JArray filterArray) foreach (var f in filterArray) only.Add(f.ToString());
+            else if (filter != null && !string.IsNullOrWhiteSpace(filter.ToString())) foreach (var f in filter.ToString().Split(',')) only.Add(f.Trim());
             var marked = new List<string>();
+            var skipped = new List<string>();
             var seen = new HashSet<int>();
             for (int y = y1; y <= y2; y++)
                 for (int x = x1; x <= x2; x++)
@@ -884,6 +1009,11 @@ namespace OniMcp.Tools
                     var go = ObjectWithComponent<Uprootable>(Grid.XYToCell(x, y));
                     if (go == null || !seen.Add(go.GetInstanceID())) continue;
                     var kpid = go.GetComponent<KPrefabID>();
+                    if (only.Count > 0 && (kpid == null || !only.Contains(kpid.PrefabTag.Name)))
+                    {
+                        if (skipped.Count < 12) skipped.Add((kpid != null ? kpid.PrefabTag.Name : go.name) + "@(" + x + "," + y + ")");
+                        continue;
+                    }
                     var r = Forward("building_control", new JObject
                     {
                         ["domain"] = "side_surface", ["surface"] = "user_menu", ["action"] = "press",
@@ -891,7 +1021,9 @@ namespace OniMcp.Tools
                     }, args);
                     marked.Add((kpid != null ? kpid.PrefabTag.Name : go.name) + "@(" + x + "," + y + ")" + (r.IsError ? " FAILED: " + Text(r) : ""));
                 }
-            return Json(new Dictionary<string, object> { ["uproot"] = marked });
+            var result = new Dictionary<string, object> { ["uproot"] = marked };
+            if (skipped.Count > 0) result["skippedByFilter"] = skipped;
+            return Json(result);
         }
 
         private static CallToolResult Plant(JObject args)
@@ -1083,8 +1215,15 @@ namespace OniMcp.Tools
             if (rewards == null || rewards.Count == 0) sb.Append("  none\n");
             else
                 foreach (var r in rewards)
+                {
                     sb.Append("  ").Append(r["index"]).Append(": ").Append(r["name"]).Append(" x").Append(r["quantity"])
-                      .Append(" (").Append(r["prefabId"]).Append(")\n");
+                      .Append(" (").Append(r["prefabId"]).Append(")");
+                    // Liquid/gas packages are released at the pod and can flood the base.
+                    var element = ElementLoader.GetElement(new Tag(r["prefabId"]?.ToString() ?? ""));
+                    if (element != null && element.IsLiquid) sb.Append("  WARNING: liquid, spills around the pod");
+                    else if (element != null && element.IsGas) sb.Append("  WARNING: gas, released at the pod");
+                    sb.Append("\n");
+                }
             candidates = ParseJsonObject(Text(Forward("building_control", PodArgs("list_immigrants"), args)))?["candidates"] as JArray;
             sb.Append("duplicants (claim with name or candidateId):\n");
             if (candidates == null || candidates.Count == 0) sb.Append("  none\n");

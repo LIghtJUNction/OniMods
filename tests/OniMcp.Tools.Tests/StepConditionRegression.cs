@@ -16,6 +16,7 @@ internal static class StepConditionRegression
         IdleQuantifiersAndStability();
         CompositionAndOrders();
         LegacyAndNotifications();
+        VitalsAndNewOnly();
         Console.WriteLine("Step condition regression checks passed: " + assertions);
     }
 
@@ -152,6 +153,35 @@ internal static class StepConditionRegression
             "an explicit named alarm does not match an ordinary notification");
         Check(e.Evaluate(Parse("{condition:'WaterFull'}"), alarmOnly, 0, out reason)
             && reason == "notification:WaterFull", "legacy bare keyword falls back to notifications");
+    }
+
+    private static void VitalsAndNewOnly()
+    {
+        var e = new StepConditionEvaluator();
+        var vitals = Parse("{until:{fact:'vitals',maxStress:60,incapacitated:true,newOnly:true}}");
+        var start = new StepConditionFacts();
+        start.Duplicants.Add(new StepDupeFact { Name = "one", Stress = 70 });
+        var f = new StepConditionFacts { Baseline = start };
+        f.Duplicants.Add(new StepDupeFact { Name = "one", Stress = 75 });
+        Check(!e.Evaluate(vitals, f, 0, out _), "stress already high at the start does not stop a newOnly wait");
+        f.Duplicants[0].Stress = 86;
+        Check(e.Evaluate(vitals, f, 1, out string reason) && reason == "vitals:one stress=86", "clearly worse stress stops a newOnly wait");
+        f.Duplicants[0].Stress = 10;
+        f.Duplicants[0].Incapacitated = true;
+        Check(e.Evaluate(vitals, f, 2, out reason) && reason == "vitals:one incapacitated", "new incapacitation stops a newOnly wait");
+        start.Duplicants[0].Incapacitated = true;
+        Check(!e.Evaluate(vitals, f, 3, out _), "incapacitation present at the start is ignored");
+        f.Baseline = null;
+        Check(e.Evaluate(vitals, f, 4, out reason) && reason == "vitals:one incapacitated", "without a baseline every out-of-range vital stops");
+
+        var alert = Parse("{until:{fact:'alert',newOnly:true}}");
+        var alertStart = new StepConditionFacts();
+        alertStart.Alerts.Add("Low oxygen");
+        var alertFacts = new StepConditionFacts { Baseline = alertStart };
+        alertFacts.Alerts.Add("Low oxygen");
+        Check(!new StepConditionEvaluator().Evaluate(alert, alertFacts, 0, out _), "alert active at the start does not stop a newOnly wait");
+        alertFacts.Alerts.Add("Flooding");
+        Check(new StepConditionEvaluator().Evaluate(alert, alertFacts, 1, out reason) && reason == "alert:Flooding", "a new alert stops a newOnly wait");
     }
 
     private static StepCondition Parse(string json)

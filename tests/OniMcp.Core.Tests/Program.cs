@@ -92,7 +92,7 @@ internal static class Program
         }
         catch (InvalidOperationException) { }
         OniToolRegistry.Initialize();
-        Require(OniToolRegistry.GetTools().Count == 7, "Retry left the public registry incomplete.");
+        Require(OniToolRegistry.GetTools().Count == 8, "Retry left the public registry incomplete.");
         Require(OniToolRegistry.TryGetOperation("read_control", out _), "Retry did not initialize internal operations.");
     }
 
@@ -280,7 +280,7 @@ internal static class Program
     private static void MetadataIsolation()
     {
         var infos = OniToolRegistry.GetToolInfos();
-        var expected = new[] { "benchmark", "building_control", "game_control", "navigation_control", "orders_control", "server_control", "world_editor" };
+        var expected = new[] { "agent_control", "benchmark", "building_control", "game_control", "navigation_control", "orders_control", "server_control", "world_editor" };
         Require(infos.Select(info => info.Name).OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(expected),
             "Public catalog membership changed.");
         Require(infos.Select(info => info.Name).SequenceEqual(OniToolRegistry.GetVisibleTools().Select(tool => tool.Name)),
@@ -296,10 +296,10 @@ internal static class Program
         {
             Require(info.InputSchema.Required.Count(name => name == "task") == 1
                 && info.InputSchema.Required.Contains("action"), "Required schema fields changed: " + info.Name);
-            Require(info.InputSchema.Properties.ContainsKey("x") == (info.Name == "world_editor" || info.Name == "navigation_control"),
+            Require(info.InputSchema.Properties.ContainsKey("x") == (info.Name == "world_editor" || info.Name == "navigation_control" || info.Name == "agent_control"),
                 "Coordinate schema boundary changed: " + info.Name);
             Require(info.Execution.TaskSupport == "optional", "Task support changed: " + info.Name);
-            if (info.Name != "benchmark" && info.Name != "world_editor")
+            if (info.Name != "benchmark" && info.Name != "world_editor" && info.Name != "agent_control")
             {
                 Require(info.Description.Contains("Unified "), "Production description was not applied: " + info.Name);
                 Require(info.InputSchema.Properties["query"].Description == "Search or filter text.",
