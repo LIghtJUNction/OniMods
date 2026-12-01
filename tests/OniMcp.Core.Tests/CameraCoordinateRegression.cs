@@ -38,10 +38,10 @@ internal static class CameraCoordinateRegression
             ExpectDispatch(name, JObject.Parse("{action:'set_view',x:1,y:2}"), false);
         ExpectDispatch("server_control", JObject.Parse("{domain:'batch',action:'call_many',calls:[{name:'navigation_control',arguments:{action:'set_view',x:1,y:2}}]}"), false);
 
-        var navigation = OniToolRegistry.GetToolInfos().Single(tool => tool.Name == "navigation_control");
-        if (!navigation.InputSchema.Properties.ContainsKey("x"))
-            throw new InvalidOperationException("public navigation schema hid its supported camera coordinate");
-        if (CameraCoordinatePolicy.ExposesParameter("navigation_control", "anchors")
+        if (!OniToolRegistry.TryGetTool("navigation_control", out var navigation) || !navigation.Parameters.ContainsKey("x"))
+            throw new InvalidOperationException("navigation_control lost its supported camera coordinate parameter");
+        if (!CameraCoordinatePolicy.ExposesParameter("navigation_control", "x")
+            || CameraCoordinatePolicy.ExposesParameter("navigation_control", "anchors")
             || CameraCoordinatePolicy.ExposesParameter("building_control", "x"))
             throw new InvalidOperationException("camera schema exception widened gameplay coordinate input");
     }

@@ -1,13 +1,13 @@
 <div align="center">
   <h1>OniMcp</h1>
-  <p><strong>Drive an Oxygen Not Included colony with JavaScript. One <code>code_mode</code> tool · virtual world files · awaitable game events.</strong></p>
+  <p><strong>Drive an Oxygen Not Included colony with JavaScript. <code>search</code> + <code>code_mode</code> · virtual world files · awaitable game events.</strong></p>
 
   <p>
     <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922"><img src="https://img.shields.io/badge/Steam%20Workshop-OniMcp-1b2838?style=flat-square&logo=steam&logoColor=white" alt="Steam Workshop"></a>
     <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839"><img src="https://img.shields.io/badge/Requires-Jlib%20%E2%89%A5%200.3.10-c2410c?style=flat-square" alt="Requires Jlib"></a>
     <img src="https://img.shields.io/badge/Version-0.2.12-ea580c?style=flat-square" alt="Version">
     <img src="https://img.shields.io/badge/MCP-2025--11--25-1c1917?style=flat-square" alt="MCP">
-    <img src="https://img.shields.io/badge/Tool%20Surface-code__mode-15803d?style=flat-square" alt="code_mode">
+    <img src="https://img.shields.io/badge/Tool%20Surface-search%20%2B%20code__mode-15803d?style=flat-square" alt="search + code_mode">
     <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AUL%201.0--draft.1-57534e?style=flat-square" alt="License"></a>
   </p>
 
@@ -32,7 +32,7 @@ This README describes **OniMcp 0.2.12**, which requires an enabled **Jlib 0.3.10
 
 ## Why `code_mode`?
 
-Instead of flooding the model with dozens of narrow tools and polling loops, OniMcp exposes **one public tool: `code_mode`** (powered by an embedded Jint ES2020 engine):
+Instead of flooding the model with dozens of narrow tools and polling loops, OniMcp exposes **two public tools**: a read-only `search` discovery tool and `code_mode` (powered by an embedded Jint ES2020 engine):
 
 | Dimension | Design |
 | --- | --- |

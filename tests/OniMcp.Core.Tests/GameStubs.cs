@@ -70,6 +70,13 @@ namespace OniMcp.Tools
     internal static class OrdersControlEntryTools { internal static McpTool ControlOrders() => GameStubs.Tool("orders_control"); }
     internal static class BenchmarkTools { internal static McpTool Benchmark() => GameStubs.Tool("benchmark"); }
     internal static class AgentControlTools { internal static McpTool ControlAgent() => GameStubs.Tool("agent_control"); }
+    internal static class CodeModeTools
+    {
+        public const string ToolName = "code_mode";
+        public const string SearchToolName = "search";
+        internal static McpTool ControlSearch() => GameStubs.Tool(SearchToolName);
+        internal static McpTool ControlCodeMode() => GameStubs.Tool(ToolName);
+    }
     internal static class ColonyTools { internal static McpTool ControlColony() => GameStubs.Tool("colony_control"); }
     internal static class DuplicantTools { internal static McpTool ControlDupes() => GameStubs.Tool("dupes_control"); }
     internal static class ReadTools { internal static McpTool ControlRead() => GameStubs.Tool("read_control"); }

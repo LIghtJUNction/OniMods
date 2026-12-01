@@ -26,25 +26,26 @@ namespace OniMcp.Tools
         {
             if (_initialized) return;
 
-            Register(CoreToolEnglishDescriptions.Apply(ServerTools.ControlServer()));
-            Register(CoreToolEnglishDescriptions.Apply(WorldEditorTools.ControlWorldEditor()));
-            Register(CoreToolEnglishDescriptions.Apply(NavigationControlTools.ControlNavigation()));
-            Register(CoreToolEnglishDescriptions.Apply(BuildingControlTools.ControlBuilding()));
-            Register(CoreToolEnglishDescriptions.Apply(GameControlEntryTools.ControlGame()));
-            Register(CoreToolEnglishDescriptions.Apply(OrdersControlEntryTools.ControlOrders()));
+            Register(ServerTools.ControlServer());
+            Register(WorldEditorTools.ControlWorldEditor());
+            Register(NavigationControlTools.ControlNavigation());
+            Register(BuildingControlTools.ControlBuilding());
+            Register(GameControlEntryTools.ControlGame());
+            Register(OrdersControlEntryTools.ControlOrders());
             Register(BenchmarkTools.Benchmark());
             Register(AgentControlTools.ControlAgent());
+            Register(CodeModeTools.ControlSearch());
             Register(CodeModeTools.ControlCodeMode());
             RegisterInternal(ColonyTools.ControlColony());
             RegisterInternal(DuplicantTools.ControlDupes());
             RegisterInternal(ReadTools.ControlRead());
             RegisterInternal(SearchControlTools.ControlSearch());
             RegisterInternal(CoordinateControlTools.ControlCoordinate());
-            // code_mode is the only public tool; the rest stay callable as oni.call(...) primitives.
+            // Default public surface: search + code_mode. All other tools remain callable via oni.call(...).
             if (Environment.GetEnvironmentVariable("ONIMCP_LEGACY_TOOLS") != "1")
             {
                 foreach (var tool in _tools.Values)
-                    tool.Hidden = tool.Name != CodeModeTools.ToolName;
+                    tool.Hidden = tool.Name != CodeModeTools.ToolName && tool.Name != CodeModeTools.SearchToolName;
                 ToolCache.Clear();
             }
             _cachedToolInfos = BuildToolInfos();
@@ -206,36 +207,22 @@ namespace OniMcp.Tools
         /// </summary>
         public static CallToolResult CallTool(string name, JObject arguments)
         {
-            return CallToolCore(name, arguments, false);
+            if (string.IsNullOrWhiteSpace(name))
+                return ToolCallMiddleware.Inject(CallToolResult.Error("Tool name is required."), ToolCallMiddleware.DrainNotifications());
+            if (!_tools.TryGetValue(name, out var tool))
+                return ToolCallMiddleware.Inject(CallToolResult.Error($"Tool not found: {name}"), ToolCallMiddleware.DrainNotifications());
+            return InvokeToolCore(tool, false, arguments, false);
         }
 
         internal static CallToolResult CallToolFromWorldEditor(string name, JObject arguments, bool allowValidatedCoordinates)
         {
             if (string.IsNullOrWhiteSpace(name))
                 return CallToolResult.Error("Operation name is required.");
-            if (_tools.ContainsKey(name))
-                return CallToolCore(name, arguments, allowValidatedCoordinates);
-            if (!_internalOperations.TryGetValue(name, out var operation))
-                return CallToolResult.Error($"Operation not found: {name}");
-            return CallOperationCore(operation, arguments, allowValidatedCoordinates);
-        }
-
-        private static CallToolResult CallOperationCore(McpTool operation, JObject arguments, bool allowValidatedCoordinates)
-        {
-            var notifications = ToolCallMiddleware.DrainNotifications();
-            try
-            {
-                if (!ToolCallMiddleware.TryGetTaskDescription(arguments, out var taskDescription))
-                    return ToolCallMiddleware.MissingTaskDescription(operation.Name, notifications);
-                ToolCallMiddleware.PresentTaskDescription(taskDescription);
-                if (!allowValidatedCoordinates && operation.Name != "coordinate_control" && ContainsCoordinateArguments(arguments))
-                    return ToolCallMiddleware.Inject(CallToolResult.Error("Raw coordinate arguments require a validated world-editor semantic command."), notifications);
-                return ToolCallMiddleware.Inject(operation.Handler(arguments ?? new JObject()), notifications);
-            }
-            catch (Exception ex)
-            {
-                return ToolCallMiddleware.Inject(CallToolResult.Error($"Internal operation error: {ex.Message}"), notifications);
-            }
+            if (_tools.TryGetValue(name, out var tool))
+                return InvokeToolCore(tool, false, arguments, allowValidatedCoordinates);
+            if (_internalOperations.TryGetValue(name, out var operation))
+                return InvokeToolCore(operation, true, arguments, allowValidatedCoordinates);
+            return CallToolResult.Error($"Operation not found: {name}");
         }
 
         internal static bool HasCoordinateArguments(JToken token)
@@ -243,32 +230,36 @@ namespace OniMcp.Tools
             return ContainsCoordinateArguments(token);
         }
 
-        private static CallToolResult CallToolCore(string name, JObject arguments, bool allowValidatedCoordinates)
+        private static CallToolResult InvokeToolCore(McpTool tool, bool isInternal, JObject arguments, bool allowValidatedCoordinates)
         {
-            var middlewareNotifications = ToolCallMiddleware.DrainNotifications();
-            if (string.IsNullOrWhiteSpace(name))
-                return ToolCallMiddleware.Inject(CallToolResult.Error("Tool name is required."), middlewareNotifications);
-            if (!_tools.TryGetValue(name, out var tool))
-                return ToolCallMiddleware.Inject(CallToolResult.Error($"Tool not found: {name}"), middlewareNotifications);
-
+            var notifications = ToolCallMiddleware.DrainNotifications();
             try
             {
                 if (!ToolCallMiddleware.TryGetTaskDescription(arguments, out var taskDescription))
-                    return ToolCallMiddleware.MissingTaskDescription(tool.Name, middlewareNotifications);
+                    return ToolCallMiddleware.MissingTaskDescription(tool.Name, notifications);
 
                 ToolCallMiddleware.PresentTaskDescription(taskDescription);
 
-                if (!allowValidatedCoordinates && !IsCoordinateTool(tool.Name) && ContainsCoordinateArguments(arguments)
-                    && !CameraCoordinatePolicy.AllowsArguments(tool.Name, arguments))
+                if (!allowValidatedCoordinates && ContainsCoordinateArguments(arguments))
                 {
-                    return ToolCallMiddleware.Inject(CallToolResult.Error("Coordinate arguments require a supported navigation_control camera action or a validated world_editor operation; use semantic query/target/areaId for gameplay tools."), middlewareNotifications);
+                    bool allowed = isInternal
+                        ? string.Equals(tool.Name, "coordinate_control", StringComparison.Ordinal)
+                        : (IsCoordinateTool(tool.Name) || CameraCoordinatePolicy.AllowsArguments(tool.Name, arguments));
+                    if (!allowed)
+                    {
+                        string msg = isInternal
+                            ? "Raw coordinate arguments require a validated world-editor semantic command."
+                            : "Coordinate arguments require a supported navigation_control camera action or a validated world_editor operation; use semantic query/target/areaId for gameplay tools.";
+                        return ToolCallMiddleware.Inject(CallToolResult.Error(msg), notifications);
+                    }
                 }
 
-                return ToolCallMiddleware.Inject(tool.Handler(arguments ?? new JObject()), middlewareNotifications);
+                return ToolCallMiddleware.Inject(tool.Handler(arguments ?? new JObject()), notifications);
             }
             catch (Exception ex)
             {
-                return ToolCallMiddleware.Inject(CallToolResult.Error($"Tool execution error: {ex.Message}"), middlewareNotifications);
+                string prefix = isInternal ? "Internal operation error" : "Tool execution error";
+                return ToolCallMiddleware.Inject(CallToolResult.Error($"{prefix}: {ex.Message}"), notifications);
             }
         }
 

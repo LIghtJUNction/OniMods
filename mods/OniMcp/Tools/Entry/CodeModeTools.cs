@@ -28,8 +28,27 @@ namespace OniMcp.Tools
         private const int MaxPrimitiveCalls = 5000;
 
         public const string ToolName = "code_mode";
+        public const string SearchToolName = "search";
 
         private static int _running;
+
+        public static McpTool ControlSearch()
+        {
+            return new McpTool
+            {
+                Name = SearchToolName,
+                Group = "code",
+                Mode = "read",
+                Risk = "none",
+                Tags = new List<string> { "search", "discover", "catalog", "events", "files" },
+                Description = "Discover virtual world files, awaitable game events, `oni.*` primitives, and underlying operation schemas. Cheap and read-only.",
+                Parameters = new Dictionary<string, McpToolParameter>
+                {
+                    ["query"] = new McpToolParameter { Type = "string", Description = "Optional operation name or keyword filter. Omit for overview." }
+                },
+                Handler = args => CallToolResult.Text(SearchCatalog(args?["query"]?.ToString()))
+            };
+        }
 
         public static McpTool ControlCodeMode()
         {
@@ -43,29 +62,19 @@ namespace OniMcp.Tools
                 Description = Prompt,
                 Parameters = new Dictionary<string, McpToolParameter>
                 {
-                    ["code"] = new McpToolParameter { Type = "string", Required = true, Description = "JavaScript (ES2020) body. Runs inside an async function: use await freely, `return` a value, and call print() for logs. Only the `oni` API and print() exist." },
-                    ["timeoutSeconds"] = new McpToolParameter { Type = "integer", Description = "Real-time budget for the whole script (default 300, max 1800)." }
+                    ["code"] = new McpToolParameter { Type = "string", Required = true, Description = "JavaScript (ES2020) async function body. Use `oni.*`, `await`, `print()`, and `return`." },
+                    ["timeoutSeconds"] = new McpToolParameter { Type = "integer", Description = "Real-time budget in seconds (default 300, max 1800)." }
                 },
                 Handler = Handle
             };
         }
 
         private const string Prompt =
-            "Run JavaScript against the live game. Observe by reading the virtual world files, act by editing text, and wait on game events without polling.\n"
-            + "oni.read(path, opts?) -> string|object   e.g. '/active/map/viewport.md', '/active/colony/status.oni', '/active/dupes/index.oni'\n"
-            + "oni.ls(path?) -> listing | oni.grep(pattern, path?) | oni.search(query)\n"
-            + "oni.edit(path, patch, opts?)  patch is '<<<<<<< SEARCH\\n..\\n=======\\n..\\n>>>>>>> REPLACE' text; opts.confirm defaults true, pass {confirm:false} to preview\n"
-            + "oni.pause() | oni.resume(speed=1..3) | oni.time()\n"
-            + "oni.waitFor(until, {maxGameSeconds=60}) -> result  runs the game until the event fires, then pauses. until is a name ('danger','orders_complete','dupes_idle','cycle_end','alert','new_notification','printing_pod_ready','research_complete') or an object like {fact:'vitals',minBreath:80} / {any:[...]} / {all:[...]}\n"
-            + "oni.sleep(gameSeconds) -> run the game that long (stops early on nothing; use waitFor('danger') for safety)\n"
-            + "oni.until(predicate, {everyGameSeconds=5, maxGameSeconds=120, stopOn='danger'}) -> repeatedly sleeps until predicate() is truthy (predicate may be async)\n"
-            + "oni.agent(action, args?) -> existing agent_control actions (dashboard, map, dig, build, wire, ...). oni.call(tool, args) -> any operation by name.\n"
-            + "Typed actions (hazard-checked, coordinates are raw x,y): oni.dashboard() oni.map(x1,y1,x2,y2) oni.ports(x,y,prefab) oni.dig(x1,y1,x2,y2,{force}) oni.build(prefab,x,y,{material,orientation,priority}) oni.wire([[x,y],..],{type}) oni.mop/sweep/harvest/cancel(x1,y1,x2,y2) oni.deconstruct(x,y,type) oni.enable(x,y,bool) oni.priority(x,y,1..9) oni.research(id?) oni.moveDupe(name,x,y) oni.pod.list()/claim({name|rewardIndex|candidateId,offerKey})\n"
-            + "Events (polling-diffed, no patches): oni.waitEvent(types, {run=true,maxGameSeconds=120,fromSeq}) -> {event|null, timeout} blocks until a matching event; types: cycle_start, day_start, night_start, notification, red_alert_on/off, dupe_arrived, dupe_died, dupe_suffocating, dupe_low_health, dupe_starving, building_complete, research_complete, game_loaded or '*'. oni.events.since(seq,types), oni.events.seq().\n"
-            + "Calc: oni.element(name) -> shc/conductivity/melt/boil; oni.calc.cToK/kToC/heatKDTU/perCycle/perSecond; plain Math is available.\n"
-            + "oni.tools() -> [{name,mode,risk,description}] of every operation reachable through oni.call; oni.tools(name) -> full parameter schema.\n"
-            + "print(...) appends to the output. Errors from primitives throw; use try/catch. The final `return` value is JSON-encoded in the result.\n"
-            + "Keep the game paused while observing; act, then waitFor, then re-read to verify.";
+            "Run JavaScript against the live game. Call `search` first to discover virtual files, events, `oni.*` primitives, and schemas.\n"
+            + "Observe: oni.read/ls/grep/search | Act: oni.edit (SEARCH/REPLACE) or guarded oni.dig/build/wire/dashboard/map/pod/...\n"
+            + "Wait: await oni.waitEvent(types, {run=true,maxGameSeconds=120}) | oni.waitFor(until) | oni.until(fn) | oni.sleep(sec)\n"
+            + "Calc & discovery: oni.element(name) | oni.calc.* | oni.tools(query?) | oni.call(tool, args) | print(...).\n"
+            + "Keep paused while observing; act, await an event, then re-read to verify.";
 
         private const string Prelude = @"
 const print = (...a) => __print(a.map((x) => typeof x === 'string' ? x : (x === undefined ? 'undefined' : JSON.stringify(x))).join(' '));
@@ -79,26 +88,27 @@ const oni = (() => {
   const call = (tool, args) => unwrap(JSON.parse(__call(tool, JSON.stringify(args || {}))));
   const norm = (u) => typeof u === 'string' ? { condition: u } : { until: u };
   const game = (action, extra) => call('game_control', Object.assign({ domain: 'speed', action }, extra || {}));
+  const we = (command, extra) => call('world_editor', Object.assign({ command }, extra || {}));
+  const agent = (action, args) => call('agent_control', Object.assign({ action }, args || {}));
+  const area = (action) => (x1, y1, x2, y2, o) => agent(action, Object.assign({ x1, y1, x2, y2, confirm: true }, o || {}));
   const api = {
-    call,
-    tools: (name) => JSON.parse(__tools(name || '')),
-    read: (path, opts) => call('world_editor', Object.assign({ command: 'read', path }, opts || {})),
-    ls: (path, opts) => call('world_editor', Object.assign({ command: 'ls', path: path || '/' }, opts || {})),
-    grep: (pattern, path, opts) => call('world_editor', Object.assign({ command: 'grep', pattern, path: path || '/active' }, opts || {})),
-    search: (query, opts) => call('world_editor', Object.assign({ command: 'search', query }, opts || {})),
-    edit: (path, patch, opts) => call('world_editor', Object.assign({ command: 'edit', path, content: patch, confirm: true }, opts || {})),
+    call, agent,
+    tools: (q) => JSON.parse(__tools(q || '')),
+    read: (path, o) => we('read', Object.assign({ path }, o || {})),
+    ls: (path, o) => we('ls', Object.assign({ path: path || '/' }, o || {})),
+    grep: (pattern, path, o) => we('grep', Object.assign({ pattern, path: path || '/active' }, o || {})),
+    search: (query, o) => we('search', Object.assign({ query }, o || {})),
+    edit: (path, content, o) => we('edit', Object.assign({ path, content, confirm: true }, o || {})),
     pause: () => game('pause'),
     resume: (speed) => speed ? game('set_speed', { speed }) : game('resume'),
     time: () => game('time'),
-    waitFor: (until, opts) => game('step_until', Object.assign(norm(until), { wait: true, speed: 3 }, opts || {})),
-    sleep: (gameSeconds) => game('step_until', { condition: 'never', maxGameSeconds: Math.max(1, Math.min(600, gameSeconds)), wait: true, speed: 3 }),
-    agent: (action, args) => call('agent_control', Object.assign({ action }, args || {})),
+    waitFor: (until, o) => game('step_until', Object.assign(norm(until), { wait: true, speed: 3 }, o || {})),
+    sleep: (sec) => game('step_until', { condition: 'never', maxGameSeconds: Math.max(1, Math.min(600, sec)), wait: true, speed: 3 }),
     element: (name) => JSON.parse(__element(name)),
     events: {
       seq: () => __seq(),
       since: (seq, types, limit) => JSON.parse(__events(seq || 0, JSON.stringify([].concat(types || [])), limit || 50))
     },
-    // Block until a matching game event fires. run (default true) resumes the game and pauses it again afterwards.
     waitEvent: (types, opts) => {
       const o = Object.assign({ run: true, speed: 3, maxGameSeconds: 120, maxWallSeconds: 60 }, opts || {});
       const from = o.fromSeq !== undefined ? o.fromSeq : __seq();
@@ -111,28 +121,23 @@ const oni = (() => {
       cycleSeconds: 600,
       cToK: (c) => c + 273.15,
       kToC: (k) => k - 273.15,
-      // kDTU needed to change temperature of massKg of an element with specific heat shc (DTU/g/K) by dK
       heatKDTU: (massKg, shc, dK) => massKg * shc * dK,
-      perCycle: (perSecond) => perSecond * 600,
-      perSecond: (perCycle) => perCycle / 600,
+      perCycle: (v) => v * 600,
+      perSecond: (v) => v / 600,
       clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v))
     },
-    dashboard: () => api.agent('dashboard'),
-    map: (x1, y1, x2, y2) => api.agent('map', { x1, y1, x2, y2 }),
-    ports: (x, y, prefabId) => api.agent('ports', { x, y, prefabId }),
-    dig: (x1, y1, x2, y2, o) => api.agent('dig', Object.assign({ x1, y1, x2, y2, confirm: true }, o || {})),
-    build: (prefabId, x, y, o) => api.agent('build', Object.assign({ prefabId, x, y, confirm: true }, o || {})),
-    wire: (points, o) => api.agent('wire', Object.assign({ points, confirm: true }, o || {})),
-    mop: (x1, y1, x2, y2) => api.agent('mop', { x1, y1, x2, y2, confirm: true }),
-    sweep: (x1, y1, x2, y2) => api.agent('sweep', { x1, y1, x2, y2, confirm: true }),
-    harvest: (x1, y1, x2, y2) => api.agent('harvest', { x1, y1, x2, y2, confirm: true }),
-    cancel: (x1, y1, x2, y2) => api.agent('cancel', { x1, y1, x2, y2, confirm: true }),
-    deconstruct: (x, y, type) => api.agent('deconstruct', { x, y, type, confirm: true }),
-    enable: (x, y, enabled) => api.agent('enable', { x, y, enabled, confirm: true }),
-    priority: (x, y, priority) => api.agent('priority', { x, y, priority, confirm: true }),
-    research: (id) => api.agent('research', { id, confirm: !!id }),
-    moveDupe: (name, x, y) => api.agent('move_dupe', { name, x, y, confirm: true }),
-    pod: { list: () => api.agent('pod_list'), claim: (o) => api.agent('pod_claim', Object.assign({ confirm: true }, o || {})) },
+    dashboard: () => agent('dashboard'),
+    map: (x1, y1, x2, y2) => agent('map', { x1, y1, x2, y2 }),
+    ports: (x, y, prefabId) => agent('ports', { x, y, prefabId }),
+    dig: area('dig'), mop: area('mop'), sweep: area('sweep'), harvest: area('harvest'), cancel: area('cancel'),
+    build: (prefabId, x, y, o) => agent('build', Object.assign({ prefabId, x, y, confirm: true }, o || {})),
+    wire: (points, o) => agent('wire', Object.assign({ points, confirm: true }, o || {})),
+    deconstruct: (x, y, type) => agent('deconstruct', { x, y, type, confirm: true }),
+    enable: (x, y, enabled) => agent('enable', { x, y, enabled, confirm: true }),
+    priority: (x, y, priority) => agent('priority', { x, y, priority, confirm: true }),
+    research: (id) => agent('research', { id, confirm: !!id }),
+    moveDupe: (name, x, y) => agent('move_dupe', { name, x, y, confirm: true }),
+    pod: { list: () => agent('pod_list'), claim: (o) => agent('pod_claim', Object.assign({ confirm: true }, o || {})) },
     until: async (predicate, opts) => {
       const o = Object.assign({ everyGameSeconds: 5, maxGameSeconds: 120, stopOn: 'danger' }, opts || {});
       let spent = 0;
@@ -275,27 +280,51 @@ const oni = (() => {
             }, PrimitiveTimeoutMs);
         }
 
-        private static string DescribeOperations(string name)
+        private static string SearchCatalog(string query)
         {
-            return MainThreadBridge.Invoke(() =>
+            var all = OniToolRegistry.GetAllOperations()
+                .Where(t => t.Name != ToolName && t.Name != SearchToolName)
+                .ToList();
+            string q = (query ?? string.Empty).Trim();
+            if (q.Length > 0)
             {
-                var all = OniToolRegistry.GetAllOperations().Where(t => t.Name != ToolName).ToList();
-                if (string.IsNullOrWhiteSpace(name))
-                    return JsonConvert.SerializeObject(all.Select(t => new { name = t.Name, mode = t.Mode, risk = t.Risk, description = t.Description }));
-                var match = all.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
-                if (match == null)
-                    return "null";
-                return JsonConvert.SerializeObject(new
-                {
-                    name = match.Name,
-                    mode = match.Mode,
-                    risk = match.Risk,
-                    description = match.Description,
-                    parameters = (match.Parameters ?? new Dictionary<string, McpToolParameter>())
-                        .Where(p => p.Key != ToolCallMiddleware.TaskDescriptionParameter)
-                        .ToDictionary(p => p.Key, p => new { type = p.Value.Type, required = p.Value.Required, description = p.Value.Description, values = p.Value.EnumValues })
-                });
-            }, PrimitiveTimeoutMs);
+                var exact = all.FirstOrDefault(t => string.Equals(t.Name, q, StringComparison.OrdinalIgnoreCase));
+                if (exact != null)
+                    return JsonConvert.SerializeObject(FormatSchema(exact));
+                var hits = all.Where(t =>
+                    t.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (t.Description != null && t.Description.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0))
+                    .Select(t => new { name = t.Name, mode = t.Mode, risk = t.Risk, description = t.Description })
+                    .ToList();
+                return JsonConvert.SerializeObject(new { query = q, matches = hits });
+            }
+
+            return JsonConvert.SerializeObject(new
+            {
+                files = new[] { "/active/colony/status.oni", "/active/colony/current.oni", "/active/dupes/index.oni", "/active/map/viewport.md", "/active/map/cell_{x}_{y}.md" },
+                events = new[] { "game_loaded", "cycle_start", "day_start", "night_start", "red_alert_on", "red_alert_off", "dupe_arrived", "dupe_died", "dupe_suffocating", "dupe_low_health", "dupe_starving", "building_complete", "research_complete", "notification" },
+                primitives = new[] { "read", "ls", "grep", "search", "edit", "pause", "resume", "time", "waitFor", "waitEvent", "until", "sleep", "dashboard", "map", "ports", "dig", "build", "wire", "mop", "sweep", "harvest", "cancel", "deconstruct", "enable", "priority", "research", "moveDupe", "pod.list", "pod.claim", "element", "calc.*", "events.seq/since", "tools", "call" },
+                operations = all.Select(t => new { name = t.Name, mode = t.Mode, risk = t.Risk }).ToList()
+            });
+        }
+
+        private static object FormatSchema(McpTool match)
+        {
+            return new
+            {
+                name = match.Name,
+                mode = match.Mode,
+                risk = match.Risk,
+                description = match.Description,
+                parameters = (match.Parameters ?? new Dictionary<string, McpToolParameter>())
+                    .Where(p => p.Key != ToolCallMiddleware.TaskDescriptionParameter)
+                    .ToDictionary(p => p.Key, p => new { type = p.Value.Type, required = p.Value.Required, description = p.Value.Description, values = p.Value.EnumValues })
+            };
+        }
+
+        private static string DescribeOperations(string query)
+        {
+            return MainThreadBridge.Invoke(() => SearchCatalog(query), PrimitiveTimeoutMs);
         }
 
         private static string Describe(Exception ex)

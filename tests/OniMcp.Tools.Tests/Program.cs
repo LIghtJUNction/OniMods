@@ -51,9 +51,6 @@ internal static class Program
         };
         TestBuildPlanWriteSafety();
         TestBatchFailures();
-        TestProgramValidation();
-        TestProgramExecution();
-        TestNumbers();
         TestBuildPlacementIdentity();
         TestRegexBoundaries();
         TestWorldEditorCellObjectPolicy();
@@ -153,65 +150,6 @@ internal static class Program
 
         var valid = ToolBatchTools.CallMany().Handler(JObject.Parse("{calls:[{name:'required',args:{value:false}}]}"));
         Check(!valid.IsError && calls == 1, "false is a valid present required value");
-    }
-
-    private static void TestProgramValidation()
-    {
-        string[] invalidStatements =
-        {
-            "{op:'break'}", "{op:'continue'}", "{op:'set'}",
-            "{op:'if',when:false,then:[{op:'break'}]}",
-            "{op:'if',when:true,then:{op:'return'}}",
-            "{op:'if',when:true,then:[],else:{op:'return'}}",
-            "{op:'call',tool:'ok',args:[]}",
-            "{op:'call',tool:'ok',arguments:'malformed'}",
-            "{op:'while',when:false,do:{op:'break'}}"
-        };
-        foreach (string statement in invalidStatements)
-        {
-            foreach (bool dryRun in new[] { true, false })
-            {
-                calls = 0;
-                var result = Run("[{op:'call',tool:'ok'}," + statement + "]", dryRun);
-                Check(result.IsError && !(bool)Body(result)["valid"], "invalid structure rejected: " + statement);
-                Check(calls == 0, "invalid program must never run earlier calls");
-            }
-        }
-
-        var loop = Run("[{op:'repeat',count:2,do:[{op:'if',when:true,then:[{op:'continue'}]}]}]", true);
-        Check(!loop.IsError, "continue nested in if inside loop is valid");
-    }
-
-    private static void TestProgramExecution()
-    {
-        calls = 0;
-        var result = Run("{vars:{sum:0},steps:[{op:'repeat',count:3,do:[{op:'set',name:'sum',value:{add:['$sum',1]}}]},{op:'return',value:'$sum'}]}");
-        Check(!result.IsError && (int)Body(result)["returnValue"] == 3, "repeat/set/return execute normally");
-
-        result = Run("[{op:'call',tool:'fail'},{op:'call',tool:'ok'}]");
-        Check(result.IsError && calls == 1, "failed call stops program");
-        calls = 0;
-        result = Run("[{op:'call',tool:'fail',continueOnError:true},{op:'call',tool:'ok',saveAs:'answer'},{op:'return',value:'$answer.value'}]");
-        Check(!result.IsError && calls == 2 && (int)Body(result)["returnValue"] == 42, "continueOnError and saved results");
-        result = Run("[{op:'while',when:true,do:[{op:'comment'}]}]");
-        Check(result.IsError && ((string)Body(result)["error"]).Contains("maxLoopIterations"), "loop execution remains bounded");
-    }
-
-    private static void TestNumbers()
-    {
-        var original = CultureInfo.CurrentCulture;
-        try
-        {
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
-            var result = Run("[{op:'return',value:{add:[1.25,2.5]}}]");
-            Check(!result.IsError && (double)Body(result)["returnValue"] == 3.75, "numeric JSON arithmetic is culture independent");
-        }
-        finally { CultureInfo.CurrentCulture = original; }
-
-        foreach (string expression in new[] { "{div:[1,0]}", "{mod:[1,0]}", "{mul:[1e308,1e308]}", "{add:['NaN',1]}", "{add:['Infinity',1]}" })
-            Check(Run("[{op:'return',value:" + expression + "}]").IsError, "non-finite arithmetic rejected: " + expression);
-        foreach (string count in new[] { "0.5", "2147483648", "-0.5" })
-            Check(Run("[{op:'repeat',count:" + count + ",do:[]}]").IsError, "invalid repeat count rejected: " + count);
     }
 
     private static void TestBuildPlacementIdentity()
@@ -437,7 +375,6 @@ internal static class Program
             "identity threshold conversions must remain unchanged");
     }
 
-    private static CallToolResult Run(string program, bool dryRun = false) => AgentProgramTools.ExecuteProgram().Handler(new JObject { ["program"] = JToken.Parse(program), ["dryRun"] = dryRun });
     private static JObject Body(CallToolResult result) => JObject.Parse(result.Content[0].Text);
     private static void Check(bool condition, string description)
     {

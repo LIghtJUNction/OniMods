@@ -22,11 +22,11 @@ namespace OniMcp.Tools
                 Group = "server",
                 Mode = "read/execute",
                 Risk = "medium",
-                Description = "服务器/MCP 组合入口：domain=diagnostics action=status/capabilities/logs_tail；domain=client_request action=create_sampling/create_elicitation；domain=catalog action=manifest/search/guide/coverage/static_audit/surface_audit；domain=batch action=call_many 批量调用工具；domain=program action=execute 执行受限流程 DSL",
+                Description = "Server/MCP entry: domain=diagnostics|client_request|catalog|batch|middleware",
                 Parameters = new Dictionary<string, McpToolParameter>
                 {
-                    ["domain"] = new McpToolParameter { Type = "string", Description = "diagnostics、client_request、catalog、batch、program 或 middleware，默认 diagnostics", Required = false, EnumValues = new List<string> { "diagnostics", "client_request", "catalog", "batch", "program", "middleware" } },
-                    ["action"] = new McpToolParameter { Type = "string", Description = "diagnostics: status/capabilities/logs_tail；client_request: create_sampling/create_elicitation；catalog: manifest/search/guide/coverage/static_audit/surface_audit；batch: call_many；program: execute；middleware: queue/status/clear", Required = true },
+                    ["domain"] = new McpToolParameter { Type = "string", Description = "diagnostics, client_request, catalog, batch, or middleware (default diagnostics)", Required = false, EnumValues = new List<string> { "diagnostics", "client_request", "catalog", "batch", "middleware" } },
+                    ["action"] = new McpToolParameter { Type = "string", Description = "diagnostics: status/capabilities/logs_tail; client_request: create_sampling/create_elicitation; catalog: manifest/search/guide/coverage/static_audit/surface_audit; batch: call_many; middleware: queue/status/clear", Required = true },
                     ["file"] = new McpToolParameter { Type = "string", Description = "diagnostics logs_tail：current 或 previous", Required = false },
                     ["lines"] = new McpToolParameter { Type = "integer", Description = "diagnostics logs_tail：返回末尾行数，默认 120，最大 1000", Required = false },
                     ["filter"] = new McpToolParameter { Type = "string", Description = "diagnostics logs_tail：可选关键词过滤", Required = false },
@@ -52,11 +52,6 @@ namespace OniMcp.Tools
                     ["responseMode"] = new McpToolParameter { Type = "string", Description = "domain=batch action=call_many：full/summary/errors，默认 summary", Required = false, EnumValues = new List<string> { "full", "summary", "errors" } },
                     ["includeArguments"] = new McpToolParameter { Type = "boolean", Description = "domain=batch action=call_many：是否回显合并 defaults 后的 arguments，默认 false", Required = false },
                     ["maxTextChars"] = new McpToolParameter { Type = "integer", Description = "domain=batch action=call_many：summary/errors 模式下每项 text 最大字符数，默认 500，最大 4000", Required = false },
-                    ["program"] = new McpToolParameter { Type = "object", Description = "domain=program/code action=execute：受限流程 DSL / CodeMode 对象、数组或 JSON 字符串", Required = false },
-                    ["code"] = new McpToolParameter { Type = "object", Description = "program 的别名，支持直接传 CodeMode 步骤数组或程序对象", Required = false },
-                    ["maxSteps"] = new McpToolParameter { Type = "integer", Description = "domain=program action=execute：最大执行语句数，默认 200，最大 2000", Required = false },
-                    ["maxLoopIterations"] = new McpToolParameter { Type = "integer", Description = "domain=program action=execute：单个 while/repeat 最大迭代次数，默认 100，最大 1000", Required = false },
-                    ["trace"] = new McpToolParameter { Type = "boolean", Description = "domain=program action=execute：是否返回详细执行 trace，默认 true", Required = false },
                     ["prompt"] = new McpToolParameter { Type = "string", Description = "client_request create_sampling：用户消息", Required = false },
                     ["systemPrompt"] = new McpToolParameter { Type = "string", Description = "client_request create_sampling：可选 system prompt", Required = false },
                     ["maxTokens"] = new McpToolParameter { Type = "integer", Description = "client_request create_sampling：最大 token 数，默认 1000", Required = false },
@@ -88,13 +83,8 @@ namespace OniMcp.Tools
                     if (domain == "middleware" || domain == "tool_middleware" || domain == "notice")
                         return ToolCallMiddlewareControl(args);
                     if (domain == "program" || domain == "agent_program" || domain == "flow" || domain == "script" || domain == "code" || domain == "codemode")
-                    {
-                        string action = (args["action"]?.ToString() ?? string.Empty).Trim().ToLowerInvariant();
-                        if (string.IsNullOrEmpty(action) || action == "execute" || action == "run" || action == "start")
-                            return AgentProgramTools.ExecuteProgram().Handler(args);
-                        return CallToolResult.Error("domain=program action must be execute");
-                    }
-                    return CallToolResult.Error("domain must be diagnostics, client_request, catalog, batch, program, code, or middleware");
+                        return CallToolResult.Error("The legacy JSON DSL runner was removed; use the public `code_mode` tool with JavaScript instead.");
+                    return CallToolResult.Error("domain must be diagnostics, client_request, catalog, batch, or middleware");
                 }
             };
         }

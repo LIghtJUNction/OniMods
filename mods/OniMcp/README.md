@@ -1,13 +1,13 @@
 <div align="center">
   <h1>OniMcp</h1>
-  <p><strong>用一段 JavaScript 控制《缺氧》殖民地。单工具 <code>code_mode</code> · 虚拟世界文件 · 可 <code>await</code> 游戏事件。</strong></p>
+  <p><strong>用一段 JavaScript 控制《缺氧》殖民地。<code>search</code> + <code>code_mode</code> 双工具 · 虚拟世界文件 · 可 <code>await</code> 游戏事件。</strong></p>
 
   <p>
     <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922"><img src="https://img.shields.io/badge/Steam%20Workshop-OniMcp-1b2838?style=flat-square&logo=steam&logoColor=white" alt="Steam Workshop"></a>
     <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839"><img src="https://img.shields.io/badge/Requires-Jlib%20%E2%89%A5%200.3.10-c2410c?style=flat-square" alt="Requires Jlib"></a>
     <img src="https://img.shields.io/badge/Version-0.2.12-ea580c?style=flat-square" alt="Version">
     <img src="https://img.shields.io/badge/MCP-2025--11--25-1c1917?style=flat-square" alt="MCP">
-    <img src="https://img.shields.io/badge/Tool%20Surface-code__mode-15803d?style=flat-square" alt="code_mode">
+    <img src="https://img.shields.io/badge/Tool%20Surface-search%20%2B%20code__mode-15803d?style=flat-square" alt="search + code_mode">
     <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AUL%201.0--draft.1-57534e?style=flat-square" alt="License"></a>
   </p>
 
@@ -32,7 +32,7 @@ OniMcp 将正在运行的《缺氧》暴露为本地 MCP（Model Context Protoco
 
 ## 为什么是 `code_mode`？
 
-传统 MCP 会塞给模型几十个零碎工具，既浪费上下文又只能反复轮询。OniMcp 默认只公开 **1 个工具 `code_mode`**（内置 Jint ES2020 引擎）：
+传统 MCP 会塞给模型几十个零碎工具，既浪费上下文又只能反复轮询。OniMcp 默认只公开 **2 个工具**：只读发现工具 `search` 与代码执行工具 `code_mode`（内置 Jint ES2020 引擎）：
 
 | 维度 | 做法 |
 | --- | --- |

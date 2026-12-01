@@ -45,7 +45,6 @@
     <Compile Include="../../mods/OniMcp/Tools/Shared/DuplicantCandidateInfo.cs" Link="Source/DuplicantCandidateInfo.cs" />
     <Compile Include="../../mods/OniMcp/Tools/Impl/Facility/FacilityPrintingPodImmigrants.cs" Link="Source/FacilityPrintingPodImmigrants.cs" />
     <Compile Include="../../mods/OniMcp/Tools/Impl/Facility/FacilityPrintingPodRewardTools.cs" Link="Source/FacilityPrintingPodRewardTools.cs" />
-    <Compile Include="../../mods/OniMcp/Tools/Impl/Server/AgentProgram*.cs" Link="Source/%(Filename)%(Extension)" />
     <Compile Include="../../mods/OniMcp/Tools/Impl/Server/ToolBatch*.cs" Link="Source/%(Filename)%(Extension)" />
     <Compile Include="../../mods/OniMcp/Tools/WorldEditor/BlueprintNativePlacement.cs" Link="Source/BlueprintNativePlacement.cs" />
     <Compile Include="../../mods/OniMcp/Tools/WorldEditor/WorldEditorQueryTools.cs" Link="Source/WorldEditorQueryTools.cs" />
