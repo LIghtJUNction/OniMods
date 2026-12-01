@@ -61,6 +61,8 @@ namespace OniMcp.Tools
             + "oni.until(predicate, {everyGameSeconds=5, maxGameSeconds=120, stopOn='danger'}) -> repeatedly sleeps until predicate() is truthy (predicate may be async)\n"
             + "oni.agent(action, args?) -> existing agent_control actions (dashboard, map, dig, build, wire, ...). oni.call(tool, args) -> any operation by name.\n"
             + "Typed actions (hazard-checked, coordinates are raw x,y): oni.dashboard() oni.map(x1,y1,x2,y2) oni.ports(x,y,prefab) oni.dig(x1,y1,x2,y2,{force}) oni.build(prefab,x,y,{material,orientation,priority}) oni.wire([[x,y],..],{type}) oni.mop/sweep/harvest/cancel(x1,y1,x2,y2) oni.deconstruct(x,y,type) oni.enable(x,y,bool) oni.priority(x,y,1..9) oni.research(id?) oni.moveDupe(name,x,y) oni.pod.list()/claim({name|rewardIndex|candidateId,offerKey})\n"
+            + "Events (polling-diffed, no patches): oni.waitEvent(types, {run=true,maxGameSeconds=120,fromSeq}) -> {event|null, timeout} blocks until a matching event; types: cycle_start, day_start, night_start, notification, red_alert_on/off, dupe_arrived, dupe_died, dupe_suffocating, dupe_low_health, dupe_starving, building_complete, research_complete, game_loaded or '*'. oni.events.since(seq,types), oni.events.seq().\n"
+            + "Calc: oni.element(name) -> shc/conductivity/melt/boil; oni.calc.cToK/kToC/heatKDTU/perCycle/perSecond; plain Math is available.\n"
             + "oni.tools() -> [{name,mode,risk,description}] of every operation reachable through oni.call; oni.tools(name) -> full parameter schema.\n"
             + "print(...) appends to the output. Errors from primitives throw; use try/catch. The final `return` value is JSON-encoded in the result.\n"
             + "Keep the game paused while observing; act, then waitFor, then re-read to verify.";
@@ -91,6 +93,30 @@ const oni = (() => {
     waitFor: (until, opts) => game('step_until', Object.assign(norm(until), { wait: true, speed: 3 }, opts || {})),
     sleep: (gameSeconds) => game('step_until', { condition: 'never', maxGameSeconds: Math.max(1, Math.min(600, gameSeconds)), wait: true, speed: 3 }),
     agent: (action, args) => call('agent_control', Object.assign({ action }, args || {})),
+    element: (name) => JSON.parse(__element(name)),
+    events: {
+      seq: () => __seq(),
+      since: (seq, types, limit) => JSON.parse(__events(seq || 0, JSON.stringify([].concat(types || [])), limit || 50))
+    },
+    // Block until a matching game event fires. run (default true) resumes the game and pauses it again afterwards.
+    waitEvent: (types, opts) => {
+      const o = Object.assign({ run: true, speed: 3, maxGameSeconds: 120, maxWallSeconds: 60 }, opts || {});
+      const from = o.fromSeq !== undefined ? o.fromSeq : __seq();
+      if (o.run) api.resume(o.speed);
+      try {
+        return JSON.parse(__wait(JSON.stringify([].concat(types || '*')), from, o.maxGameSeconds, o.maxWallSeconds));
+      } finally { if (o.run) api.pause(); }
+    },
+    calc: {
+      cycleSeconds: 600,
+      cToK: (c) => c + 273.15,
+      kToC: (k) => k - 273.15,
+      // kDTU needed to change temperature of massKg of an element with specific heat shc (DTU/g/K) by dK
+      heatKDTU: (massKg, shc, dK) => massKg * shc * dK,
+      perCycle: (perSecond) => perSecond * 600,
+      perSecond: (perCycle) => perCycle / 600,
+      clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+    },
     dashboard: () => api.agent('dashboard'),
     map: (x1, y1, x2, y2) => api.agent('map', { x1, y1, x2, y2 }),
     ports: (x, y, prefabId) => api.agent('ports', { x, y, prefabId }),
@@ -136,6 +162,7 @@ const oni = (() => {
             if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
                 return CallToolResult.Error("Another code_mode script is still running; wait for it to finish.");
 
+            GameEventHub.EnsureStarted();
             var deferred = new DeferredCallToolResult();
             var thread = new Thread(() =>
             {
@@ -179,6 +206,16 @@ const oni = (() => {
                 return CallPrimitive(tool, json, task, () => budget - clock.Elapsed);
             }));
 
+            engine.SetValue("__seq", new Func<double>(() => GameEventHub.Seq));
+            engine.SetValue("__events", new Func<double, string, double, string>((since, types, limit) =>
+                GameEventHub.Since((long)since, ParseTypes(types), (int)Math.Max(1, Math.Min(limit, 200))).ToString(Formatting.None)));
+            engine.SetValue("__wait", new Func<string, double, double, double, string>((types, from, maxGame, maxWall) =>
+            {
+                if (++calls > MaxPrimitiveCalls) throw new InvalidOperationException("code_mode primitive call limit reached.");
+                double wall = Math.Min(maxWall, Math.Max(0.1, (budget - clock.Elapsed).TotalSeconds));
+                return GameEventHub.Wait(ParseTypes(types), (long)from, maxGame, wall).ToString(Formatting.None);
+            }));
+            engine.SetValue("__element", new Func<string, string>(name => DescribeElement(name)));
             engine.SetValue("__tools", new Func<string, string>(name => DescribeOperations(name)));
 
             string payload;
@@ -209,6 +246,33 @@ const oni = (() => {
                 body.Append("\nresult: ").Append(payload);
             string text = body.Length == 0 ? "(script finished with no output)" : body.ToString().TrimEnd();
             return failed ? CallToolResult.Error(text) : CallToolResult.Text(text);
+        }
+
+        private static List<string> ParseTypes(string json)
+        {
+            try { return JArray.Parse(json).Select(t => t.ToString()).ToList(); }
+            catch { return new List<string>(); }
+        }
+
+        private static string DescribeElement(string name)
+        {
+            return MainThreadBridge.Invoke(() =>
+            {
+                var e = ElementLoader.FindElementByName(name);
+                if (e == null)
+                    return "null";
+                return JsonConvert.SerializeObject(new
+                {
+                    id = e.id.ToString(),
+                    state = e.IsGas ? "gas" : e.IsLiquid ? "liquid" : "solid",
+                    specificHeatCapacity = e.specificHeatCapacity,
+                    thermalConductivity = e.thermalConductivity,
+                    molarMass = e.molarMass,
+                    lowTempK = e.lowTemp,
+                    highTempK = e.highTemp,
+                    strength = e.strength
+                });
+            }, PrimitiveTimeoutMs);
         }
 
         private static string DescribeOperations(string name)

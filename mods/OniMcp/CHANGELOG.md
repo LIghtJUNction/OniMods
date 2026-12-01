@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `GameEventHub`: a sequenced event buffer fed by state diffing (cycle/day/night, notifications, red alert, duplicant arrival/death/suffocation/low health/starvation, completed buildings, finished research). `code_mode` exposes `oni.waitEvent`, `oni.events.since/seq`, plus `oni.element` and `oni.calc` helpers.
 - `code_mode` gains typed primitives (`oni.dig/build/wire/mop/sweep/harvest/cancel/deconstruct/enable/priority/research/moveDupe/pod`, `oni.dashboard/map/ports`) over the hazard-checked `agent_control` handlers.
 - `oni.tools()` / `oni.tools(name)` list and describe every operation reachable through `oni.call`, so agents can discover the hidden legacy tools from inside `code_mode`.
 - `code_mode` is now the only public tool. The agent submits JavaScript (embedded Jint, run on a worker thread) that uses an `oni` primitive API: `oni.read/ls/grep/search` observe the virtual world files, `oni.edit` applies SEARCH/REPLACE text patches, and `oni.waitFor/sleep/until` block the script (not the game) until an event fires. `oni.call` and `oni.agent` reach every former tool. Set `ONIMCP_LEGACY_TOOLS=1` to list the old tools again.
