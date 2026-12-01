@@ -276,7 +276,9 @@ namespace OniMcp.Tools
             }
             if (ex != null) summary["error"] = ex.Message;
             if (r != null && r.IsError) summary["error"] = raw.Length > 600 ? raw.Substring(0, 600) : raw;
-            return Json(new Dictionary<string, object> { ["watch"] = summary, ["now"] = Dashboard() });
+            // A watch that hit an error must come back as an MCP error, not as a successful result.
+            string text = JsonConvert.SerializeObject(new Dictionary<string, object> { ["watch"] = summary, ["now"] = Dashboard() }, Formatting.None);
+            return summary.ContainsKey("error") ? CallToolResult.Error(text) : CallToolResult.Text(text);
         }
     }
 }

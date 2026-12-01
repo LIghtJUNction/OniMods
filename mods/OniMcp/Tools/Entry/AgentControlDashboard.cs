@@ -14,6 +14,13 @@ namespace OniMcp.Tools
     {
         // ------------------------------------------------------------------ dashboard
 
+        private static bool IsLiquidCell(int cell)
+        {
+            if (!Grid.IsValidCell(cell)) return false;
+            var element = Grid.Element[cell];
+            return element != null && element.IsLiquid;
+        }
+
         private static Dictionary<string, object> Dashboard()
         {
             var d = new Dictionary<string, object>();
@@ -91,6 +98,9 @@ namespace OniMcp.Tools
                     bool stored = pickupable != null && pickupable.storage != null;
                     bool reachable = stored ? AnyCanReach(navigators, pickupable.storage.GetComponent<Workable>()) || AnyCanReachCell(navigators, Grid.PosToCell(pickupable.storage))
                         : pickupable != null && (AnyCanReach(navigators, pickupable) || AnyCanReachCell(navigators, Grid.PosToCell(pickupable)));
+                    // Loose food sitting in liquid is not something a duplicant can pick up safely.
+                    if (reachable && !stored && pickupable != null && IsLiquidCell(Grid.PosToCell(pickupable)))
+                        reachable = false;
                     if (reachable) reachableKcal += kcal;
                     else
                     {
@@ -108,10 +118,11 @@ namespace OniMcp.Tools
                 if (dupeCount > 0 && reachableKcal < dupeCount * 1000.0)
                     warnings.Add("reachable food " + Math.Round(reachableKcal) + " kcal is less than one day for " + dupeCount + " dupes");
             }
-            catch
+            catch (Exception ex)
             {
-                var food = ReadResourceJson("oni://resources/food");
-                if (food != null) d["foodKcal"] = food["totalCaloriesKcal"];
+                // Do not fall back to the unfiltered calorie total: it counts food no duplicant can reach.
+                d["foodReachability"] = "unavailable";
+                warnings.Add("reachable food could not be measured (" + ex.Message + "); treat food as unknown, not as available");
             }
 
             var stocks = new Dictionary<string, object>();

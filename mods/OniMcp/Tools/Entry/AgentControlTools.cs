@@ -22,6 +22,8 @@ namespace OniMcp.Tools
         private const int MaxMapWidth = 80;
         private const int MaxMapHeight = 60;
         private const int MaxDigCells = 400;
+        // Upper bound on the cells one rectangle may enumerate, checked before any loop runs.
+        private const long MaxRectCells = 10000;
 
         private static readonly string[] StockElements =
         {
@@ -150,6 +152,18 @@ namespace OniMcp.Tools
             }
             x1 = Math.Min(ax.Value, bx.Value); x2 = Math.Max(ax.Value, bx.Value);
             y1 = Math.Min(ay.Value, by.Value); y2 = Math.Max(ay.Value, by.Value);
+            // Grid cells are row-major, so an out-of-range x silently maps to another row's cell.
+            if (x1 < 0 || y1 < 0 || x2 >= Grid.WidthInCells || y2 >= Grid.HeightInCells)
+            {
+                error = "Coordinates must lie inside the world grid (x 0.." + (Grid.WidthInCells - 1) + ", y 0.." + (Grid.HeightInCells - 1) + ").";
+                return false;
+            }
+            long area = ((long)x2 - x1 + 1) * ((long)y2 - y1 + 1);
+            if (area > MaxRectCells)
+            {
+                error = "Rectangle covers " + area + " cells; at most " + MaxRectCells + " per call.";
+                return false;
+            }
             return true;
         }
 

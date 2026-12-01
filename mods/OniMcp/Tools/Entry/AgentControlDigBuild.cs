@@ -32,6 +32,12 @@ namespace OniMcp.Tools
 
             bool force = ToolUtil.GetBool(args, "force", false);
             var unsafeCells = force ? new Dictionary<int, string>() : DigSafety.UnsafeCells(cells);
+            if (!force)
+            {
+                // Digging the floor a live duplicant stands on, or walks beside, drops it into a pit it cannot climb out of.
+                foreach (int floor in DupeFloorCells(cells))
+                    unsafeCells[floor] = "dupe_standing_floor";
+            }
             var safe = cells.Where(c => !unsafeCells.ContainsKey(c)).ToList();
             int priority = ToolUtil.GetInt(args, "priority") ?? 5;
             int marked = 0;
@@ -134,6 +140,22 @@ namespace OniMcp.Tools
         /// through the set) a cell that is reachable now. Tunnel digs therefore stay intact:
         /// inner cells open up as their neighbours are dug.
         /// </summary>
+        /// <summary>Cells under or beside a live duplicant's standing cell. Digging them can drop the duplicant.</summary>
+        private static List<int> DupeFloorCells(List<int> cells)
+        {
+            var floors = new HashSet<int>();
+            foreach (var navigator in LiveNavigators())
+            {
+                if (navigator == null) continue;
+                int cell = Grid.PosToCell(navigator);
+                if (!Grid.IsValidCell(cell)) continue;
+                floors.Add(Grid.CellBelow(cell));
+                floors.Add(Grid.CellBelow(Grid.CellLeft(cell)));
+                floors.Add(Grid.CellBelow(Grid.CellRight(cell)));
+            }
+            return cells.Where(floors.Contains).ToList();
+        }
+
         private static List<int> StrandedDigCells(List<int> cells, out int reachableNow)
         {
             reachableNow = 0;

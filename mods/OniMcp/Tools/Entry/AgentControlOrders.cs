@@ -255,6 +255,7 @@ namespace OniMcp.Tools
             var tech = Db.Get().Techs.TryGet(id);
             if (tech == null) return CallToolResult.Error("Unknown tech id " + id + ". Call action=research without id to list researchable techs.");
             if (tech.IsComplete()) return CallToolResult.Error(id + " is already researched.");
+            if (!Confirmed(args)) return CallToolResult.Error("confirm=true required to change the active research");
             Research.Instance.SetActiveResearch(tech, true);
             return Json(new Dictionary<string, object>
             {
