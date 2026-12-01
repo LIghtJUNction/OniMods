@@ -34,11 +34,19 @@ namespace OniMcp.Tools
             Register(CoreToolEnglishDescriptions.Apply(OrdersControlEntryTools.ControlOrders()));
             Register(BenchmarkTools.Benchmark());
             Register(AgentControlTools.ControlAgent());
+            Register(CodeModeTools.ControlCodeMode());
             RegisterInternal(ColonyTools.ControlColony());
             RegisterInternal(DuplicantTools.ControlDupes());
             RegisterInternal(ReadTools.ControlRead());
             RegisterInternal(SearchControlTools.ControlSearch());
             RegisterInternal(CoordinateControlTools.ControlCoordinate());
+            // code_mode is the only public tool; the rest stay callable as oni.call(...) primitives.
+            if (Environment.GetEnvironmentVariable("ONIMCP_LEGACY_TOOLS") != "1")
+            {
+                foreach (var tool in _tools.Values)
+                    tool.Hidden = tool.Name != CodeModeTools.ToolName;
+                ToolCache.Clear();
+            }
             _cachedToolInfos = BuildToolInfos();
             _initialized = true;
         }

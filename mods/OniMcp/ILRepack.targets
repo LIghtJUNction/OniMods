@@ -5,6 +5,8 @@
       <InputAssemblies Include="$(OutputPath)ToonFormat.dll" />
       <InputAssemblies Include="$(OutputPath)Markdig.dll" />
       <InputAssemblies Include="$(OutputPath)System.Text.Json.dll" />
+      <InputAssemblies Include="$(OutputPath)Jint.dll" />
+      <InputAssemblies Include="$(OutputPath)Acornima.dll" />
       <InputAssemblies Include="$(PkgSystem_ValueTuple)/lib/net462/System.ValueTuple.dll" />
       <InputAssemblies Include="$(OutputPath)System.Text.Encodings.Web.dll" Condition="Exists('$(OutputPath)System.Text.Encodings.Web.dll')" />
       <ToonDependency Include="$(OutputPath)Microsoft.Bcl.AsyncInterfaces.dll" Condition="Exists('$(OutputPath)Microsoft.Bcl.AsyncInterfaces.dll')" />
@@ -22,11 +24,12 @@
       Parallel="true"
       DebugInfo="true"
       AllowDuplicateResources="true"
+      Union="true"
       LibraryPath="$(OniManagedPath);$(OutputPath);$(MSBuildProjectDirectory)/../Jlib/Jlib/bin/$(Configuration)/net48"
       InputAssemblies="@(InputAssemblies)"
       TargetKind="SameAsPrimaryAssembly"
       OutputFile="$(OutputPath)$(TargetName)$(TargetExt)" />
 
-    <Delete Files="$(OutputPath)ToonFormat.dll;$(OutputPath)ToonFormat.xml;$(OutputPath)Markdig.dll;$(OutputPath)Markdig.xml;$(OutputPath)System.Text.Json.dll;$(OutputPath)System.Text.Encodings.Web.dll;@(ToonDependency)" />
+    <Delete Files="$(OutputPath)ToonFormat.dll;$(OutputPath)ToonFormat.xml;$(OutputPath)Markdig.dll;$(OutputPath)Markdig.xml;$(OutputPath)Jint.dll;$(OutputPath)Acornima.dll;$(OutputPath)System.Text.Json.dll;$(OutputPath)System.Text.Encodings.Web.dll;@(ToonDependency)" />
   </Target>
 </Project>

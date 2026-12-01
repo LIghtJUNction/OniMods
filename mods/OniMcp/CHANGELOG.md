@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `code_mode` is now the only public tool. The agent submits JavaScript (embedded Jint, run on a worker thread) that uses an `oni` primitive API: `oni.read/ls/grep/search` observe the virtual world files, `oni.edit` applies SEARCH/REPLACE text patches, and `oni.waitFor/sleep/until` block the script (not the game) until an event fires. `oni.call` and `oni.agent` reach every former tool. Set `ONIMCP_LEGACY_TOOLS=1` to list the old tools again.
+- `code_mode` 成为唯一公开工具：agent 提交 JavaScript（内置 Jint），通过 `oni` 原语读取世界虚拟文件、用文本补丁编辑，并以 `oni.waitFor/sleep/until` 原生等待游戏事件；原有工具可经 `oni.call` 调用，设置 `ONIMCP_LEGACY_TOOLS=1` 可恢复旧工具列表。
 - Add the public `agent_control` tool: a compact, coordinate-based entry for autonomous agents with a dashboard (reachable food, disabled buildings, unreachable orders), a text map, guarded dig/build/wire, area orders, coordinate-based enable/priority, Printing Pod listing and claiming, and a bounded `watch`.
 - `dig` checks for adjacent liquid and falling solids, then reports and cancels digs no duplicant can reach. `build` refuses a short default material instead of locking an unavailable one.
 - `step_until` danger conditions only stop on alerts, bad notifications and vitals that are new or clearly worse than at the start of the wait. `time`, `none` and `timeout` are accepted as never-true conditions.
