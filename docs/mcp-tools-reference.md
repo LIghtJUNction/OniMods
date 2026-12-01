@@ -6,7 +6,7 @@
 
 - MCP 地址: `http://localhost:8788/mcp/`
 - 支持协议为 `2025-06-18` 和 `2025-11-25`，使用 `initialize` 和服务端签发的 `Mcp-Session-Id`
-- Public tools: 7 entrypoints: `benchmark`, `world_editor`, `game_control`, `navigation_control`, `building_control`, `orders_control`, `server_control`
+- Public tools: 8 entrypoints: `agent_control`, `benchmark`, `world_editor`, `game_control`, `navigation_control`, `building_control`, `orders_control`, `server_control`
 - 旧聚合入口: 仅作为虚拟文件工作流的内部操作，不再注册为 MCP 工具
 - `coordinate_control` 不属于当前公开运行时；普通聚合工具拒绝 raw coordinates
 - Tool descriptions: default-public tool descriptions and parameter descriptions are in English
@@ -66,6 +66,7 @@ operations and are not callable as MCP tools.
 
 | 工具 | 主要 domain/action | 风险 | 用途 |
 |------|--------------------|------|------|
+| `agent_control` | `dashboard`, `map`, `dig`, `build`, `wire`, `mop`, `harvest`, `pod_list`, `pod_claim`, `watch` 等 | read/write/execute | 面向自主 agent 的坐标入口：可达食物总览、文本地图、带安全检查的挖掘与建造、打印舱、受限观察 |
 | `benchmark` | `cases`, `iterations`, `tool`, `includeDetails` | read | 固定工具链路基准与诊断，不修改游戏状态 |
 | `world_editor` | `cd`, `ls`, `read`, `search`, `edit`, `plan`, `connect` | read/write/execute | 虚拟文件化世界访问、搜索、规划与受控编辑 |
 | `server_control` | `catalog`, `batch`, `program` | read/execute | 健康检查、工具清单、工具搜索、目标指南、批量调用、agent program |

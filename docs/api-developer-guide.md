@@ -96,6 +96,7 @@ Default public surface: compact aggregate tools:
 
 | Tool | Purpose |
 |------|---------|
+| `agent_control` | Compact coordinate-based entry for autonomous agents: dashboard (reachable food, alerts, vitals), text map, guarded dig/build/wire, area orders, Printing Pod and bounded `watch`. Delegates to the controls below. |
 | `benchmark` | Read-only protocol benchmark. |
 | `building_control` | Building planning, materials, configuration, storage, filters, production, side screens, and rockets. |
 | `game_control` | Pause, speed, saves, sandbox, and UI operations. |
