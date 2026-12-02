@@ -54,6 +54,9 @@ internal static class ProtocolMetadataRegression
                 Require((string)status["result"]["status"] == "working", "Pending task status was lost");
                 var result = Rpc(client, owner, 6, "tasks/result", taskArgs);
                 Require(result["result"] != null && result["error"] == null, "Pending task result was inaccessible");
+                Require((string)result["result"]?["_meta"]?["io.modelcontextprotocol/related-task"]?["taskId"] == taskId,
+                    "Pending task result lost related-task metadata");
+                Require((bool?)result["result"]?["isError"] == true, "Pending task result did not report an error state");
                 Require(((JArray)Rpc(client, other, 7, "tasks/list", new JObject())["result"]["tasks"]).Count == 0,
                     "Task listing crossed sessions");
                 foreach (string method in new[] { "tasks/get", "tasks/result", "tasks/cancel" })
@@ -79,7 +82,9 @@ internal static class ProtocolMetadataRegression
                 finally { OniToolRegistry.OnCall = null; }
                 Require(OniToolRegistry.Calls == calls + 1, "In-flight tool did not run exactly once");
                 var finished = Rpc(client, owner, 32, "tasks/result", runningArgs);
-                Require(finished["result"]["result"] != null, "In-flight cancellation discarded the tool result");
+                Require(finished["result"]?["content"] is JArray, "In-flight cancellation discarded the tool result");
+                Require((string)finished["result"]?["_meta"]?["io.modelcontextprotocol/related-task"]?["taskId"]
+                    == running.Task.TaskId, "In-flight task result lost related-task metadata");
                 Require((string)Rpc(client, owner, 33, "tasks/get", runningArgs)["result"]["status"] == "cancelled",
                     "Completion overwrote the cancellation request");
                 Console.WriteLine("PASS protocol metadata: saturated-queue reads, cancellation boundaries and malformed parameters");
