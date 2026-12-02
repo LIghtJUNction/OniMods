@@ -125,6 +125,7 @@ namespace OniMcp.Tools
         public static int MiddlewareCalls;
         public static string LastName;
         public static JObject LastArguments;
+        public static Func<string, JObject, CallToolResult> ResultFactory;
         public static List<McpToolInfo> GetToolInfos()
         {
             return new[] { "server_control", "world_editor", "navigation_control", "building_control", "game_control", "orders_control", "benchmark" }
@@ -146,6 +147,8 @@ namespace OniMcp.Tools
             LastName = name;
             LastArguments = arguments;
             OnCall?.Invoke(name, arguments);
+            if (ResultFactory != null)
+                return ResultFactory(name, arguments);
             var result = CallToolResult.Text("ok");
             result.Meta = new JObject
             {

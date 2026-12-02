@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep protocol tasks working until deferred tools finish. Preserve final content and tool metadata, keep cancelled tasks cancelled when results arrive, and ignore callbacks after task expiry or session deletion.
+- 协议任务等待异步工具真正完成后再更新终态；保留最终内容和工具元数据，取消后的迟到回执不恢复任务状态，过期或已删除会话的回调不再写入任务。
 - MCP 2025-11-25 `tasks/result` now returns the wrapped tool result directly with `io.modelcontextprotocol/related-task` metadata. Clients that poll tasks, including VS Code, no longer receive a wrapper without `content`.
 - 修正 `tasks/result` 返回结构：直接返回被包装的工具结果并附带 `io.modelcontextprotocol/related-task` 元数据，修复 VS Code 等 2025-11-25 客户端轮询任务后拿不到 `content` 的问题。
 - Fix `oni.until` to continue after normal game-time slices and count observed elapsed time. `oni.sleep` and `stopOn: false` use a never-true fact instead of matching notifications containing "never".

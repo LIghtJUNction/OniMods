@@ -294,6 +294,50 @@ return oni.tools("game_control");
 
 `oni.tools(name?, options?)` 的筛选选项是 `query`、`group`、`mode`、`risk` 和 `limit`。列表默认 30 项，最多 100 项；精确名称返回标准 `inputSchema`，保留嵌套 `items` 与枚举值类型。`mode` 只描述声明能力，不授予执行权限。事件等待和有界操作示例见 [OniMcp 使用指南](../mods/OniMcp/README.md)。
 
+### 异步任务
+
+在 `2025-11-25` 会话中，先确认 `initialize` 返回的能力包含 `tasks`。外层 `params.task` 启用协议异步任务；内层 `arguments.task` 是展示给玩家的任务说明：
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 10,
+  "method": "tools/call",
+  "params": {
+    "name": "code_mode",
+    "arguments": {
+      "task": "Verify asynchronous task result handling",
+      "code": "return {ok: true};"
+    },
+    "task": {}
+  }
+}
+```
+
+保存创建回执中的 `result.task.taskId`，通过 `tasks/get` 读取状态。脚本或原生延迟操作完成前，任务保持 `working`；达到 `completed`、`failed` 或 `cancelled` 后，再读取 `tasks/result`：
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 11,
+  "method": "tasks/get",
+  "params": {"taskId": "<task-id>"}
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 12,
+  "method": "tasks/result",
+  "params": {"taskId": "<task-id>"}
+}
+```
+
+`tasks/result` 的 JSON-RPC `result` 直接包含工具的 `content`、`isError` 和 `_meta`。任务关联位于 `_meta["io.modelcontextprotocol/related-task"].taskId`，工具原有元数据会保留；不要再读取旧的 `result.result` 包装。过早读取会得到未就绪的工具错误，应继续通过 `tasks/get` 判断状态。
+
+取消请求不会撤销已经开始的游戏操作。取消后仍可能收到真实执行回执；同时检查任务状态、工具结果和游戏状态，避免重放已经执行的动作。
+
 ## 开发目录
 
 ```text

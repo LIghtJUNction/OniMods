@@ -343,56 +343,80 @@ namespace OniMcp.Server
                     {
                         result = OniToolRegistry.CallTool(toolName, arguments);
                     }
-                    lock (_taskLock)
+                    var deferred = result as IDeferredMcpResponse;
+                    if (deferred != null)
                     {
-                        if (task.CancelRequested)
+                        deferred.RegisterCompletion((value, error) =>
                         {
-                            task.Status = "cancelled";
-                            task.StatusMessage = "Cancellation requested after tool started; inspect the returned result and game state";
-                            task.Result = result;
-                        }
-                        else if (result != null && result.IsError)
-                        {
-                            task.Status = "failed";
-                            task.StatusMessage = "Tool returned an error";
-                            task.Error = ExtractToolText(result);
-                            task.Result = result;
-                        }
-                        else
-                        {
-                            task.Status = "completed";
-                            task.StatusMessage = "Task completed";
-                            task.Result = result;
-                        }
-                        task.LastUpdatedAt = System.DateTime.UtcNow;
+                            var completed = value as CallToolResult;
+                            if (error == null && completed == null)
+                                error = new InvalidOperationException("Deferred tool completed without a CallToolResult.");
+                            CompleteToolTask(task, completed, error);
+                        });
                     }
-                    try
+                    else
                     {
-                        EnqueueResourceListChangedNotification();
-                        EnqueueResourceUpdatedNotification("oni://tasks/" + task.TaskId);
-                        EnqueueResourceUpdatedNotification("oni://reports/" + task.TaskId);
+                        CompleteToolTask(task, result, null);
                     }
-                    catch { }
                 }
                 catch (Exception ex)
                 {
-                    lock (_taskLock)
-                    {
-                        task.Status = task.CancelRequested ? "cancelled" : "failed";
-                        task.StatusMessage = task.CancelRequested
-                            ? "Cancellation requested after tool started; tool ended with an error"
-                            : "Task failed";
-                        task.Error = ex.Message;
-                        task.LastUpdatedAt = System.DateTime.UtcNow;
-                    }
-                    try
-                    {
-                        EnqueueResourceListChangedNotification();
-                        EnqueueResourceUpdatedNotification("oni://tasks/" + task.TaskId);
-                    }
-                    catch { }
+                    CompleteToolTask(task, null, ex);
                 }
             }));
+        }
+
+        private void CompleteToolTask(McpTaskEntry task, CallToolResult result, Exception error)
+        {
+            // Follow the session -> task lock order used by creation and session cleanup.
+            lock (_sessionLock)
+            {
+                if (!_running || !_sessions.ContainsKey(task.SessionId))
+                    return;
+                lock (_taskLock)
+                {
+                    McpTaskEntry registered;
+                    if (!_tasks.TryGetValue(task.TaskId, out registered) || !ReferenceEquals(registered, task)
+                        || task.Status == "completed" || task.Status == "failed" || task.Result != null)
+                        return;
+
+                    if (error != null)
+                    {
+                        var failure = CallToolResult.Error(error.Message);
+                        failure.Meta = result?.Meta;
+                        result = failure;
+                    }
+                    // Store the callback's final result, not the mutable deferred envelope.
+                    task.Result = result;
+                    task.Error = error != null ? error.Message
+                        : result != null && result.IsError ? ExtractToolText(result) : null;
+                    if (task.CancelRequested)
+                    {
+                        task.Status = "cancelled";
+                        task.StatusMessage = error != null
+                            ? "Cancellation requested after tool started; tool ended with an error"
+                            : "Cancellation requested after tool started; inspect the returned result and game state";
+                    }
+                    else if (error != null || (result != null && result.IsError))
+                    {
+                        task.Status = "failed";
+                        task.StatusMessage = error != null ? "Task failed" : "Tool returned an error";
+                    }
+                    else
+                    {
+                        task.Status = "completed";
+                        task.StatusMessage = "Task completed";
+                    }
+                    task.LastUpdatedAt = System.DateTime.UtcNow;
+                }
+            }
+            try
+            {
+                EnqueueResourceListChangedNotification();
+                EnqueueResourceUpdatedNotification("oni://tasks/" + task.TaskId);
+                EnqueueResourceUpdatedNotification("oni://reports/" + task.TaskId);
+            }
+            catch { }
         }
 
         private static string ExtractToolText(CallToolResult result)
