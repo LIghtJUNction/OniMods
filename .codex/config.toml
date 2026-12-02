@@ -1,26 +1,8 @@
 [mcp_servers.oni]
 url = "http://localhost:8788/mcp/"
 
-[mcp_servers.oni.tools.agent_control]
+[mcp_servers.oni.tools.code_mode]
 approval_mode = "approve"
 
-[mcp_servers.oni.tools.benchmark]
-approval_mode = "approve"
-
-[mcp_servers.oni.tools.building_control]
-approval_mode = "approve"
-
-[mcp_servers.oni.tools.game_control]
-approval_mode = "approve"
-
-[mcp_servers.oni.tools.navigation_control]
-approval_mode = "approve"
-
-[mcp_servers.oni.tools.orders_control]
-approval_mode = "approve"
-
-[mcp_servers.oni.tools.server_control]
-approval_mode = "approve"
-
-[mcp_servers.oni.tools.world_editor]
+[mcp_servers.oni.tools.search]
 approval_mode = "approve"

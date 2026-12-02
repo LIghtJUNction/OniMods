@@ -8,7 +8,12 @@ import re
 from pathlib import Path
 
 from onimcp_verify_parsing import fail
-from verify_onimcp_tool_surface import EXPECTED_REGISTERED, EXPECTED_INTERNAL
+from verify_onimcp_tool_surface import (
+    EXPECTED_INTERNAL,
+    EXPECTED_LEGACY,
+    EXPECTED_REGISTERED,
+    EXPECTED_VISIBLE,
+)
 
 
 def extract_public_tool_table(text: str, source: str) -> set[str]:
@@ -109,11 +114,11 @@ def extract_python_string_set(text: str, name: str, source: str) -> set[str]:
     fail(f"{source}: missing {name} assignment")
 
 
-def assert_exact_public(actual: set[str], source: str) -> None:
-    if actual != EXPECTED_REGISTERED:
+def assert_exact_public(actual: set[str], source: str, expected: set[str]) -> None:
+    if actual != expected:
         fail(
             f"{source}: documented public tools mismatch: "
-            f"expected {sorted(EXPECTED_REGISTERED)}, got {sorted(actual)}"
+            f"expected {sorted(expected)}, got {sorted(actual)}"
         )
 
 
@@ -154,18 +159,25 @@ def main() -> None:
     assert_exact_public(
         extract_public_tool_table(readme_zh, str(readme_zh_path.relative_to(root))),
         str(readme_zh_path.relative_to(root)),
+        EXPECTED_VISIBLE,
     )
     assert_exact_public(
         extract_public_tool_table(readme_en, str(readme_en_path.relative_to(root))),
         str(readme_en_path.relative_to(root)),
+        EXPECTED_VISIBLE,
     )
     assert_exact_public(
         extract_quick_start_tools(reference),
         "docs/mcp-tools-reference.md quick start",
+        EXPECTED_VISIBLE,
     )
 
     core_tools = extract_core_tool_table(reference)
-    assert_exact_public(core_tools, "docs/mcp-tools-reference.md core-tools table")
+    assert_exact_public(
+        core_tools,
+        "docs/mcp-tools-reference.md core-tools table",
+        EXPECTED_VISIBLE,
+    )
     internal_core = core_tools & EXPECTED_INTERNAL
     if internal_core:
         fail(
@@ -173,6 +185,8 @@ def main() -> None:
             + ", ".join(sorted(internal_core))
         )
 
+    # The bundled smoke targets the legacy seven-tool surface exposed with
+    # ONIMCP_LEGACY_TOOLS=1; the default surface is validated through the docs.
     assert_exact_public(
         extract_python_string_set(
             runtime_smoke,
@@ -180,13 +194,15 @@ def main() -> None:
             str(runtime_smoke_path.relative_to(root)),
         ),
         str(runtime_smoke_path.relative_to(root)),
+        EXPECTED_LEGACY,
     )
 
     assert_no_direct_internal_guidance(reference)
 
     print(
-        "OK: OniMcp READMEs, tool reference, and runtime smoke exactly "
-        f"{len(EXPECTED_REGISTERED)} registered public tools"
+        "OK: OniMcp READMEs and tool reference exactly "
+        f"{len(EXPECTED_VISIBLE)} public tools; legacy runtime smoke covers "
+        f"{len(EXPECTED_LEGACY)} tools"
     )
 
 

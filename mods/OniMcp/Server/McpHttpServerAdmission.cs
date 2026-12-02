@@ -177,7 +177,7 @@ namespace OniMcp.Server
                 return true;
 
             string path = uri.AbsolutePath.TrimEnd('/');
-            // These exact resource routes delegate only to server catalog/audit
+            // These exact resource routes delegate only to server catalog
             // handlers. Unknown tools routes and /read/{name} remain game-bound.
             if (string.Equals(uri.Host, "tools", StringComparison.OrdinalIgnoreCase))
             {
@@ -185,16 +185,6 @@ namespace OniMcp.Server
                 {
                     case "/manifest":
                     case "/search":
-                    case "/guide":
-                    case "/player-action-coverage":
-                    case "/static-audit":
-                    case "/side-screen-surfaces":
-                    case "/user-menu-surfaces":
-                    case "/management-surfaces":
-                    case "/tool-menu-surfaces":
-                    case "/ui-menu-surfaces":
-                    case "/global-control-surfaces":
-                    case "/notification-surfaces":
                         return false;
                 }
             }

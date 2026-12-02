@@ -8,10 +8,10 @@ import re
 from pathlib import Path
 
 from onimcp_verify_parsing import fail
-from verify_onimcp_tool_surface import EXPECTED_REGISTERED, EXPECTED_INTERNAL
+from verify_onimcp_tool_surface import EXPECTED_INTERNAL, EXPECTED_VISIBLE
 
 
-PUBLIC_SURFACE_MARKER = "Default public surface: compact aggregate tools:"
+PUBLIC_SURFACE_MARKER = "Default public surface:"
 
 
 def extract_public_surface(text: str) -> set[str]:
@@ -58,10 +58,10 @@ def main() -> None:
 
     guide = guide_path.read_text(encoding="utf-8")
     public_surface = extract_public_surface(guide)
-    if public_surface != EXPECTED_REGISTERED:
+    if public_surface != EXPECTED_VISIBLE:
         fail(
             "developer-guide default-public surface mismatch: "
-            f"expected {sorted(EXPECTED_REGISTERED)}, got {sorted(public_surface)}"
+            f"expected {sorted(EXPECTED_VISIBLE)}, got {sorted(public_surface)}"
         )
 
     tool_call_count = 0
@@ -80,7 +80,7 @@ def main() -> None:
                 f"docs/api-developer-guide.md:{line}: internal operation {name!r} "
                 "must not be shown as a direct tools/call target"
             )
-        if name not in EXPECTED_REGISTERED:
+        if name not in EXPECTED_VISIBLE:
             fail(
                 f"docs/api-developer-guide.md:{line}: tools/call target {name!r} "
                 "is not in the default public surface"

@@ -6,8 +6,8 @@
 
 - MCP 地址: `http://localhost:8788/mcp/`
 - 支持协议为 `2025-06-18` 和 `2025-11-25`，使用 `initialize` 和服务端签发的 `Mcp-Session-Id`
-- Public tools: 8 entrypoints: `agent_control`, `benchmark`, `world_editor`, `game_control`, `navigation_control`, `building_control`, `orders_control`, `server_control`
-- 旧聚合入口: 仅作为虚拟文件工作流的内部操作，不再注册为 MCP 工具
+- Public tools: 2 entrypoints: `code_mode`, `search`
+- 旧聚合入口: 默认隐藏；设置 `ONIMCP_LEGACY_TOOLS=1` 后恢复为 MCP 工具，仍可通过 `oni.call` 调用
 - `coordinate_control` 不属于当前公开运行时；普通聚合工具拒绝 raw coordinates
 - Tool descriptions: default-public tool descriptions and parameter descriptions are in English
 
@@ -46,11 +46,12 @@ a virtual folder and exposes map views as files:
 - `world_editor command=connect plan="connect battery to oxygen diffuser"`
 
 Search, planning, actions, building, orders, navigation, game actions, dupe
-actions, and coordinate fallback are routed through `world_editor`. The default
-public surface also keeps `benchmark`, `game_control`, `navigation_control`,
-`building_control`, `orders_control`, and `server_control` available for direct
-focused calls. Other former aggregate entrypoints are internal-only virtual-file
-operations and are not callable as MCP tools.
+actions, and coordinate fallback are routed through `world_editor` inside
+`code_mode`. The default public surface is only `code_mode` and `search`; legacy
+aggregate tools (`world_editor`, `benchmark`, `game_control`,
+`navigation_control`, `building_control`, `orders_control`, `server_control`,
+`agent_control`) are available only when the game starts with
+`ONIMCP_LEGACY_TOOLS=1` and remain callable through `oni.call(...)`.
 
 新工具面按搜索/动作优先设计:
 
@@ -63,6 +64,13 @@ operations and are not callable as MCP tools.
 - 危险或大范围精确操作必须保持 pause -> read/plan -> dry-run -> confirm -> verify。
 
 ## 核心工具
+
+| 工具 | 主要 domain/action | 风险 | 用途 |
+|------|--------------------|------|------|
+| `code_mode` | `code`, `timeoutSeconds` | dangerous | 执行 JavaScript，通过 `oni.*` 原语读取虚拟世界文件、等待游戏事件并执行受检操作 |
+| `search` | `query` | none | 只读发现虚拟文件、事件、原语与底层操作 schema；不修改游戏状态 |
+
+### Legacy 工具（`ONIMCP_LEGACY_TOOLS=1`）
 
 | 工具 | 主要 domain/action | 风险 | 用途 |
 |------|--------------------|------|------|

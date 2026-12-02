@@ -18,12 +18,19 @@ EXPECTED_REGISTERED = {
     "agent_control",
     "benchmark",
     "building_control",
+    "code_mode",
     "game_control",
     "navigation_control",
     "orders_control",
+    "search",
     "server_control",
     "world_editor",
 }
+
+# Default tools/list surface; the other registered tools stay callable through
+# `oni.call(...)` and are exposed only when ONIMCP_LEGACY_TOOLS=1.
+EXPECTED_VISIBLE = {"code_mode", "search"}
+EXPECTED_LEGACY = EXPECTED_REGISTERED - EXPECTED_VISIBLE
 
 EXPECTED_INTERNAL = {
     "colony_control",
@@ -81,17 +88,12 @@ PUBLIC_CONTRACT_FILES = (
     "docs/mcp-tools-reference.md",
     "mods/OniMcp/README.md",
     "mods/OniMcp/README_EN.md",
-    "mods/OniMcp/Tools/Entry/CoreToolEnglishDescriptions.cs",
-    "mods/OniMcp/Tools/Impl/Audit/ToolCatalogGuideTools.cs",
-    "mods/OniMcp/Tools/Impl/Audit/ToolCatalogManifestTools.cs",
-    "mods/OniMcp/Tools/Impl/Audit/ToolCoverageAnalysis.cs",
-    "mods/OniMcp/Tools/Impl/Audit/UiMenuSurfaceAuditTools.cs",
+    "mods/OniMcp/Tools/Entry/CodeModeTools.cs",
     "mods/OniMcp/Tools/Impl/Build/BuildPlanningErrors.cs",
     "mods/OniMcp/Tools/Impl/Build/BuildPlanningPlacementGeometry.cs",
     "mods/OniMcp/Tools/Impl/Build/BuildPlanningPlacementCoordinates.cs",
     "mods/OniMcp/Tools/Impl/Build/BuildPlanningPlacementModels.cs",
     "mods/OniMcp/Tools/Impl/Build/BuildPlanningTools.cs",
-    "mods/OniMcp/Tools/Impl/Server/AgentProgramTools.cs",
 )
 
 REMOVED_POINTER_PATTERNS = {
@@ -319,6 +321,10 @@ def main() -> None:
             fail(f"{path.relative_to(root)} still references the retired server forwarding layer")
 
     initialize = extract_block(registry, "public static void Initialize()")
+    if "ONIMCP_LEGACY_TOOLS" not in initialize:
+        fail("Initialize must keep the legacy tool-surface switch")
+    if "CodeModeTools.ToolName" not in initialize or "CodeModeTools.SearchToolName" not in initialize:
+        fail("Initialize must keep code_mode and search visible by default")
     expressions = extract_calls(initialize, "Register")
     if len(expressions) != len(EXPECTED_REGISTERED):
         fail(f"Initialize must contain exactly {len(EXPECTED_REGISTERED)} Register calls, got {len(expressions)}")
@@ -445,10 +451,10 @@ def main() -> None:
     duplicate_config = sorted(name for name, count in Counter(config_names).items() if count > 1)
     if duplicate_config:
         fail(f"duplicate .codex ONI tool sections: {duplicate_config}")
-    expected_visible = EXPECTED_REGISTERED
+    expected_visible = EXPECTED_VISIBLE
     if set(config_names) != expected_visible:
         fail(
-            ".codex ONI tools must equal the registered public tools: "
+            ".codex ONI tools must equal the default public tools: "
             f"missing={sorted(expected_visible - set(config_names))}, "
             f"unexpected={sorted(set(config_names) - expected_visible)}"
         )
@@ -456,8 +462,9 @@ def main() -> None:
         if re.search(r'^approval_mode\s*=\s*"approve"\s*$', body, re.MULTILINE) is None:
             fail(f".codex ONI tool {name} must set approval_mode=approve")
     print(
-        f"OK: public={len(registered)}, internal={len(internal)}, aliases="
-        f"{len(alias_owner)}, operation-files={len(operation_files)}, "
+        f"OK: registered={len(registered)}, visible={len(EXPECTED_VISIBLE)}, "
+        f"internal={len(internal)}, aliases={len(alias_owner)}, "
+        f"operation-files={len(operation_files)}, "
         f"resource-controls={len(resource_controls)}"
     )
     print("Registered: " + ", ".join(sorted(registered)))

@@ -92,26 +92,24 @@ Authoritative `world_editor` model:
 - World changes use SEARCH/REPLACE edits against one file. Prefer one block; multiple blocks require outer `allowPartial=true` and cannot be transactionally rolled back.
 - Do not add `*.patch` action files; route edits by the file being edited.
 
-Default public surface: compact aggregate tools:
+Default public surface:
 
 | Tool | Purpose |
 |------|---------|
-| `agent_control` | Compact coordinate-based entry for autonomous agents: dashboard (reachable food, alerts, vitals), text map, guarded dig/build/wire, area orders, Printing Pod and bounded `watch`. Delegates to the controls below. |
-| `benchmark` | Read-only protocol benchmark. |
-| `building_control` | Building planning, materials, configuration, storage, filters, production, side screens, and rockets. |
-| `game_control` | Pause, speed, saves, sandbox, and UI operations. |
-| `navigation_control` | Camera movement, world switching, overlays, focus, and screenshots. |
-| `orders_control` | Area orders, priorities, designation changes, and conduit/wire cuts. |
-| `server_control` | MCP diagnostics, catalog, batch calls, resources, and server operations. |
-| `world_editor` | Filesystem-style world editor. Supports read/search and SEARCH/REPLACE edits over virtual save/world files, including typed operation files under `/active/ops/`. |
+| `code_mode` | Execute JavaScript with `oni.*` primitives to read virtual world files, await game events, and run guarded game operations. |
+| `search` | Read-only discovery of virtual files, awaitable events, `oni.*` primitives, and underlying operation schemas. |
+
+Legacy aggregate tools remain registered but are exposed only when the game starts with `ONIMCP_LEGACY_TOOLS=1`; they stay callable through `oni.call(...)`:
+
+- `agent_control`, `benchmark`, `building_control`, `game_control`, `navigation_control`, `orders_control`, `server_control`, `world_editor`
 
 Internal virtual-file operations are not direct MCP tools:
 
 - `colony_control`, `coordinate_control`, `dupes_control`, `read_control`, and `search_control` are registered only for validated `world_editor` virtual-file routing.
-- Do not send those names as `tools/call params.name`. Use `world_editor`, structured resources, or one of the public aggregate tools above.
+- Do not send those names as `tools/call params.name`. Use `code_mode`, structured resources, or a legacy aggregate tool when `ONIMCP_LEGACY_TOOLS=1`.
 - Exact orders read `/active/ops/tools.md` and edit the matching typed operation file. Raw-coordinate compatibility entries remain internal and are not a public client surface.
 
-New integrations should discover the public aggregate entrypoints from `tools/list` instead of hard-coding historical internal operation names.
+New integrations should discover `code_mode` and `search` from `tools/list` instead of hard-coding historical internal operation names.
 
 ## 参数设计约定
 
@@ -154,13 +152,10 @@ curl -sS -X POST http://localhost:8788/mcp/ \
   "id": 3,
   "method": "tools/call",
   "params": {
-    "name": "server_control",
+    "name": "search",
     "arguments": {
       "task": "Find the public tool for wiring and build materials",
-      "domain": "catalog",
-      "action": "search",
-      "query": "wire build material",
-      "detail": "brief"
+      "query": "wire build material"
     }
   }
 }
@@ -187,11 +182,10 @@ curl -sS -X POST http://localhost:8788/mcp/ \
   "id": 5,
   "method": "tools/call",
   "params": {
-    "name": "world_editor",
+    "name": "code_mode",
     "arguments": {
       "task": "Inspect the typed operation files before planning an exact order",
-      "command": "read",
-      "path": "/active/ops/tools.md"
+      "code": "return oni.read('/active/ops/tools.md');"
     }
   }
 }
@@ -207,14 +201,10 @@ curl -sS -X POST http://localhost:8788/mcp/ \
   "id": 6,
   "method": "tools/call",
   "params": {
-    "name": "building_control",
+    "name": "code_mode",
     "arguments": {
       "task": "Preview a Manual Generator near the Printing Pod",
-      "domain": "planning",
-      "action": "preview",
-      "prefabId": "ManualGenerator",
-      "material": "CopperOre",
-      "query": "near printing pod"
+      "code": "return oni.call('building_control', {domain: 'planning', action: 'preview', prefabId: 'ManualGenerator', material: 'CopperOre', query: 'near printing pod'});"
     }
   }
 }
@@ -253,14 +243,10 @@ curl -sS -X POST http://localhost:8788/mcp/ \
   "id": 8,
   "method": "tools/call",
   "params": {
-    "name": "orders_control",
+    "name": "code_mode",
     "arguments": {
       "task": "Cut conduits in the starter-wire area",
-      "domain": "conduit",
-      "action": "cut_conduits",
-      "areaId": "starter-wire",
-      "type": "auto",
-      "confirm": true
+      "code": "return oni.call('orders_control', {domain: 'conduit', action: 'cut_conduits', areaId: 'starter-wire', type: 'auto', confirm: true});"
     }
   }
 }
@@ -323,8 +309,8 @@ mods/OniMcp/
 1. 新公开能力优先扩展 `Tools/Entry/` 的聚合入口。
 2. 域实现放在 `Tools/Impl/<Domain>/`。
 3. Shared search, material, and reachability logic lives in `Tools/Shared/`; exact spatial operations are routed through typed files under `/active/ops/`.
-4. Default-public tool descriptions are maintained in `Tools/Entry/CoreToolEnglishDescriptions.cs`; keep them in English.
-5. 使用 `server_control domain=catalog action=static_audit` 和 `manifest` 验证注册结果。
+4. Default-public tool descriptions are defined in `Tools/Entry/CodeModeTools.cs` (`code_mode` and `search`); keep them in English.
+5. 使用 `server_control domain=catalog action=manifest` 或 `oni://tools/manifest` 验证注册结果；默认公开面为 `code_mode` 与 `search`。
 
 ## 客户端兼容建议
 

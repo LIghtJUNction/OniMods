@@ -26,8 +26,13 @@ registry = (root / "mods/OniMcp/Tools/Core/OniResourceRegistry.cs").read_text(en
 policy = body(admission, "private static bool IsGameContextBoundResourceRead")
 catalog_paths = re.findall(r'case "(/[^\"]+)":', policy)
 assert catalog_paths and not any(path.startswith("/read/") for path in catalog_paths)
+tools_route_start = routes.find(
+    'parsed.Host == "tools" && (parsed.AbsolutePath == "/manifest"'
+)
+assert tools_route_start >= 0, "tools catalog route was not found"
+tools_routes = routes[tools_route_start:]
 for path in catalog_paths:
-    route = body(routes, f'if (parsed.Host == "tools" && parsed.AbsolutePath == "{path}")')
+    route = body(tools_routes, f'parsed.AbsolutePath == "{path}"')
     ordered(route, 'query["domain"] = "catalog"', 'ReadToolResource(uri, "server_control"')
 
 sessions = registry.index('Resource("oni://mcp/sessions", "server_control"')
