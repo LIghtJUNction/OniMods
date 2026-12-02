@@ -146,7 +146,12 @@ namespace OniMcp.Tools
             LastName = name;
             LastArguments = arguments;
             OnCall?.Invoke(name, arguments);
-            return CallToolResult.Text("ok");
+            var result = CallToolResult.Text("ok");
+            result.Meta = new JObject
+            {
+                ["tool"] = new JObject { ["trace"] = "stub-meta" }
+            };
+            return result;
         }
     }
     public static class OniResourceRegistry

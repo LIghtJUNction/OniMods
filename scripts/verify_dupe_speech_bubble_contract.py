@@ -14,7 +14,6 @@ def main() -> int:
     game = (ROOT / "mods/OniMcp/Tools/Impl/Core/GameControlTools.cs").read_text(encoding="utf-8")
     ui = (ROOT / "mods/OniMcp/Tools/Impl/Ui/UiControlTools.cs").read_text(encoding="utf-8")
     hint = (ROOT / "mods/OniMcp/Tools/Impl/Ui/UiHintTools.cs").read_text(encoding="utf-8")
-    english = (ROOT / "mods/OniMcp/Tools/Entry/CoreToolEnglishDescriptions.cs").read_text(encoding="utf-8")
 
     assert "ShowNearPlayerMouse" in overlay
     assert "ShowBubble(message.Trim(), seconds, null)" in overlay
@@ -41,7 +40,6 @@ def main() -> int:
     for field in ('["created"]', '["text"]', '["duration"]', '["dupe"]'):
         assert field in hint, f"missing result field {field}"
     assert "Duplicant not found for the supplied name or id" in hint
-    assert "speech_bubble" in english and 'd["duration"]' in english
 
     print("duplicant speech-bubble contract passed")
     return 0

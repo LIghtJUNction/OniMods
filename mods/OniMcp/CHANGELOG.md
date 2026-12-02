@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- MCP 2025-11-25 `tasks/result` now returns the wrapped tool result directly with `io.modelcontextprotocol/related-task` metadata. Clients that poll tasks, including VS Code, no longer receive a wrapper without `content`.
+- 修正 `tasks/result` 返回结构：直接返回被包装的工具结果并附带 `io.modelcontextprotocol/related-task` 元数据，修复 VS Code 等 2025-11-25 客户端轮询任务后拿不到 `content` 的问题。
 - Add `GameEventHub`: a sequenced event buffer fed by state diffing (cycle/day/night, notifications, red alert, duplicant arrival/death/suffocation/low health/starvation, completed buildings, finished research). `code_mode` exposes `oni.waitEvent`, `oni.events.since/seq`, plus `oni.element` and `oni.calc` helpers.
 - `code_mode` gains typed primitives (`oni.dig/build/wire/mop/sweep/harvest/cancel/deconstruct/enable/priority/research/moveDupe/pod`, `oni.dashboard/map/ports`) over the hazard-checked `agent_control` handlers.
 - `oni.tools()` / `oni.tools(name)` list and describe every operation reachable through `oni.call`, so agents can discover the hidden legacy tools from inside `code_mode`.

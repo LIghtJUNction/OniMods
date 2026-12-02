@@ -12,6 +12,8 @@ URL = "http://127.0.0.1:8788/mcp/"
 PROTOCOL = "2025-11-25"
 MODERN_PROTOCOL = "2026-07-28"
 MODERN_SAFE_TOOLS = {"benchmark"}
+# Legacy surface exposed when ONIMCP_LEGACY_TOOLS=1. The default surface is
+# search + code_mode and is validated by the documented public tool reference.
 DEFAULT_PUBLIC_TOOLS = {
     "agent_control",
     "benchmark",

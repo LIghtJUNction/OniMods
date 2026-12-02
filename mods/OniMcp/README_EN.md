@@ -43,6 +43,13 @@ Instead of flooding the model with dozens of narrow tools and polling loops, Oni
 
 > Need the legacy multi-tool surface? Set `ONIMCP_LEGACY_TOOLS=1` before starting the game.
 
+### Public tools
+
+| Tool | Purpose |
+| --- | --- |
+| `code_mode` | Run JavaScript to read virtual world files, await game events, and call guarded primitives |
+| `search` | Read-only discovery of virtual files, events, primitives, and underlying operation schemas |
+
 ## See `code_mode` in action
 
 ```js
@@ -123,7 +130,7 @@ Build, host and live-game evidence are reported separately:
 | Layer | Current status |
 | --- | --- |
 | **Build & host tests** | `0.2.12` builds and packages; protocol checks, task routing and the Jint prelude pass standalone host tests |
-| **Live game (verified)** | Mod loads in ONI; `tools/list` exposes only `code_mode`; `oni.tools()` returns the primitive catalog; `oni.call('game_control', ...)` starts a save load (`loaded: true`) |
+| **Live game (verified)** | Mod loads in ONI; `tools/list` exposes `code_mode` and `search`; `oni.tools()` returns the primitive catalog; `oni.call('game_control', ...)` starts a save load (`loaded: true`) |
 | **Live game (pending)** | `oni.dashboard()`, `oni.waitEvent` and `GameEventHub` firing on a loaded colony; FPS impact of the throttled poller (1 s base, 5 s heavy scans — not yet deployed to a running game) |
 
 See the [changelog](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md), [protocol compatibility record](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md), and [surface verification script](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py).

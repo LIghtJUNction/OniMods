@@ -43,6 +43,13 @@ OniMcp 将正在运行的《缺氧》暴露为本地 MCP（Model Context Protoco
 
 > 需要兼容旧版多工具列表？启动游戏前设置环境变量 `ONIMCP_LEGACY_TOOLS=1` 即可恢复。
 
+### 公开工具
+
+| 工具 | 用途 |
+| --- | --- |
+| `code_mode` | 执行 JavaScript，读取虚拟世界文件、等待游戏事件并调用受检原语 |
+| `search` | 只读发现虚拟文件、事件、原语与底层操作 schema |
+
 ## `code_mode` 实战示例
 
 ```js
@@ -123,7 +130,7 @@ return { status, hit };
 | 层级 | 当前状态 |
 | --- | --- |
 | **构建与宿主回归** | `0.2.12` 编译打包通过；协议校验、任务路由与 Jint 预置脚本在独立宿主测试通过 |
-| **实机已验证** | 游戏加载 `0.2.12` 后 `tools/list` 仅暴露 `code_mode`；`oni.tools()` 返回完整原语目录；`oni.call('game_control', ...)` 成功触发存档加载 |
+| **实机已验证** | 游戏加载 `0.2.12` 后 `tools/list` 暴露 `code_mode` 与 `search`；`oni.tools()` 返回完整原语目录；`oni.call('game_control', ...)` 成功触发存档加载 |
 | **实机待复查** | 载入殖民地后的 `oni.dashboard()`、`oni.waitEvent` 与 `GameEventHub` 实时事件触发；事件中心轮询降频（基础 1 s、建筑/研究 5 s）后的帧率表现（降频版尚未在运行中的游戏里部署实测） |
 
 详见 [更新记录](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md)、[协议兼容说明](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md) 和 [接口核验脚本](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py)。

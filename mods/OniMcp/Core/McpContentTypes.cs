@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace OniMcp.Core
 {
@@ -156,6 +157,9 @@ namespace OniMcp.Core
 
         [JsonProperty("isError")]
         public bool IsError { get; set; }
+
+        [JsonProperty("_meta", NullValueHandling = NullValueHandling.Ignore)]
+        public JObject Meta { get; set; }
 
         public static CallToolResult Text(string text)
         {

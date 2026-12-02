@@ -54,6 +54,9 @@ internal static class ProtocolMetadataRegression
                 Require((string)status["result"]["status"] == "working", "Pending task status was lost");
                 var result = Rpc(client, owner, 6, "tasks/result", taskArgs);
                 Require(result["result"] != null && result["error"] == null, "Pending task result was inaccessible");
+                Require((string)result["result"]?["_meta"]?["io.modelcontextprotocol/related-task"]?["taskId"] == taskId,
+                    "Pending task result lost related-task metadata");
+                Require((bool?)result["result"]?["isError"] == true, "Pending task result did not report an error state");
                 Require(((JArray)Rpc(client, other, 7, "tasks/list", new JObject())["result"]["tasks"]).Count == 0,
                     "Task listing crossed sessions");
                 foreach (string method in new[] { "tasks/get", "tasks/result", "tasks/cancel" })
@@ -65,6 +68,12 @@ internal static class ProtocolMetadataRegression
                 Require(OniToolRegistry.Calls == calls, "Cancelled task executed when Unity resumed");
                 Require((string)Rpc(client, owner, 10, "tasks/get", taskArgs)["result"]["status"] == "cancelled",
                     "Queue drain overwrote cancellation");
+                var cancelledResult = Rpc(client, owner, 11, "tasks/result", taskArgs);
+                Require((bool?)cancelledResult["result"]?["isError"] == true,
+                    "Cancelled task result did not report an error state");
+                Require(((string)cancelledResult["result"]?["content"]?[0]?["text"] ?? "")
+                    .IndexOf("cancelled", StringComparison.OrdinalIgnoreCase) >= 0,
+                    "Cancelled task result did not report cancellation");
                 var running = (CreateTaskResult)Invoke(server, "ProcessMethod",
                     new JsonRpcRequest { Id = 30, Method = "tools/call", Params = new JObject
                     { ["name"] = "test", ["task"] = new JObject() } }, owner);
@@ -79,7 +88,16 @@ internal static class ProtocolMetadataRegression
                 finally { OniToolRegistry.OnCall = null; }
                 Require(OniToolRegistry.Calls == calls + 1, "In-flight tool did not run exactly once");
                 var finished = Rpc(client, owner, 32, "tasks/result", runningArgs);
-                Require(finished["result"]["result"] != null, "In-flight cancellation discarded the tool result");
+                var finishedContent = finished["result"]?["content"] as JArray;
+                Require(finishedContent != null && finishedContent.Count > 0
+                    && (string)finishedContent[0]?["text"] == "ok",
+                    "In-flight task result lost the tool content");
+                Require((bool?)finished["result"]?["isError"] == false,
+                    "In-flight task result was marked as an error");
+                Require((string)finished["result"]?["_meta"]?["tool"]?["trace"] == "stub-meta",
+                    "In-flight task result lost the tool metadata");
+                Require((string)finished["result"]?["_meta"]?["io.modelcontextprotocol/related-task"]?["taskId"]
+                    == running.Task.TaskId, "In-flight task result lost related-task metadata");
                 Require((string)Rpc(client, owner, 33, "tasks/get", runningArgs)["result"]["status"] == "cancelled",
                     "Completion overwrote the cancellation request");
                 Console.WriteLine("PASS protocol metadata: saturated-queue reads, cancellation boundaries and malformed parameters");

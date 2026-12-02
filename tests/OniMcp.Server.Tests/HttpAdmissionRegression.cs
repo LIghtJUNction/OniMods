@@ -239,8 +239,11 @@ internal static class HttpAdmissionRegression
                     + taskId + "\"}}", sessionId))
                 {
                     var result = ReadJson(response)["result"];
-                    Assert(((string)result?["error"])?.Contains("stale_game_context") == true,
+                    var text = result?["content"]?[0]?["text"]?.ToString();
+                    Assert(text?.Contains("stale_game_context") == true,
                         "Deferred task did not report a stale game context");
+                    Assert((bool?)result?["isError"] == true,
+                        "Deferred task result did not report an error state");
                 }
             }
             Assert(OniToolRegistry.Calls == initialCalls + 3,

@@ -207,12 +207,20 @@ namespace OniMcp.Server
                 if (error != null)
                     return error;
 
-                return new TaskResult
+                // MCP tasks/result returns the underlying request result verbatim
+                // (a CallToolResult for tools/call), plus related-task metadata.
+                var result = task.Result as CallToolResult;
+                if (result == null)
                 {
-                    Result = task.Result,
-                    Error = task.Error,
-                    Meta = RelatedTaskMeta(task.TaskId)
-                };
+                    if (!string.IsNullOrEmpty(task.Error))
+                        result = CallToolResult.Error(task.Error);
+                    else if (string.Equals(task.Status, "cancelled", StringComparison.Ordinal))
+                        result = CallToolResult.Error("Task was cancelled before the tool produced a result.");
+                    else
+                        result = CallToolResult.Error("Task result is not available yet; poll tasks/get until the task reaches a terminal status.");
+                }
+                MergeRelatedTaskMeta(result, task.TaskId);
+                return result;
             }
         }
 
@@ -411,11 +419,21 @@ namespace OniMcp.Server
             return Math.Max(TaskPollIntervalMilliseconds, Math.Min(ttl.Value, TaskTtlMilliseconds));
         }
 
+        private static void MergeRelatedTaskMeta(CallToolResult result, string taskId)
+        {
+            var meta = result.Meta ?? new JObject();
+            meta["io.modelcontextprotocol/related-task"] = new JObject
+            {
+                ["taskId"] = taskId
+            };
+            result.Meta = meta;
+        }
+
         private static JObject RelatedTaskMeta(string taskId)
         {
             return new JObject
             {
-                ["related-task"] = new JObject
+                ["io.modelcontextprotocol/related-task"] = new JObject
                 {
                     ["taskId"] = taskId
                 }
