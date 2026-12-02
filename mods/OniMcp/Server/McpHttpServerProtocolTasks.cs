@@ -212,11 +212,14 @@ namespace OniMcp.Server
                 var result = task.Result as CallToolResult;
                 if (result == null)
                 {
-                    result = CallToolResult.Error(string.IsNullOrEmpty(task.Error)
-                        ? "Task result is not available yet; poll tasks/get until the task reaches a terminal status."
-                        : task.Error);
+                    if (!string.IsNullOrEmpty(task.Error))
+                        result = CallToolResult.Error(task.Error);
+                    else if (string.Equals(task.Status, "cancelled", StringComparison.Ordinal))
+                        result = CallToolResult.Error("Task was cancelled before the tool produced a result.");
+                    else
+                        result = CallToolResult.Error("Task result is not available yet; poll tasks/get until the task reaches a terminal status.");
                 }
-                result.Meta = RelatedTaskMeta(task.TaskId);
+                MergeRelatedTaskMeta(result, task.TaskId);
                 return result;
             }
         }
@@ -414,6 +417,16 @@ namespace OniMcp.Server
             if (!ttl.HasValue)
                 return TaskTtlMilliseconds;
             return Math.Max(TaskPollIntervalMilliseconds, Math.Min(ttl.Value, TaskTtlMilliseconds));
+        }
+
+        private static void MergeRelatedTaskMeta(CallToolResult result, string taskId)
+        {
+            var meta = result.Meta ?? new JObject();
+            meta["io.modelcontextprotocol/related-task"] = new JObject
+            {
+                ["taskId"] = taskId
+            };
+            result.Meta = meta;
         }
 
         private static JObject RelatedTaskMeta(string taskId)
