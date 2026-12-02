@@ -193,6 +193,20 @@ internal static class HttpAdmissionRegression
                 "{\"jsonrpc\":\"2.0\",\"method\":\"resources/read\",\"id\":15713,\"params\":{\"uri\":\"oni://tools/read/game_control\"}}",
                 sessionId))
                 AssertContextError(response, "game_loading");
+            string[] retiredCatalogRoutes = {
+                "guide", "player-action-coverage", "static-audit", "side-screen-surfaces",
+                "user-menu-surfaces", "management-surfaces", "tool-menu-surfaces",
+                "ui-menu-surfaces", "global-control-surfaces", "notification-surfaces"
+            };
+            for (int i = 0; i < retiredCatalogRoutes.Length; i++)
+            {
+                var request = new JObject {
+                    ["jsonrpc"] = "2.0", ["method"] = "resources/read", ["id"] = 15730 + i,
+                    ["params"] = new JObject { ["uri"] = "oni://tools/" + retiredCatalogRoutes[i] }
+                };
+                using (var response = SendLegacyPumped(client, request.ToString(), sessionId))
+                    AssertContextError(response, "game_loading");
+            }
             using (var response = SendLegacyPumped(client,
                 "{\"jsonrpc\":\"2.0\",\"method\":\"resources/read\",\"id\":15714,\"params\":{\"uri\":\"oni://mcp/sessions\"}}",
                 sessionId))

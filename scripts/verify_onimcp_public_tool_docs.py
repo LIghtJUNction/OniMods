@@ -4,16 +4,12 @@
 from __future__ import annotations
 
 import ast
+import json
 import re
 from pathlib import Path
 
 from onimcp_verify_parsing import fail
-from verify_onimcp_tool_surface import (
-    EXPECTED_INTERNAL,
-    EXPECTED_LEGACY,
-    EXPECTED_REGISTERED,
-    EXPECTED_VISIBLE,
-)
+from verify_onimcp_tool_surface import EXPECTED_PUBLIC, EXPECTED_REGISTERED, EXPECTED_INTERNAL
 
 
 def extract_public_tool_table(text: str, source: str) -> set[str]:
@@ -114,26 +110,42 @@ def extract_python_string_set(text: str, name: str, source: str) -> set[str]:
     fail(f"{source}: missing {name} assignment")
 
 
-def assert_exact_public(actual: set[str], source: str, expected: set[str]) -> None:
-    if actual != expected:
+def assert_exact_public(actual: set[str], source: str) -> None:
+    if actual != EXPECTED_PUBLIC:
         fail(
             f"{source}: documented public tools mismatch: "
-            f"expected {sorted(expected)}, got {sorted(actual)}"
+            f"expected {sorted(EXPECTED_PUBLIC)}, got {sorted(actual)}"
         )
 
 
-def assert_no_direct_internal_guidance(text: str) -> None:
-    for internal in EXPECTED_INTERNAL:
+def assert_no_direct_internal_guidance(
+    text: str, source: str = "docs/mcp-tools-reference.md"
+) -> None:
+    hidden = (EXPECTED_REGISTERED | EXPECTED_INTERNAL) - EXPECTED_PUBLIC
+    for internal in hidden:
         if re.search(rf"\bUse\s+`{re.escape(internal)}`", text, re.IGNORECASE):
             fail(
-                "docs/mcp-tools-reference.md: internal operation "
+                f"{source}: hidden operation "
                 f"{internal!r} must not be recommended as a direct MCP tool"
             )
-        if re.search(rf"`{re.escape(internal)}\s+domain=", text):
+        if re.search(rf"`{re.escape(internal)}\s+(?:domain|command|action)=", text):
             fail(
-                "docs/mcp-tools-reference.md: internal operation "
+                f"{source}: hidden operation "
                 f"{internal!r} must not be shown as a direct domain call"
             )
+
+
+    pattern = r"^[ \t]*```json[ \t]*\n(.*?)\n[ \t]*```[ \t]*$"
+    for match in re.finditer(pattern, text, re.DOTALL | re.MULTILINE):
+        try:
+            payload = json.loads(match.group(1))
+        except json.JSONDecodeError as error:
+            fail(f"{source}: invalid JSON example: {error.msg}")
+        if not isinstance(payload, dict) or payload.get("method") != "tools/call":
+            continue
+        params = payload.get("params")
+        if isinstance(params, dict) and params.get("name") in hidden:
+            fail(f"{source}: hidden operation {params['name']!r} must use code_mode/oni.call")
 
 
 def main() -> None:
@@ -159,25 +171,18 @@ def main() -> None:
     assert_exact_public(
         extract_public_tool_table(readme_zh, str(readme_zh_path.relative_to(root))),
         str(readme_zh_path.relative_to(root)),
-        EXPECTED_VISIBLE,
     )
     assert_exact_public(
         extract_public_tool_table(readme_en, str(readme_en_path.relative_to(root))),
         str(readme_en_path.relative_to(root)),
-        EXPECTED_VISIBLE,
     )
     assert_exact_public(
         extract_quick_start_tools(reference),
         "docs/mcp-tools-reference.md quick start",
-        EXPECTED_VISIBLE,
     )
 
     core_tools = extract_core_tool_table(reference)
-    assert_exact_public(
-        core_tools,
-        "docs/mcp-tools-reference.md core-tools table",
-        EXPECTED_VISIBLE,
-    )
+    assert_exact_public(core_tools, "docs/mcp-tools-reference.md core-tools table")
     internal_core = core_tools & EXPECTED_INTERNAL
     if internal_core:
         fail(
@@ -185,8 +190,6 @@ def main() -> None:
             + ", ".join(sorted(internal_core))
         )
 
-    # The bundled smoke targets the legacy seven-tool surface exposed with
-    # ONIMCP_LEGACY_TOOLS=1; the default surface is validated through the docs.
     assert_exact_public(
         extract_python_string_set(
             runtime_smoke,
@@ -194,15 +197,13 @@ def main() -> None:
             str(runtime_smoke_path.relative_to(root)),
         ),
         str(runtime_smoke_path.relative_to(root)),
-        EXPECTED_LEGACY,
     )
 
     assert_no_direct_internal_guidance(reference)
 
     print(
-        "OK: OniMcp READMEs and tool reference exactly "
-        f"{len(EXPECTED_VISIBLE)} public tools; legacy runtime smoke covers "
-        f"{len(EXPECTED_LEGACY)} tools"
+        "OK: OniMcp READMEs, tool reference, and runtime smoke exactly "
+        f"{len(EXPECTED_PUBLIC)} default public tools"
     )
 
 

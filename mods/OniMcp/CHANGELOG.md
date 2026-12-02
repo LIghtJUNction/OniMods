@@ -4,16 +4,22 @@
 
 - MCP 2025-11-25 `tasks/result` now returns the wrapped tool result directly with `io.modelcontextprotocol/related-task` metadata. Clients that poll tasks, including VS Code, no longer receive a wrapper without `content`.
 - 修正 `tasks/result` 返回结构：直接返回被包装的工具结果并附带 `io.modelcontextprotocol/related-task` 元数据，修复 VS Code 等 2025-11-25 客户端轮询任务后拿不到 `content` 的问题。
+- Fix `oni.until` to continue after normal game-time slices and count observed elapsed time. `oni.sleep` and `stopOn: false` use a never-true fact instead of matching notifications containing "never".
+- Keep late deferred completions valid after a script timeout. Event waits pause through the host cleanup path even when Jint times out; `run: false` preserves the existing pause state.
+- Restrict save-load context exemptions to the live catalog resources and MCP sessions; retired catalog routes no longer bypass game-context rejection.
+- Refresh the bilingual READMEs, fix Jlib submodule documentation links, and align reference examples and verification gates with the two-tool surface.
+- 修复目录筛选和嵌套参数 schema；等待逻辑按实际游戏时间累计，超时后仍执行暂停收尾，并允许已发出的异步操作安全完成。同步中英文 README、有效文档链接、双工具示例与回归门禁。
+
 - Add `GameEventHub`: a sequenced event buffer fed by state diffing (cycle/day/night, notifications, red alert, duplicant arrival/death/suffocation/low health/starvation, completed buildings, finished research). `code_mode` exposes `oni.waitEvent`, `oni.events.since/seq`, plus `oni.element` and `oni.calc` helpers.
 - `code_mode` gains typed primitives (`oni.dig/build/wire/mop/sweep/harvest/cancel/deconstruct/enable/priority/research/moveDupe/pod`, `oni.dashboard/map/ports`) over the hazard-checked `agent_control` handlers.
-- `oni.tools()` / `oni.tools(name)` list and describe every operation reachable through `oni.call`, so agents can discover the hidden legacy tools from inside `code_mode`.
-- `code_mode` is now the only public tool. The agent submits JavaScript (embedded Jint, run on a worker thread) that uses an `oni` primitive API: `oni.read/ls/grep/search` observe the virtual world files, `oni.edit` applies SEARCH/REPLACE text patches, and `oni.waitFor/sleep/until` block the script (not the game) until an event fires. `oni.call` and `oni.agent` reach every former tool. Set `ONIMCP_LEGACY_TOOLS=1` to list the old tools again.
-- `code_mode` 成为唯一公开工具：agent 提交 JavaScript（内置 Jint），通过 `oni` 原语读取世界虚拟文件、用文本补丁编辑，并以 `oni.waitFor/sleep/until` 原生等待游戏事件；原有工具可经 `oni.call` 调用，设置 `ONIMCP_LEGACY_TOOLS=1` 可恢复旧工具列表。
-- Add the public `agent_control` tool: a compact, coordinate-based entry for autonomous agents with a dashboard (reachable food, disabled buildings, unreachable orders), a text map, guarded dig/build/wire, area orders, coordinate-based enable/priority, Printing Pod listing and claiming, and a bounded `watch`.
+- `search` and `oni.tools(name?, options?)` share a filtered catalog with query/group/mode/risk/limit validation, accurate totals and standard `inputSchema`. Exact-name results preserve nested array items and typed enum values.
+- The default public tools are `search` for read-only discovery and `code_mode` for execution. The agent submits JavaScript (embedded Jint, run on a worker thread) that uses an `oni` primitive API: `oni.read/ls/grep/search` observe the virtual world files, `oni.edit` applies SEARCH/REPLACE text patches, and `oni.waitFor/sleep/until` block the script (not the game) until an event fires. `oni.call` and `oni.agent` reach every former tool. Set `ONIMCP_LEGACY_TOOLS=1` to list the old tools again.
+- 默认公开 `search` 与 `code_mode` 两个工具：前者负责只读发现；后者让 agent 提交 JavaScript（内置 Jint），通过 `oni` 原语读取世界虚拟文件、用文本补丁编辑，并以 `oni.waitFor/sleep/until` 原生等待游戏事件；原有工具可经 `oni.call` 调用，设置 `ONIMCP_LEGACY_TOOLS=1` 可恢复旧工具列表。
+- Add the `agent_control` operation, available through `oni.call`: a compact, coordinate-based entry for autonomous agents with a dashboard (reachable food, disabled buildings, unreachable orders), a text map, guarded dig/build/wire, area orders, coordinate-based enable/priority, Printing Pod listing and claiming, and a bounded `watch`.
 - `dig` checks for adjacent liquid and falling solids, then reports and cancels digs no duplicant can reach. `build` refuses a short default material instead of locking an unavailable one.
 - `step_until` danger conditions only stop on alerts, bad notifications and vitals that are new or clearly worse than at the start of the wait. `time`, `none` and `timeout` are accepted as never-true conditions.
 - Automatic digs refuse cells beside or under liquid and under falling solids unless `allowUnsafeDig=true`, and automatic power wiring stops at natural solids instead of routing through them.
-- 新增公开工具 `agent_control`：面向自主 agent 的紧凑坐标入口，包含可达食物总览、带安全检查的挖掘与建造、打印舱操作和受限观察；`step_until` 的危险条件只对新出现或恶化的问题触发。
+- 新增底层操作 `agent_control`，通过 `oni.call` 调用：面向自主 agent 的紧凑坐标入口，包含可达食物总览、带安全检查的挖掘与建造、打印舱操作和受限观察；`step_until` 的危险条件只对新出现或恶化的问题触发。
 - 为公开工具的 `array` 参数声明 JSON Schema `items`，修复 VS Code + GitHub Copilot 等客户端无法加载 `building_control` 等工具的问题。见 [#591](https://github.com/LIghtJUNction/OniMods/issues/591)。
 - Declare JSON Schema `items` for public tool array parameters so clients such as VS Code + GitHub Copilot can load `building_control` and the other affected tools.
 

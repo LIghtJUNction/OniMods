@@ -2,7 +2,7 @@
 
 本文档面向开发者和高级用户，说明如何通过 HTTP JSON-RPC 2.0 与 Oxygen Not Included MCP 服务器交互。
 
-**API 稳定性警告:** 在 `OniMcp` 发布 `1.0.0` 之前，HTTP 行为、工具名称、参数结构、资源路径和返回字段都可能发生不兼容变更。第三方客户端应锁定目标版本，运行时读取 `server_control domain=catalog action=manifest` 或 `oni://tools/manifest`，并为字段缺失、重命名和语义调整预留兼容逻辑。
+**API 稳定性警告:** 在 `OniMcp` 发布 `1.0.0` 之前，HTTP 行为、工具名称、参数结构、资源路径和返回字段都可能发生不兼容变更。第三方客户端应锁定目标版本，运行时读取 `tools/list`、公开 `search` 或 `code_mode` 中的 `oni.tools()`，并为字段缺失、重命名和语义调整预留兼容逻辑。
 
 ## 快速开始
 
@@ -92,30 +92,41 @@ Authoritative `world_editor` model:
 - World changes use SEARCH/REPLACE edits against one file. Prefer one block; multiple blocks require outer `allowPartial=true` and cannot be transactionally rolled back.
 - Do not add `*.patch` action files; route edits by the file being edited.
 
-Default public surface:
+Default public surface: search + code_mode:
+
+| Tool | Purpose |
+| --- | --- |
+| `search` | Read-only discovery of virtual files, events, primitives and operation schemas. |
+| `code_mode` | JavaScript reads, game operations and event waits through the `oni` API. |
+
+The following registered controls are hidden by default and remain available through
+`oni.call(name, args)` inside `code_mode`. Set `ONIMCP_LEGACY_TOOLS=1` only when a
+client explicitly needs the compatible multi-tool catalog.
 
 | Tool | Purpose |
 |------|---------|
-| `code_mode` | Execute JavaScript with `oni.*` primitives to read virtual world files, await game events, and run guarded game operations. |
-| `search` | Read-only discovery of virtual files, awaitable events, `oni.*` primitives, and underlying operation schemas. |
-
-Legacy aggregate tools remain registered but are exposed only when the game starts with `ONIMCP_LEGACY_TOOLS=1`; they stay callable through `oni.call(...)`:
-
-- `agent_control`, `benchmark`, `building_control`, `game_control`, `navigation_control`, `orders_control`, `server_control`, `world_editor`
+| `agent_control` | Compact coordinate-based entry for autonomous agents: dashboard (reachable food, alerts, vitals), text map, guarded dig/build/wire, area orders, Printing Pod and bounded `watch`. Delegates to the controls below. |
+| `benchmark` | Read-only protocol benchmark. |
+| `building_control` | Building planning, materials, configuration, storage, filters, production, side screens, and rockets. |
+| `game_control` | Pause, speed, saves, sandbox, and UI operations. |
+| `navigation_control` | Camera movement, world switching, overlays, focus, and screenshots. |
+| `orders_control` | Area orders, priorities, designation changes, and conduit/wire cuts. |
+| `server_control` | Server diagnostics and operations; discover the current arguments with `oni.tools("server_control")`. |
+| `world_editor` | Filesystem-style world editor. Supports read/search and SEARCH/REPLACE edits over virtual save/world files, including typed operation files under `/active/ops/`. |
 
 Internal virtual-file operations are not direct MCP tools:
 
-- `colony_control`, `coordinate_control`, `dupes_control`, `read_control`, and `search_control` are registered only for validated `world_editor` virtual-file routing.
-- Do not send those names as `tools/call params.name`. Use `code_mode`, structured resources, or a legacy aggregate tool when `ONIMCP_LEGACY_TOOLS=1`.
+- `colony_control`, `coordinate_control`, `dupes_control`, `read_control`, and `search_control` are internal operations available through `oni.call` or validated `world_editor` virtual-file routing.
+- Do not send those names as `tools/call params.name`. Use `code_mode` with `oni.call`, virtual world files, or structured resources.
 - Exact orders read `/active/ops/tools.md` and edit the matching typed operation file. Raw-coordinate compatibility entries remain internal and are not a public client surface.
 
-New integrations should discover `code_mode` and `search` from `tools/list` instead of hard-coding historical internal operation names.
+New integrations should discover the two public entrypoints from `tools/list`, then query `search` or `oni.tools(name?, options?)` for the required operation.
 
 ## 参数设计约定
 
 新工具面采用搜索/动作优先:
 
-- Use `world_editor command=search` for world/building discovery and `server_control domain=catalog action=search` for tool discovery. Internal `search_control` is a virtual-file implementation detail, not a direct client tool.
+- Use `oni.call("world_editor", {command: "search", query: "wire"})` for world/building discovery and public `search` for operation discovery. Internal `search_control` is a virtual-file implementation detail, not a direct client tool.
 - 优先传 `query`、`target`、`search`、`name`、`id`、`areaId`。
 - Public tools do not accept raw `x/y`, `x1/y1/x2/y2`, `dx/dy`, `points`, or `anchors`. Exact orders read `/active/ops/tools.md` and edit `/active/ops/orders.md`; select only current public typed files/tools and ignore hidden `coordinate_control` and `/active/ops/coordinate.md` compatibility entries.
 - 写入和执行动作应支持 `dryRun` 或 `confirm`。
@@ -155,7 +166,7 @@ curl -sS -X POST http://localhost:8788/mcp/ \
     "name": "search",
     "arguments": {
       "task": "Find the public tool for wiring and build materials",
-      "query": "wire build material"
+      "query": "wire"
     }
   }
 }
@@ -185,7 +196,7 @@ curl -sS -X POST http://localhost:8788/mcp/ \
     "name": "code_mode",
     "arguments": {
       "task": "Inspect the typed operation files before planning an exact order",
-      "code": "return oni.read('/active/ops/tools.md');"
+      "code": "return await oni.call(\"world_editor\", {\"command\": \"read\", \"path\": \"/active/ops/tools.md\"});"
     }
   }
 }
@@ -204,7 +215,7 @@ curl -sS -X POST http://localhost:8788/mcp/ \
     "name": "code_mode",
     "arguments": {
       "task": "Preview a Manual Generator near the Printing Pod",
-      "code": "return oni.call('building_control', {domain: 'planning', action: 'preview', prefabId: 'ManualGenerator', material: 'CopperOre', query: 'near printing pod'});"
+      "code": "return await oni.call(\"building_control\", {\"domain\": \"planning\", \"action\": \"preview\", \"prefabId\": \"ManualGenerator\", \"material\": \"CopperOre\", \"query\": \"near printing pod\"});"
     }
   }
 }
@@ -246,7 +257,7 @@ curl -sS -X POST http://localhost:8788/mcp/ \
     "name": "code_mode",
     "arguments": {
       "task": "Cut conduits in the starter-wire area",
-      "code": "return oni.call('orders_control', {domain: 'conduit', action: 'cut_conduits', areaId: 'starter-wire', type: 'auto', confirm: true});"
+      "code": "return await oni.call(\"orders_control\", {\"domain\": \"conduit\", \"action\": \"cut_conduits\", \"areaId\": \"starter-wire\", \"type\": \"auto\", \"confirm\": true});"
     }
   }
 }
@@ -271,18 +282,17 @@ curl -sS -X POST http://localhost:8788/mcp/ \
 | `oni://world/text-map` | 文本地图 |
 | `oni://buildings/defs` | 可建造建筑定义 |
 | `oni://tools/manifest` | 工具清单 |
-| `oni://tools/guide` | 按目标推荐工具链 |
+| `oni://tools/search?query=wire` | 按关键词发现操作 |
 
-## Agent Program
+## code_mode 脚本
 
-`server_control domain=program action=execute` 可执行小型工具脚本。建议只用于结构明确的短流程，并先用 `dryRun=true` 验证结构和工具名。
+在 `code_mode` 的 `code` 字段中组合操作；`task` 描述这次用户任务。需要操作定义时先调用公开 `search`，或执行下面的只读脚本：
 
-核心语义:
+```js
+return oni.tools("game_control");
+```
 
-- `saveAs` 保存工具返回 JSON。
-- `$name.path` 读取变量路径。
-- 表达式支持 `eq/ne/lt/lte/gt/gte/and/or/not/add/sub/mul/div/mod/contains/exists`。
-- `maxSteps` 限制执行步数。
+`oni.tools(name?, options?)` 的筛选选项是 `query`、`group`、`mode`、`risk` 和 `limit`。列表默认 30 项，最多 100 项；精确名称返回标准 `inputSchema`，保留嵌套 `items` 与枚举值类型。`mode` 只描述声明能力，不授予执行权限。事件等待和有界操作示例见 [OniMcp 使用指南](../mods/OniMcp/README.md)。
 
 ## 开发目录
 
@@ -298,7 +308,7 @@ mods/OniMcp/
 ├── Support/             # 日志、路径、反射
 └── Tools/
     ├── Core/            # 工具与资源注册
-    ├── Entry/           # 聚合入口（*Control* / Read / 英文描述）
+    ├── Entry/           # 公开脚本入口与各域操作入口
     ├── WorldEditor/     # 虚拟世界文件系统
     ├── Shared/          # 共享辅助
     └── Impl/            # 各域实现
@@ -309,8 +319,8 @@ mods/OniMcp/
 1. 新公开能力优先扩展 `Tools/Entry/` 的聚合入口。
 2. 域实现放在 `Tools/Impl/<Domain>/`。
 3. Shared search, material, and reachability logic lives in `Tools/Shared/`; exact spatial operations are routed through typed files under `/active/ops/`.
-4. Default-public tool descriptions are defined in `Tools/Entry/CodeModeTools.cs` (`code_mode` and `search`); keep them in English.
-5. 使用 `server_control domain=catalog action=manifest` 或 `oni://tools/manifest` 验证注册结果；默认公开面为 `code_mode` 与 `search`。
+4. Public tool descriptions are maintained with their factories in `Tools/Entry/CodeModeTools.cs` and `Tools/Core/CodeModeCatalog.cs`; keep them in English.
+5. 使用 `tools/list`、公开 `search` 和 `oni.tools()` 核对注册结果，并运行工具目录与 schema 回归检查。
 
 ## 客户端兼容建议
 

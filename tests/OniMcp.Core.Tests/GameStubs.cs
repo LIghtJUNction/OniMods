@@ -74,7 +74,7 @@ namespace OniMcp.Tools
     {
         public const string ToolName = "code_mode";
         public const string SearchToolName = "search";
-        internal static McpTool ControlSearch() => GameStubs.Tool(SearchToolName);
+        internal static McpTool ControlSearch() => CodeModeCatalog.CreateSearchTool();
         internal static McpTool ControlCodeMode() => GameStubs.Tool(ToolName);
     }
     internal static class ColonyTools { internal static McpTool ControlColony() => GameStubs.Tool("colony_control"); }

@@ -1,30 +1,14 @@
-<div align="center">
-  <img src="./assets/logo.svg" alt="OniMcp" width="320">
-  <p><strong>用一段 JavaScript 控制《缺氧》殖民地。<code>search</code> + <code>code_mode</code> 双工具 · 虚拟世界文件 · 可 <code>await</code> 游戏事件。</strong></p>
+# OniMcp
 
-  <p>
-    <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922"><img src="https://img.shields.io/badge/Steam%20Workshop-OniMcp-1b2838?style=flat-square&logo=steam&logoColor=white" alt="Steam Workshop"></a>
-    <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839"><img src="https://img.shields.io/badge/Requires-Jlib%20%E2%89%A5%200.3.10-c2410c?style=flat-square" alt="Requires Jlib"></a>
-    <img src="https://img.shields.io/badge/Version-0.2.12-ea580c?style=flat-square" alt="Version">
-    <img src="https://img.shields.io/badge/MCP-2025--11--25-1c1917?style=flat-square" alt="MCP">
-    <img src="https://img.shields.io/badge/Tool%20Surface-search%20%2B%20code__mode-15803d?style=flat-square" alt="search + code_mode">
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AUL%201.0--draft.1-57534e?style=flat-square" alt="License"></a>
-  </p>
+<img src="./assets/logo.svg" alt="OniMcp" width="180">
 
-  <p>
-    <a href="#快速开始">快速开始</a> ·
-    <a href="#code_mode-实战示例">实战示例</a> ·
-    <a href="#oni-原语与事件速查">原语与事件</a> ·
-    <a href="#多组分数据">多组分</a> ·
-    <a href="#连接与安全边界">安全边界</a> ·
-    <a href="#验证范围">验证范围</a> ·
-    <a href="README_EN.md">English</a>
-  </p>
+用 JavaScript 读取并操作缺氧殖民地。
+`search` 发现接口，`code_mode` 组合虚拟文件、游戏操作与事件等待。
 
-  <a href="README_EN.md"><img src="preview.png" width="720" alt="OniMcp 预览图"></a>
-</div>
+[![Steam Workshop](https://img.shields.io/badge/Steam%20Workshop-OniMcp-1b2838?style=flat-square&logo=steam&logoColor=white)](https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922)
+[![需要 Jlib](https://img.shields.io/badge/Requires-Jlib%20%E2%89%A5%200.3.10-57534e?style=flat-square)](https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839)
 
----
+[English](README_EN.md) · [快速开始](#快速开始) · [原语与事件](#oni-原语与事件速查) · [验证范围](#验证范围)
 
 OniMcp 将正在运行的《缺氧》暴露为本地 MCP（Model Context Protocol）服务，让任意 MCP 客户端读取殖民地状态、定位问题、下达安全受限的游戏操作。Mod 提供接口；模型与客户端由你选择。
 
@@ -32,23 +16,23 @@ OniMcp 将正在运行的《缺氧》暴露为本地 MCP（Model Context Protoco
 
 ## 为什么是 `code_mode`？
 
-传统 MCP 会塞给模型几十个零碎工具，既浪费上下文又只能反复轮询。OniMcp 默认只公开 **2 个工具**：只读发现工具 `search` 与代码执行工具 `code_mode`（内置 Jint ES2020 引擎）：
+OniMcp 默认公开 **2 个工具**：只读发现工具 `search` 与代码执行工具 `code_mode`（内置 Jint ES2020 引擎）：
+
+| 工具 | 职责 |
+| --- | --- |
+| `search` | 只读发现虚拟文件、事件、原语与底层操作 schema |
+| `code_mode` | 用 JavaScript 组合读取、游戏操作和事件等待 |
+
+脚本接口围绕以下四个方面组织：
 
 | 维度 | 做法 |
 | --- | --- |
 | **观测** | 像读代码仓库一样读取虚拟世界文件（`/active/map/viewport.md`、`/active/colony/status.oni`、`/active/dupes/index.oni`） |
 | **操作** | 用 `SEARCH/REPLACE` 编辑虚拟文本，或调用带危险检查的类型化原语（`oni.dig`、`oni.build`、`oni.wire` 等） |
 | **时间** | 在脚本里原生 `await oni.waitEvent(...)` / `oni.waitFor(...)`，阻塞脚本而不卡住游戏 |
-| **自发现** | `oni.tools()` 列出全部底层操作与参数 schema，不再靠提示词背诵工具表 |
+| **自发现** | `search` 与 `oni.tools(name?, options?)` 按需发现操作，精确名称返回标准参数 schema |
 
 > 需要兼容旧版多工具列表？启动游戏前设置环境变量 `ONIMCP_LEGACY_TOOLS=1` 即可恢复。
-
-### 公开工具
-
-| 工具 | 用途 |
-| --- | --- |
-| `code_mode` | 执行 JavaScript，读取虚拟世界文件、等待游戏事件并调用受检原语 |
-| `search` | 只读发现虚拟文件、事件、原语与底层操作 schema |
 
 ## `code_mode` 实战示例
 
@@ -98,7 +82,25 @@ return { status, hit };
 | **事件中心** | `oni.waitEvent(types, opts)` · `oni.events.since(seq, types)` · `oni.events.seq()` | 监听 `cycle_start`、`day_start`、`night_start`、`red_alert_on/off`、`dupe_arrived/died/suffocating/low_health/starving`、`building_complete`、`research_complete`、`notification`、`game_loaded` 或 `*` |
 | **带检查操作** | `oni.dashboard()` · `oni.map(x1,y1,x2,y2)` · `oni.ports(x,y,prefab)` · `oni.dig` · `oni.build` · `oni.wire` · `oni.mop/sweep/harvest/cancel` · `oni.deconstruct` · `oni.enable` · `oni.priority` · `oni.research` · `oni.moveDupe` · `oni.pod.list()/claim()` | 挖掘前查相邻液体与落沙、自动取消无人可达任务；建造默认缺料拒绝；打印舱液体/气体包附泄出提示 |
 | **物理与计算** | `oni.element(name)` · `oni.calc.cToK/kToC/heatKDTU/perCycle/perSecond/clamp` | 直接查游戏元素比热容、导热率与相变点，辅助热平衡和产能计算 |
-| **自发现与底层** | `oni.tools(name?)` · `oni.call(tool, args)` · `oni.agent(action, args)` | 查询并调用所有内部/隐藏原语（如 `world_editor`、`game_control`、`building_control` 等） |
+| **自发现与底层** | `oni.tools(name?, options?)` · `oni.call(tool, args)` · `oni.agent(action, args)` | 按条件发现操作与参数；通过 `oni.call` 调用底层原语（如 `world_editor`、`game_control`、`building_control` 等） |
+
+### 按需发现操作
+
+`oni.tools(name?, options?)` 接受可选的精确名称和筛选选项。指定名称时返回该操作的标准 `inputSchema`，保留嵌套数组的 `items` 和 `enum` 值原有类型；不指定名称时返回筛选后的目录。
+
+| 选项 | 用途 |
+| --- | --- |
+| `query` | 按查询文本匹配操作 |
+| `group` | 按操作分组筛选 |
+| `mode` | 按声明的操作能力筛选 |
+| `risk` | 按声明的风险级别筛选 |
+| `limit` | 最多返回多少项；默认 30，最大 100 |
+
+`mode` 是目录中的能力声明，不是权限授予。实际调用仍由原操作的校验与执行规则处理。
+
+```js
+return oni.tools("game_control");
+```
 
 <details>
 <summary>常用虚拟路径与 MCP 资源 URI</summary>
@@ -125,17 +127,26 @@ return { status, hit };
 
 ## 验证范围
 
-按工程规范分开汇报不同层级的验证结果：
+下面保留 0.2.12 单工具检查点的构建与实机记录，并单独列出当前工具面的验收状态：
 
 | 层级 | 当前状态 |
 | --- | --- |
-| **构建与宿主回归** | `0.2.12` 编译打包通过；协议校验、任务路由与 Jint 预置脚本在独立宿主测试通过 |
-| **实机已验证** | 游戏加载 `0.2.12` 后 `tools/list` 暴露 `code_mode` 与 `search`；`oni.tools()` 返回完整原语目录；`oni.call('game_control', ...)` 成功触发存档加载 |
-| **实机待复查** | 载入殖民地后的 `oni.dashboard()`、`oni.waitEvent` 与 `GameEventHub` 实时事件触发；事件中心轮询降频（基础 1 s、建筑/研究 5 s）后的帧率表现（降频版尚未在运行中的游戏里部署实测） |
+| **历史构建与宿主回归（0.2.12）** | `0.2.12` 编译打包通过；协议校验、任务路由与 Jint 预置脚本在独立宿主测试通过 |
+| **历史实机记录（0.2.12 单工具版）** | 当时的 `tools/list` 仅暴露 `code_mode`；`oni.tools()` 返回原语目录；`oni.call('game_control', ...)` 成功触发存档加载 |
+| **当前构建与宿主回归** | Release 编译与打包通过（0 警告、0 错误）；27 组 Core 回归与 23 项 Server 回归通过，覆盖目录 schema、等待收尾和存档上下文隔离 |
+| **当前工具面实机验收** | `search` + `code_mode`、筛选目录与标准 schema 待复查；本轮开发机未运行 ONI |
+| **殖民地行为待复查** | 载入殖民地后的 `oni.dashboard()`、`oni.waitEvent` 与 `GameEventHub` 实时事件触发；事件中心轮询降频（基础 1 s、建筑/研究 5 s）后的帧率表现（降频版尚未在运行中的游戏里部署实测） |
 
 详见 [更新记录](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md)、[协议兼容说明](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md) 和 [接口核验脚本](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py)。
 
 ## 演示与反馈
+
+<details>
+<summary>Mod 预览</summary>
+
+<img src="preview.png" width="720" alt="OniMcp 预览图">
+
+</details>
 
 以下为仓库保留的历史操作演示图（非本轮 0.2.12 验收截图）：
 

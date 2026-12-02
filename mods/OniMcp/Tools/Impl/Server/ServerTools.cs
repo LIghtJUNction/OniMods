@@ -62,7 +62,7 @@ namespace OniMcp.Tools
                     if (domain == "client_request" || domain == "client" || domain == "request")
                         return ControlClientRequest().Handler(args);
                     if (domain == "catalog" || domain == "tools" || domain == "tool_catalog")
-                        return CallToolResult.Text(CodeModeTools.SearchCatalog(args["query"]?.ToString()));
+                        return CodeModeCatalog.Describe(OniToolRegistry.GetAllOperations(), args);
                     if (domain == "batch" || domain == "call_many" || domain == "many")
                         return ToolBatchTools.CallMany().Handler(args);
                     if (domain == "middleware" || domain == "tool_middleware" || domain == "notice")

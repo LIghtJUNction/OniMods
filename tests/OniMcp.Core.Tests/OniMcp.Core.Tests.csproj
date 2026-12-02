@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Jint" Version="4.18.2" />
     <PackageReference Include="Toon.Format" Version="1.0.0" />
     <PackageReference Include="Markdig" Version="1.4.2" />
     <Compile Include="../../mods/OniMcp/UI/SpeechTextFormatter.cs" Link="Production/SpeechTextFormatter.cs" />

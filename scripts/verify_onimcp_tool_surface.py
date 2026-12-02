@@ -8,11 +8,14 @@ from collections import Counter
 from pathlib import Path
 
 from onimcp_verify_parsing import fail, matching_delimiter
+from onimcp_verify_factories import class_bodies, resolve_factory, resolve_string_value
 from verify_building_blueprint_safety import verify_building_blueprint_safety
 from verify_glyph_lookup_contract import verify_glyph_lookup_contract
 from verify_runtime_smoke_surface import verify_runtime_smoke_surface
 from verify_world_editor_building_files import verify_world_editor_building_files
 
+
+EXPECTED_PUBLIC = {"search", "code_mode"}
 
 EXPECTED_REGISTERED = {
     "agent_control",
@@ -26,11 +29,6 @@ EXPECTED_REGISTERED = {
     "server_control",
     "world_editor",
 }
-
-# Default tools/list surface; the other registered tools stay callable through
-# `oni.call(...)` and are exposed only when ONIMCP_LEGACY_TOOLS=1.
-EXPECTED_VISIBLE = {"code_mode", "search"}
-EXPECTED_LEGACY = EXPECTED_REGISTERED - EXPECTED_VISIBLE
 
 EXPECTED_INTERNAL = {
     "colony_control",
@@ -89,6 +87,8 @@ PUBLIC_CONTRACT_FILES = (
     "mods/OniMcp/README.md",
     "mods/OniMcp/README_EN.md",
     "mods/OniMcp/Tools/Entry/CodeModeTools.cs",
+    "mods/OniMcp/Tools/Core/CodeModeCatalog.cs",
+    "mods/OniMcp/Tools/Entry/SearchControlTools.cs",
     "mods/OniMcp/Tools/Impl/Build/BuildPlanningErrors.cs",
     "mods/OniMcp/Tools/Impl/Build/BuildPlanningPlacementGeometry.cs",
     "mods/OniMcp/Tools/Impl/Build/BuildPlanningPlacementCoordinates.cs",
@@ -141,89 +141,6 @@ def extract_calls(text: str, call_name: str) -> list[str]:
         end = matching_delimiter(text, start, "(", ")")
         calls.append(text[start + 1 : end])
     return calls
-
-
-def class_bodies(
-    type_name: str, sources: dict[Path, str]
-) -> list[tuple[Path, str, str]]:
-    pattern = re.compile(
-        rf"\b(?:public|internal|private)\s+static\s+(?:partial\s+)?class\s+"
-        rf"{re.escape(type_name)}\b"
-    )
-    results: list[tuple[Path, str, str]] = []
-    for path, source in sources.items():
-        for match in pattern.finditer(source):
-            start = source.find("{", match.end())
-            end = matching_delimiter(source, start, "{", "}")
-            results.append((path, source[start + 1 : end], source))
-    return results
-
-
-def resolve_factory(
-    type_name: str,
-    method_name: str,
-    sources: dict[Path, str],
-    seen: set[tuple[str, str]] | None = None,
-) -> dict[str, object] | None:
-    seen = set() if seen is None else seen
-    key = (type_name, method_name)
-    if key in seen:
-        fail(f"factory forwarding cycle at {type_name}.{method_name}")
-    seen.add(key)
-    method_pattern = re.compile(
-        rf"\b(?:public|internal|private)\s+static\s+McpTool\s+"
-        rf"{re.escape(method_name)}\s*\("
-    )
-    for path, class_body, full_source in class_bodies(type_name, sources):
-        match = method_pattern.search(class_body)
-        if match is None:
-            continue
-        start = class_body.find("{", match.end())
-        end = matching_delimiter(class_body, start, "{", "}")
-        body = class_body[start + 1 : end]
-        name_match = re.search(r'\bName\s*=\s*"([^"]+)"', body)
-        if name_match is not None:
-            canonical = name_match.group(1)
-        else:
-            identifier_match = re.search(r"\bName\s*=\s*([A-Za-z_]\w*)", body)
-            if identifier_match is not None:
-                const_match = re.search(
-                    rf'\bconst\s+string\s+{re.escape(identifier_match.group(1))}'
-                    rf'\s*=\s*"([^"]+)"',
-                    class_body,
-                )
-                if const_match is not None:
-                    canonical = const_match.group(1)
-                else:
-                    canonical = ""
-            else:
-                canonical = ""
-        if canonical:
-            aliases_match = re.search(
-                r"\bAliases\s*=\s*new\s+List<string>\s*\{([^}]*)\}", body
-            )
-            aliases = (
-                re.findall(r'"([^"]+)"', aliases_match.group(1))
-                if aliases_match is not None
-                else []
-            )
-            return {
-                "canonical": canonical,
-                "aliases": aliases,
-                "hidden": re.search(r"\bHidden\s*=\s*true\b", body) is not None,
-                "path": path,
-                "factory": f"{type_name}.{method_name}",
-            }
-        forwarded = re.search(
-            r"\breturn\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*\(\s*\)\s*;",
-            body,
-        )
-        if forwarded is not None:
-            return resolve_factory(
-                forwarded.group(1), forwarded.group(2), sources, seen
-            )
-        fail(f"{path}: cannot resolve factory {type_name}.{method_name}")
-    return None
 
 
 def assert_dispatch_path(registry: str, method_marker: str) -> None:
@@ -286,6 +203,58 @@ def assert_no_removed_pointer_contracts(root: Path, navigation: str) -> None:
         fail("navigation_control must retain the explicit removed-pointer diagnostic")
 
 
+def assert_default_public_surface(
+    initialize: str, sources: dict[Path, str], registered: set[str]
+) -> set[str]:
+    guards = list(re.finditer(
+        r'if\s*\(\s*Environment\.GetEnvironmentVariable\(\s*"ONIMCP_LEGACY_TOOLS"\s*\)\s*!=\s*"1"\s*\)',
+        initialize,
+    ))
+    if len(guards) != 1:
+        fail("Initialize must gate the legacy surface explicitly with ONIMCP_LEGACY_TOOLS != 1")
+    start = initialize.find("{", guards[0].end())
+    end = matching_delimiter(initialize, start, "{", "}")
+    block = initialize[start + 1 : end]
+    loop = re.search(r"foreach\s*\(\s*var\s+([A-Za-z_]\w*)\s+in\s+_tools\.Values\s*\)", block)
+    if loop is None:
+        fail("default visibility must cover every registered tool")
+    item = re.escape(loop.group(1))
+    assignments = re.findall(rf"\b{item}\.Hidden\s*=\s*([^;]+);", block)
+    if len(assignments) != 1:
+        fail("default visibility must have one explicit Hidden predicate")
+    visible = set()
+    for term in re.split(r"\s*&&\s*", assignments[0]):
+        comparison = re.fullmatch(rf"\s*{item}\.Name\s*!=\s*(.+?)\s*", term)
+        if comparison is None:
+            fail("default Hidden predicate must exclude only named public tools")
+        visible.add(resolve_string_value(comparison.group(1), "OniToolRegistry", sources))
+    if visible != EXPECTED_PUBLIC or not visible <= registered:
+        fail(f"default public mismatch: expected {sorted(EXPECTED_PUBLIC)}, got {sorted(visible)}")
+    if "ToolCache.Clear();" not in block:
+        fail("default visibility changes must invalidate the registry cache")
+    if initialize.find("_cachedToolInfos = BuildToolInfos();") <= end:
+        fail("public tool metadata must be built after the default visibility filter")
+    return visible
+
+
+def assert_approval_overrides(config: str, registered: set[str]) -> None:
+    sections = re.findall(
+        r"(?ms)^\[mcp_servers\.oni\.tools\.([^]]+)\]\s*\n(.*?)(?=^\[|\Z)", config
+    )
+    config_names = [name for name, _ in sections]
+    duplicates = sorted(name for name, count in Counter(config_names).items() if count > 1)
+    if duplicates:
+        fail(f"duplicate .codex ONI tool sections: {duplicates}")
+    unexpected = set(config_names) - registered
+    if unexpected:
+        fail(f".codex ONI approval overrides reference unregistered tools: {sorted(unexpected)}")
+    # These are explicit approval overrides, not an inventory of tools/list.
+    # Preserve existing approval values without adding newly visible tool entries.
+    for name, body in sections:
+        if re.search(r'^approval_mode\s*=\s*"approve"\s*$', body, re.MULTILINE) is None:
+            fail(f".codex ONI tool {name} must retain approval_mode=approve")
+
+
 def main() -> None:
     root = Path(__file__).resolve().parents[1]
     tools_root = root / "mods" / "OniMcp" / "Tools"
@@ -321,10 +290,6 @@ def main() -> None:
             fail(f"{path.relative_to(root)} still references the retired server forwarding layer")
 
     initialize = extract_block(registry, "public static void Initialize()")
-    if "ONIMCP_LEGACY_TOOLS" not in initialize:
-        fail("Initialize must keep the legacy tool-surface switch")
-    if "CodeModeTools.ToolName" not in initialize or "CodeModeTools.SearchToolName" not in initialize:
-        fail("Initialize must keep code_mode and search visible by default")
     expressions = extract_calls(initialize, "Register")
     if len(expressions) != len(EXPECTED_REGISTERED):
         fail(f"Initialize must contain exactly {len(EXPECTED_REGISTERED)} Register calls, got {len(expressions)}")
@@ -341,10 +306,12 @@ def main() -> None:
         if factory is None:
             fail(f"cannot resolve registered expression: {expression.strip()}")
         if factory["hidden"]:
-            fail(f"public tool is hidden: {factory['canonical']}")
+            fail(f"registered tool factory is hidden: {factory['canonical']}")
         factories.append(factory)
 
     internal_expressions = extract_calls(initialize, "RegisterInternal")
+    if len(internal_expressions) != len(EXPECTED_INTERNAL):
+        fail(f"Initialize must contain exactly {len(EXPECTED_INTERNAL)} RegisterInternal calls, got {len(internal_expressions)}")
     internal_factories: list[dict[str, object]] = []
     for expression in internal_expressions:
         qualified_calls = re.findall(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*\(", expression)
@@ -367,6 +334,8 @@ def main() -> None:
             f"missing={sorted(EXPECTED_REGISTERED - registered)}, "
             f"unexpected={sorted(registered - EXPECTED_REGISTERED)}"
         )
+
+    visible = assert_default_public_surface(initialize, sources, registered)
 
     alias_owner: dict[str, str] = {}
     actual_aliases = {
@@ -444,29 +413,19 @@ def main() -> None:
             f"missing={sorted(camera_keys - navigation_keys)}"
         )
     config = (root / ".codex" / "config.toml").read_text(encoding="utf-8")
-    sections = re.findall(
-        r"(?ms)^\[mcp_servers\.oni\.tools\.([^]]+)\]\s*\n(.*?)(?=^\[|\Z)", config
-    )
-    config_names = [name for name, _ in sections]
-    duplicate_config = sorted(name for name, count in Counter(config_names).items() if count > 1)
-    if duplicate_config:
-        fail(f"duplicate .codex ONI tool sections: {duplicate_config}")
-    expected_visible = EXPECTED_VISIBLE
-    if set(config_names) != expected_visible:
-        fail(
-            ".codex ONI tools must equal the default public tools: "
-            f"missing={sorted(expected_visible - set(config_names))}, "
-            f"unexpected={sorted(set(config_names) - expected_visible)}"
-        )
-    for name, body in sections:
-        if re.search(r'^approval_mode\s*=\s*"approve"\s*$', body, re.MULTILINE) is None:
-            fail(f".codex ONI tool {name} must set approval_mode=approve")
+    assert_approval_overrides(config, registered)
+    config_names = set(re.findall(
+        r"(?m)^\[mcp_servers\.oni\.tools\.([^]]+)\]\s*$", config
+    ))
+    if config_names != EXPECTED_PUBLIC:
+        fail(".codex ONI approval entries must match the default public tools: "
+             f"expected {sorted(EXPECTED_PUBLIC)}, got {sorted(config_names)}")
     print(
-        f"OK: registered={len(registered)}, visible={len(EXPECTED_VISIBLE)}, "
-        f"internal={len(internal)}, aliases={len(alias_owner)}, "
-        f"operation-files={len(operation_files)}, "
+        f"OK: public={len(visible)}, registered={len(registered)}, internal={len(internal)}, aliases="
+        f"{len(alias_owner)}, operation-files={len(operation_files)}, "
         f"resource-controls={len(resource_controls)}"
     )
+    print("Default public: " + ", ".join(sorted(visible)))
     print("Registered: " + ", ".join(sorted(registered)))
     print("Internal: " + ", ".join(sorted(internal)))
 

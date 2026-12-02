@@ -8,10 +8,10 @@ import re
 from pathlib import Path
 
 from onimcp_verify_parsing import fail
-from verify_onimcp_tool_surface import EXPECTED_INTERNAL, EXPECTED_VISIBLE
+from verify_onimcp_tool_surface import EXPECTED_PUBLIC, EXPECTED_REGISTERED, EXPECTED_INTERNAL
 
 
-PUBLIC_SURFACE_MARKER = "Default public surface:"
+PUBLIC_SURFACE_MARKER = "Default public surface: search + code_mode:"
 
 
 def extract_public_surface(text: str) -> set[str]:
@@ -58,10 +58,10 @@ def main() -> None:
 
     guide = guide_path.read_text(encoding="utf-8")
     public_surface = extract_public_surface(guide)
-    if public_surface != EXPECTED_VISIBLE:
+    if public_surface != EXPECTED_PUBLIC:
         fail(
             "developer-guide default-public surface mismatch: "
-            f"expected {sorted(EXPECTED_VISIBLE)}, got {sorted(public_surface)}"
+            f"expected {sorted(EXPECTED_PUBLIC)}, got {sorted(public_surface)}"
         )
 
     tool_call_count = 0
@@ -75,12 +75,12 @@ def main() -> None:
         name = params.get("name")
         if not isinstance(name, str) or not name:
             fail(f"docs/api-developer-guide.md:{line}: tools/call example is missing params.name")
-        if name in EXPECTED_INTERNAL:
+        if name in (EXPECTED_REGISTERED | EXPECTED_INTERNAL) - EXPECTED_PUBLIC:
             fail(
-                f"docs/api-developer-guide.md:{line}: internal operation {name!r} "
+                f"docs/api-developer-guide.md:{line}: hidden operation {name!r} "
                 "must not be shown as a direct tools/call target"
             )
-        if name not in EXPECTED_VISIBLE:
+        if name not in EXPECTED_PUBLIC:
             fail(
                 f"docs/api-developer-guide.md:{line}: tools/call target {name!r} "
                 "is not in the default public surface"
@@ -92,9 +92,14 @@ def main() -> None:
         task = arguments.get("task")
         if not isinstance(task, str) or not task.strip():
             fail(
-                f"docs/api-developer-guide.md:{line}: legacy public tools/call example "
+                f"docs/api-developer-guide.md:{line}: public tools/call example "
                 "must include a non-empty arguments.task"
             )
+
+        if name == "code_mode":
+            code = arguments.get("code")
+            if not isinstance(code, str) or not code.strip():
+                fail(f"docs/api-developer-guide.md:{line}: code_mode requires non-empty code")
 
     if tool_call_count == 0:
         fail("developer guide must retain at least one tools/call example")

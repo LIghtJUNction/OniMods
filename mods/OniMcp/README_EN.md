@@ -1,30 +1,14 @@
-<div align="center">
-  <img src="./assets/logo.svg" alt="OniMcp" width="320">
-  <p><strong>Drive an Oxygen Not Included colony with JavaScript. <code>search</code> + <code>code_mode</code> · virtual world files · awaitable game events.</strong></p>
+# OniMcp
 
-  <p>
-    <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922"><img src="https://img.shields.io/badge/Steam%20Workshop-OniMcp-1b2838?style=flat-square&logo=steam&logoColor=white" alt="Steam Workshop"></a>
-    <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839"><img src="https://img.shields.io/badge/Requires-Jlib%20%E2%89%A5%200.3.10-c2410c?style=flat-square" alt="Requires Jlib"></a>
-    <img src="https://img.shields.io/badge/Version-0.2.12-ea580c?style=flat-square" alt="Version">
-    <img src="https://img.shields.io/badge/MCP-2025--11--25-1c1917?style=flat-square" alt="MCP">
-    <img src="https://img.shields.io/badge/Tool%20Surface-search%20%2B%20code__mode-15803d?style=flat-square" alt="search + code_mode">
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AUL%201.0--draft.1-57534e?style=flat-square" alt="License"></a>
-  </p>
+<img src="./assets/logo.svg" alt="OniMcp" width="180">
 
-  <p>
-    <a href="#quick-start">Quick start</a> ·
-    <a href="#see-code_mode-in-action">In action</a> ·
-    <a href="#oni-primitives-and-events">Primitives &amp; events</a> ·
-    <a href="#multicomponent-cells">Multicomponent</a> ·
-    <a href="#connection-and-safety-boundaries">Safety</a> ·
-    <a href="#validation-scope">Validation</a> ·
-    <a href="README.md">简体中文</a>
-  </p>
+Read and operate an Oxygen Not Included colony with JavaScript.
+Use `search` to discover interfaces and `code_mode` to combine virtual files, game operations and event waits.
 
-  <a href="README.md"><img src="preview.png" width="720" alt="OniMcp preview"></a>
-</div>
+[![Steam Workshop](https://img.shields.io/badge/Steam%20Workshop-OniMcp-1b2838?style=flat-square&logo=steam&logoColor=white)](https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922)
+[![Requires Jlib](https://img.shields.io/badge/Requires-Jlib%20%E2%89%A5%200.3.10-57534e?style=flat-square)](https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839)
 
----
+[简体中文](README.md) · [Quick start](#quick-start) · [Primitives & events](#oni-primitives-and-events) · [Validation](#validation-scope)
 
 OniMcp exposes a running **Oxygen Not Included** game as a local MCP (Model Context Protocol) server. Any MCP client can inspect a colony, diagnose problems, and run bounded game operations. The mod provides the interface; you choose the model and client.
 
@@ -32,23 +16,23 @@ This README describes **OniMcp 0.2.12**, which requires an enabled **Jlib 0.3.10
 
 ## Why `code_mode`?
 
-Instead of flooding the model with dozens of narrow tools and polling loops, OniMcp exposes **two public tools**: a read-only `search` discovery tool and `code_mode` (powered by an embedded Jint ES2020 engine):
+OniMcp exposes **two public tools**: a read-only `search` discovery tool and `code_mode` (powered by an embedded Jint ES2020 engine):
+
+| Tool | Purpose |
+| --- | --- |
+| `search` | Read-only discovery of virtual files, events, primitives and operation schemas |
+| `code_mode` | Combine reads, game operations and event waits in JavaScript |
+
+The scripting interface covers four areas:
 
 | Dimension | Design |
 | --- | --- |
 | **Observation** | Read the live world like a repo of virtual files (`/active/map/viewport.md`, `/active/colony/status.oni`, `/active/dupes/index.oni`) |
 | **Action** | Apply `SEARCH/REPLACE` text edits to virtual files, or call hazard-checked typed primitives (`oni.dig`, `oni.build`, `oni.wire`, …) |
 | **Time** | `await oni.waitEvent(...)` / `oni.waitFor(...)` directly in JavaScript — the script blocks while the game keeps running |
-| **Discovery** | `oni.tools()` returns every underlying operation and parameter schema at runtime |
+| **Discovery** | `search` and `oni.tools(name?, options?)` discover operations on demand; an exact name returns the standard parameter schema |
 
 > Need the legacy multi-tool surface? Set `ONIMCP_LEGACY_TOOLS=1` before starting the game.
-
-### Public tools
-
-| Tool | Purpose |
-| --- | --- |
-| `code_mode` | Run JavaScript to read virtual world files, await game events, and call guarded primitives |
-| `search` | Read-only discovery of virtual files, events, primitives, and underlying operation schemas |
 
 ## See `code_mode` in action
 
@@ -98,7 +82,25 @@ return { status, hit };
 | **Event hub** | `oni.waitEvent(types, opts)` · `oni.events.since(seq, types)` · `oni.events.seq()` | Edge-triggered events: `cycle_start`, `day_start`, `night_start`, `red_alert_on/off`, `dupe_arrived/died/suffocating/low_health/starving`, `building_complete`, `research_complete`, `notification`, `game_loaded`, or `*` |
 | **Guarded actions** | `oni.dashboard()` · `oni.map(x1,y1,x2,y2)` · `oni.ports(x,y,prefab)` · `oni.dig` · `oni.build` · `oni.wire` · `oni.mop/sweep/harvest/cancel` · `oni.deconstruct` · `oni.enable` · `oni.priority` · `oni.research` · `oni.moveDupe` · `oni.pod.list()/claim()` | Dig checks adjacent liquids/falling solids and cancels unreachable cells; build refuses missing material by default; pod claims flag liquid/gas spills |
 | **Physics & math** | `oni.element(name)` · `oni.calc.cToK/kToC/heatKDTU/perCycle/perSecond/clamp` | Live element SHC, thermal conductivity and phase points for heat/throughput math |
-| **Discovery** | `oni.tools(name?)` · `oni.call(tool, args)` · `oni.agent(action, args)` | Inspect and invoke every internal/hidden operation (`world_editor`, `game_control`, `building_control`, …) |
+| **Discovery** | `oni.tools(name?, options?)` · `oni.call(tool, args)` · `oni.agent(action, args)` | Filter operations and inspect their parameters; use `oni.call` to invoke underlying handlers (`world_editor`, `game_control`, `building_control`, …) |
+
+### Discover operations on demand
+
+`oni.tools(name?, options?)` accepts an optional exact name and filter options. An exact name returns the operation's standard `inputSchema`, preserving nested array `items` and the original types of `enum` values. Without a name, it returns a filtered catalog.
+
+| Option | Purpose |
+| --- | --- |
+| `query` | Match operations by query text |
+| `group` | Filter by operation group |
+| `mode` | Filter by declared operation capability |
+| `risk` | Filter by declared risk level |
+| `limit` | Maximum results; defaults to 30 and accepts at most 100 |
+
+`mode` describes a catalog capability; it does not grant execution permission. Calls still follow the underlying operation's validation and execution rules.
+
+```js
+return oni.tools("game_control");
+```
 
 <details>
 <summary>Common virtual paths and MCP resource URIs</summary>
@@ -125,17 +127,26 @@ Pressure and liquid occupancy expose separate `pressureAvailable` and `liquidVol
 
 ## Validation scope
 
-Build, host and live-game evidence are reported separately:
+The following preserves the build and live-game record from the 0.2.12 single-tool checkpoint and lists current tool-surface acceptance separately:
 
 | Layer | Current status |
 | --- | --- |
-| **Build & host tests** | `0.2.12` builds and packages; protocol checks, task routing and the Jint prelude pass standalone host tests |
-| **Live game (verified)** | Mod loads in ONI; `tools/list` exposes `code_mode` and `search`; `oni.tools()` returns the primitive catalog; `oni.call('game_control', ...)` starts a save load (`loaded: true`) |
-| **Live game (pending)** | `oni.dashboard()`, `oni.waitEvent` and `GameEventHub` firing on a loaded colony; FPS impact of the throttled poller (1 s base, 5 s heavy scans — not yet deployed to a running game) |
+| **Historical build & host tests (0.2.12)** | `0.2.12` builds and packages; protocol checks, task routing and the Jint prelude pass standalone host tests |
+| **Historical live game (0.2.12 single-tool build)** | The mod loaded in ONI; `tools/list` then exposed only `code_mode`; `oni.tools()` returned the primitive catalog; `oni.call('game_control', ...)` started a save load (`loaded: true`) |
+| **Current build & host tests** | Release build and packaging pass with no warnings or errors; 27 Core regression groups and 23 Server regressions pass, covering catalog schemas, wait cleanup and save-load context isolation |
+| **Current tool-surface acceptance** | `search` + `code_mode`, filtered catalogs and standard schemas await a live-game check; ONI is not running on the development host during this iteration |
+| **Colony behavior (pending)** | `oni.dashboard()`, `oni.waitEvent` and `GameEventHub` firing on a loaded colony; FPS impact of the throttled poller (1 s base, 5 s heavy scans — not yet deployed to a running game) |
 
 See the [changelog](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/CHANGELOG.md), [protocol compatibility record](https://github.com/LIghtJUNction/OniMods/blob/main/docs/mcp-protocol-retirement.md), and [surface verification script](https://github.com/LIghtJUNction/OniMods/blob/main/scripts/verify_onimcp_tool_surface.py).
 
 ## Demonstrations and feedback
+
+<details>
+<summary>Mod preview</summary>
+
+<img src="preview.png" width="720" alt="OniMcp preview">
+
+</details>
 
 Historical repository screenshots (not this 0.2.12 acceptance run):
 

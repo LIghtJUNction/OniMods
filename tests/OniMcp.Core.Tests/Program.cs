@@ -49,6 +49,8 @@ internal static class Program
         Run("tool cache respects visibility after all-tools access", CacheVisibility);
         Run("public catalog preserves schemas and internal operation isolation", MetadataIsolation);
         Run("array schemas declare JSON Schema items", ArraySchemaItems);
+        Run("code-mode catalog preserves discovery contracts", CodeModeCatalogRegression.Run);
+        Run("code-mode waits preserve completion, elapsed time and pause cleanup", CodeModeRuntimeRegression.Run);
         Run("all static resources dispatch to their registered operation", StaticResources);
         Run("public read continuations preserve complete state", PublicReadGuidanceRegression.Run);
         Run("dynamic resource routes preserve read actions and reject sandbox routes", DynamicResources);
@@ -296,8 +298,12 @@ internal static class Program
         }
         foreach (var info in infos)
         {
+            var definition = OniToolRegistry.GetVisibleTools().Single(tool => tool.Name == info.Name);
+            var required = new HashSet<string>(definition.Parameters
+                .Where(parameter => parameter.Value.Required)
+                .Select(parameter => parameter.Key)) { "task" };
             Require(info.InputSchema.Required.Count(name => name == "task") == 1
-                && info.InputSchema.Required.Contains("action"), "Required schema fields changed: " + info.Name);
+                && required.SetEquals(info.InputSchema.Required), "Required schema fields changed: " + info.Name);
             Require(!info.InputSchema.Properties.ContainsKey("x"),
                 "Coordinate schema boundary changed: " + info.Name);
             Require(info.Execution.TaskSupport == "optional", "Task support changed: " + info.Name);

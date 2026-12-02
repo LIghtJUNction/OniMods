@@ -91,7 +91,7 @@ namespace OniMcp.Tools
             {
                 case "tools":
                 case "catalog":
-                    return CallToolResult.Text(CodeModeTools.SearchCatalog(args["query"]?.ToString()));
+                    return CodeModeCatalog.Describe(OniToolRegistry.GetAllOperations(), args);
                 case "world":
                 case "map":
                     return WorldSearchTools.SearchWorld().Handler(args);
@@ -119,9 +119,9 @@ namespace OniMcp.Tools
         private static JObject BuildForwardArgs(JObject args)
         {
             var forwarded = args == null ? new JObject() : (JObject)args.DeepClone();
-            string query = Query(args);
-            if (!string.IsNullOrWhiteSpace(query))
-                forwarded["query"] = query;
+            JToken query = args?["query"] ?? args?["target"] ?? args?["search"];
+            if (query != null)
+                forwarded["query"] = query.DeepClone();
 
             forwarded.Remove("domain");
             forwarded.Remove("target");

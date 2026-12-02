@@ -7,12 +7,14 @@ description: Use when iterating on the ONI MCP server so an agent can build with
 
 Use this workflow for end-to-end ONI MCP server improvement, especially when the goal is to make test agents control Oxygen Not Included with minimal manual steering.
 
+The default public MCP tools are `search` and `code_mode`. Treat compact examples such as `game_control domain=launch action=status` below as operation shorthand: invoke them with `oni.call("game_control", {domain: "launch", action: "status"})` inside `code_mode`, with a nonempty outer `task`. Discover the operation schema before constructing its arguments; do not send a hidden operation as a direct `tools/call` target.
+
 ## Operating Loop
 
 1. Inspect current state first.
    - Run `git status --short`.
    - Check whether ONI is already running and whether `http://localhost:8788/mcp/` responds.
-   - Read the current MCP catalog with `server_control domain=catalog action=manifest` or a targeted catalog search before assuming schemas.
+   - Read `tools/list`, use the public `search` tool, or call `oni.tools(name?, options?)` inside `code_mode` before assuming schemas.
 
 2. Batch implementation before restarting ONI.
    - Prefer one implementation batch, then one `onim build`, one `onim dev`, one ONI restart, and one runtime test batch.
@@ -61,9 +63,9 @@ Prefer the bundled smoke script after MCP endpoint is online:
 python .agents/skills/oni-mcp-autonomous-iteration/scripts/runtime_smoke.py
 ```
 
-It verifies JSON-RPC initialize, the legacy seven-tool surface (enable with `ONIMCP_LEGACY_TOOLS=1`) or the authenticated full surface, launch status, planning parse, and `world_editor` active-world lifecycle behavior. With a loaded colony it runs snapshot and world-sequence reads directly on the full surface. At the main menu it requires a structured `game_not_loaded` active-file response and only preflights the hidden read calls. It never places orders.
+It verifies initialization for MCP 2025-06-18 and 2025-11-25, their Tasks capability boundary, rejection of retired discovery, and the exact two-tool default surface or explicitly enabled legacy catalog. Hidden operations run through `code_mode` and `oni.call`; the script preserves operation errors, checks authoritative glyphs and live colony/map reads, and requires a structured `game_not_loaded` response at the main menu. It never places orders.
 
-For long-run survival validation, use:
+The retained `survival_watch.py` helper uses direct legacy operation calls. Migrate and validate its transport against the current public surface before treating a run as acceptance evidence. Its historical command line is:
 
 ```bash
 python .agents/skills/oni-mcp-autonomous-iteration/scripts/survival_watch.py --target-cycles 100 --poll-seconds 20 --speed 3

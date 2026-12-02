@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import base64
 import json
 import sys
 import time
@@ -10,31 +9,18 @@ from loopback_http import open_url
 
 URL = "http://127.0.0.1:8788/mcp/"
 PROTOCOL = "2025-11-25"
-MODERN_PROTOCOL = "2026-07-28"
-MODERN_SAFE_TOOLS = {"benchmark"}
-# Legacy surface exposed when ONIMCP_LEGACY_TOOLS=1. The default surface is
-# search + code_mode and is validated by the documented public tool reference.
-DEFAULT_PUBLIC_TOOLS = {
-    "agent_control",
-    "benchmark",
-    "building_control",
-    "navigation_control",
-    "game_control",
-    "orders_control",
-    "server_control",
-    "world_editor",
-}
-FULL_PUBLIC_TOOLS = DEFAULT_PUBLIC_TOOLS | {
-    "colony_control",
-    "dupes_control",
-    "read_control",
-    "search_control",
+COMPATIBLE_PROTOCOL = "2025-06-18"
+DEFAULT_PUBLIC_TOOLS = {"search", "code_mode"}
+LEGACY_PUBLIC_TOOLS = DEFAULT_PUBLIC_TOOLS | {
+    "agent_control", "benchmark", "building_control", "navigation_control",
+    "game_control", "orders_control", "server_control", "world_editor",
 }
 
 
 class McpClient:
-    def __init__(self, url):
+    def __init__(self, url, protocol=PROTOCOL):
         self.url = url
+        self.protocol = protocol
         self.session_id = None
         self.next_id = 1
 
@@ -42,7 +28,7 @@ class McpClient:
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream",
-            "Mcp-Protocol-Version": PROTOCOL,
+            "Mcp-Protocol-Version": self.protocol,
         }
         if self.session_id:
             headers["Mcp-Session-Id"] = self.session_id
@@ -90,119 +76,81 @@ class McpClient:
         )
 
 
-class ModernMcpClient:
-    def __init__(self, url):
-        self.url = url
-        self.next_id = 2000
 
-    def request(self, method, params=None, timeout=20):
-        params = dict(params or {})
-        params["_meta"] = {
-            "io.modelcontextprotocol/protocolVersion": MODERN_PROTOCOL,
-            "io.modelcontextprotocol/clientCapabilities": {},
-            "io.modelcontextprotocol/clientInfo": {
-                "name": "oni-runtime-smoke",
-                "version": "1",
-            },
-        }
-        payload = {
-            "jsonrpc": "2.0",
-            "id": self.next_id,
-            "method": method,
-            "params": params,
-        }
-        self.next_id += 1
-        headers = {
-            "Content-Type": "application/json",
-            "Accept": "application/json, text/event-stream",
-            "Mcp-Protocol-Version": MODERN_PROTOCOL,
-            "Mcp-Method": method,
-        }
-        principal = modern_principal_name(method, params)
-        if principal is not None:
-            headers["Mcp-Name"] = modern_header_value(principal)
-
-        req = urllib.request.Request(
-            self.url,
-            data=json.dumps(payload).encode(),
-            headers=headers,
-        )
-        with open_url(req, timeout=timeout) as response:
-            assert_true(
-                response.headers.get("Mcp-Session-Id") is None,
-                f"modern {method} unexpectedly received Mcp-Session-Id",
-            )
-            assert_true(
-                response.headers.get("Mcp-Protocol-Version") == MODERN_PROTOCOL,
-                f"modern {method} response omitted protocol version",
-            )
-            body = response.read().decode()
-
-        result = parse_jsonrpc_body(body)
-        if not result:
-            raise RuntimeError(f"modern {method} returned empty response")
-        if "error" in result:
-            raise RuntimeError(f"modern {method} rpc error: {result['error']}")
-        return result["result"]
-
-    def call_tool(self, name, arguments, timeout=30):
-        arguments = dict(arguments)
-        arguments.setdefault("task", f"runtime smoke: modern {name}")
-        return self.request(
-            "tools/call",
-            {"name": name, "arguments": arguments},
-            timeout=timeout,
-        )
-
-
-def modern_principal_name(method, params):
-    if method in ("tools/call", "prompts/get"):
-        return params.get("name")
-    if method == "resources/read":
-        return params.get("uri")
-    return None
-
-
-def modern_header_value(value):
-    safe_plain = (
-        bool(value)
-        and not value[0].isspace()
-        and not value[-1].isspace()
-        and all(0x20 <= ord(ch) <= 0x7E for ch in value)
-        and not (value.startswith("=?base64?") and value.endswith("?="))
+def initialize_session(client):
+    init = client.request(
+        "initialize",
+        {"protocolVersion": client.protocol, "capabilities": {},
+         "clientInfo": {"name": "oni-runtime-smoke", "version": "1"}},
     )
-    if safe_plain:
-        return value
-    encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
-    return f"=?base64?{encoded}?="
+    assert_true(init.get("protocolVersion") == client.protocol, "protocol mismatch")
+    assert_true(client.session_id, "missing MCP session id")
+    capabilities = init.get("capabilities") or {}
+    assert_true("tools" in capabilities and "resources" in capabilities,
+                "initialize omitted tools or resources capability")
+    assert_true(("tasks" in capabilities) == (client.protocol == PROTOCOL),
+                "initialize advertised the wrong task capability")
+    client.notify("notifications/initialized")
+    return init
 
 
-def run_modern_smoke(url):
-    client = ModernMcpClient(url)
-    discover = client.request("server/discover")
-    supported = set(discover.get("supportedVersions", []))
-    assert_true(supported == {MODERN_PROTOCOL},
-                f"modern discovery advertised unexpected versions: {sorted(supported)}")
-    capabilities = discover.get("capabilities") or {}
-    assert_true("resources" in capabilities, "modern discovery omitted resources capability")
-    assert_true("tools" in capabilities, "modern discovery omitted tools capability")
+def assert_retired_method_rejected(client):
+    request = {"jsonrpc": "2.0", "id": client.next_id, "method": "server/discover"}
+    client.next_id += 1
+    try:
+        response = client.post(request)
+    except urllib.error.HTTPError as error:
+        if error.code != 400:
+            raise
+        response = parse_jsonrpc_body(error.read().decode())
+    assert_true(isinstance(response, dict)
+                and response.get("error", {}).get("code") == -32601,
+                f"retired server/discover was not rejected: {response}")
 
-    tools_result = client.request("tools/list")
-    tools = tools_result.get("tools", [])
-    tool_names = [tool.get("name") for tool in tools if tool.get("name")]
-    assert_true(tool_names == sorted(tool_names), f"modern tools/list order is unstable: {tool_names}")
-    assert_true(set(tool_names) == MODERN_SAFE_TOOLS,
-                f"unexpected modern tool surface: {tool_names}")
 
-    result = client.call_tool("benchmark", {"iterations": 1, "cases": "toolList"})
-    payload = result_json(result)
-    assert_tool_success(result, payload, "modern benchmark")
-    return {
-        "protocol": MODERN_PROTOCOL,
-        "toolCount": len(tools),
-        "tools": tool_names,
-        "benchmark": payload,
-    }
+def classify_tool_surface(tool_names):
+    if tool_names == DEFAULT_PUBLIC_TOOLS:
+        return "default_public"
+    if tool_names == LEGACY_PUBLIC_TOOLS:
+        return "legacy_catalog"
+    raise AssertionError(
+        "unexpected tools/list surface: "
+        f"missing_default={sorted(DEFAULT_PUBLIC_TOOLS - tool_names)}, "
+        f"unexpected={sorted(tool_names - LEGACY_PUBLIC_TOOLS)}, "
+        f"actual={sorted(tool_names)}"
+    )
+
+
+def call_operation(client, name, arguments):
+    """Keep MCP errors intact while invoking hidden operations through code_mode."""
+    if name in DEFAULT_PUBLIC_TOOLS:
+        return client.call_tool(name, arguments)
+    request = json.dumps({"name": name, "arguments": arguments}, ensure_ascii=False)
+    code = "const request = " + request + ";\n" + """
+let wrapped;
+try {
+  wrapped = {ok: true, value: await oni.call(request.name, request.arguments)};
+} catch (error) {
+  const message = String(error.message || error);
+  let value;
+  try { value = JSON.parse(message); }
+  catch (_) { value = {text: message}; }
+  wrapped = {ok: false, value};
+}
+print(JSON.stringify(wrapped));
+"""
+    result = client.call_tool(
+        "code_mode", {"task": f"runtime smoke: {name}", "code": code}
+    )
+    if result.get("isError", False):
+        return result
+    wrapped = result_json(result)
+    assert_true(isinstance(wrapped, dict)
+                and isinstance(wrapped.get("ok"), bool) and "value" in wrapped,
+                f"code_mode returned an invalid operation envelope: {wrapped}")
+    value = wrapped["value"]
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    return {"isError": not wrapped["ok"], "content": [{"type": "text", "text": text}]}
 
 
 def parse_jsonrpc_body(body):
@@ -258,7 +206,7 @@ def is_error_payload(payload):
 def call_result_with_retry(client, name, args, attempts=3, delay=1.0):
     last = None
     for attempt in range(attempts):
-        result = client.call_tool(name, args)
+        result = call_operation(client, name, args)
         payload = result_json(result)
         text = payload.get("text") if isinstance(payload, dict) else None
         if not text or "Sequence contains no elements" not in text:
@@ -275,7 +223,7 @@ def assert_tool_success(result, payload, label):
 
 
 def core_state_calls():
-    """Read both colony and spatial state through the advertised world_editor."""
+    """Read colony and spatial state through code_mode and the world_editor operation."""
     return [
         ("colony", {"command": "read", "path": "/active/colony/status.oni", "profile": "minimal",
                     "syncView": False, "focusCamera": False}),
@@ -322,8 +270,8 @@ def run_core_state_checks(client):
     return snapshot, results
 
 
-def optional_full_state_calls():
-    """Only call these when tools/list explicitly advertises the full surface."""
+def additional_state_calls():
+    """Exercise internal read operations through oni.call after a save is loaded."""
     return [
         {
             "name": "colony_control",
@@ -340,36 +288,17 @@ def optional_full_state_calls():
 
 
 def main():
-    open_url(URL, timeout=3).read()
-    modern = run_modern_smoke(URL)
-
+    compatible = McpClient(URL, COMPATIBLE_PROTOCOL)
+    initialize_session(compatible)
+    assert_retired_method_rejected(compatible)
     client = McpClient(URL)
-    init = client.request(
-        "initialize",
-        {
-            "protocolVersion": PROTOCOL,
-            "capabilities": {},
-            "clientInfo": {"name": "oni-runtime-smoke", "version": "1"},
-        },
-    )
-    assert_true(init.get("protocolVersion") == PROTOCOL, "protocol mismatch")
-    assert_true(client.session_id, "missing MCP session id")
-    client.notify("notifications/initialized")
+    initialize_session(client)
+    assert_retired_method_rejected(client)
 
     tools = client.request("tools/list").get("tools", [])
     tool_names = {tool.get("name") for tool in tools if tool.get("name")}
-    if tool_names == DEFAULT_PUBLIC_TOOLS:
-        surface = "default_public"
-    elif tool_names == FULL_PUBLIC_TOOLS:
-        surface = "authenticated_full"
-    else:
-        assert_true(
-            False,
-            "unexpected tools/list surface: "
-            f"missing_default={sorted(DEFAULT_PUBLIC_TOOLS - tool_names)}, "
-            f"unexpected={sorted(tool_names - FULL_PUBLIC_TOOLS)}, "
-            f"actual={sorted(tool_names)}",
-        )
+    assert_true(len(tool_names) == len(tools), "tools/list contains duplicate or unnamed tools")
+    surface = classify_tool_surface(tool_names)
 
     checks = [
         (
@@ -434,14 +363,13 @@ def main():
         snapshot, core_results = run_core_state_checks(client)
         results.extend(core_results)
         state_mode = "public_virtual_files"
-        if surface == "authenticated_full":
-            for call in optional_full_state_calls():
-                state_result, state_payload = call_result_with_retry(
-                    client, call["name"], call["arguments"]
-                )
-                assert_tool_success(state_result, state_payload, call["name"])
-                results.append({"tool": call["name"], "payload": state_payload})
-            state_mode = "public_virtual_files_and_direct_full_surface"
+        for call in additional_state_calls():
+            state_result, state_payload = call_result_with_retry(
+                client, call["name"], call["arguments"]
+            )
+            assert_tool_success(state_result, state_payload, call["name"])
+            results.append({"tool": call["name"], "payload": state_payload})
+        state_mode = "virtual_files_and_internal_reads"
 
     if snapshot is not None:
         assert_true(snapshot.get("ok", True), "snapshot reported failure")
@@ -449,7 +377,7 @@ def main():
 
     print(json.dumps({
         "ok": True,
-        "modern": modern,
+        "protocols": [COMPATIBLE_PROTOCOL, PROTOCOL],
         "surface": surface,
         "toolCount": len(tools),
         "gameLoaded": game_loaded,
