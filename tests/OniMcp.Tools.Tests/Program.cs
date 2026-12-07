@@ -58,6 +58,7 @@ internal static class Program
         Console.WriteLine("Reciprocal utility connection scenarios passed: " + UtilityConnectionEditPolicyRegression.Run());
         SandboxPropertyPolicyRegression.Run();
             Console.WriteLine("Sandbox typed-value regression: " + SandboxOperationValuesRegression.Run() + " checks passed");
+            Console.WriteLine("Sandbox native clear compatibility: " + SandboxClearCompatibilityRegression.Run() + " checks passed");
         GameControlRoutingRegression.Run();
         NewGameOpeningRegression.Run();
         StarterCrewRegression.Run();

@@ -37,7 +37,7 @@ print(oni.call('game_control', {
 | --- | --- |
 | `build` | 必须显式给出 `material` 或 `materials`，二者不能同时出现；数组长度须匹配原生材料槽。检查元素、温度、边界和同层占用，通过 `BuildingDef.Build` 创建建筑。 |
 | `connect` | 只接受一个已完成管线节点；`connections` 使用 `Left, Right, Up, Down` 或字符串 `0`。同时更新边的两端及其持久化字段。 |
-| `clear`、`clean_debris` | 可使用当前星球的 `all=true`；始终保留复制人。`clear` 默认保留打印舱、自然背景墙和 Void 边界。 |
+| `clear`、`clean_debris` | 可使用当前星球的 `all=true`；始终保留复制人。`clear` 默认保留打印舱、自然背景墙和 Void 边界；`status.clearAvailable` 显示当前游戏 API 是否支持这些要求，不支持时整批在写入前拒绝。 |
 | `paint` | 元素质量 0–100000 kg、温度 1–10000 K；默认跳过固体格。 |
 | `spawn`、`plant` | 不生成复制人；`plant` 要求空的原生种植容器，已有同类植物时跳过。 |
 | `fill_pipe` | 明确指定 `gas` 或 `liquid`，单次质量分别不超过 1 kg 或 10 kg，且须大于零。 |
@@ -63,7 +63,7 @@ print(oni.call('game_control', {
 
 原生连接管理器会自动补上邻格的反向位，但不会自动清除反向位。只修改一端，可能留下单向边；只修改管理器，又会遗漏组件保存的数据。因此 [SandboxUtilityConnections](../mods/OniMcp/Tools/Impl/Core/SandboxUtilityConnections.cs) 使用原生 `KAnimGraphTileVisualizer.UpdateConnections` 更新所有计划内端点，并读回物理掩码和组件字段。
 
-写入前检查所有可能受影响的保留边与外侧邻格。已有单向边或互相矛盾的目标会被拒绝，不会扩大为整张管网的自动修复。纯 `connect` 批次先整体预检；预检失败返回 `phase=preflight`、`completedOperations=0`、空回执和空失败索引，表示没有写入。实际修改在同一次主线程处理内同步完成，不在两端之间主动让出帧；这仍需要游戏内模拟和保存重载验证。
+写入前检查所有可能受影响的保留边与外侧邻格。已有单向边或互相矛盾的目标会被拒绝，不会扩大为整张管网的自动修复。纯 `connect` 批次先整体预检；包含 `clear` 的批次也会先检查原生 API 能否显式保留自然背景墙，旧的三参数接口不会被当作等价替代。预检失败返回 `phase=preflight`、`completedOperations=0`、空回执和空失败索引，表示整个被拒绝的批次没有写入。实际修改在同一次主线程处理内同步完成，不在两端之间主动让出帧；这仍需要游戏内模拟和保存重载验证。
 
 建造流程不再额外调用旧的自动连接辅助方法。计划应为所有管线显式给出最终连接图。桥的原生端口占用检查继续保留，冲突信息会标明占格、层和已有 prefab。
 

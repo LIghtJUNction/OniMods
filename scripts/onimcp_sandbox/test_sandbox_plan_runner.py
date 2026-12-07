@@ -437,6 +437,21 @@ runpy.run_path(sys.argv[0], run_name='__main__')
             self.assertEqual(result["batches"][-1]["state"], "preflight_rejected")
             self.assertEqual([event[0] for event in native.events], ["status", "batch", "batch"])
 
+    def test_mixed_clear_capability_rejection_confirms_zero_batch_writes(self):
+        rejection = {"ok": False, "phase": "preflight", "completedOperations": 0,
+                     "failedIndex": None, "receipts": [], "error": "clear unavailable"}
+        operations = tiles(1) + [{"kind": "clear", "x": 20, "y": 20}]
+        with tempfile.TemporaryDirectory() as directory:
+            native = NativeDouble(batch_results=[rejection])
+            with self.assertRaises(runner.PlanApplyError) as raised:
+                runner.apply(native, operations, journal_dir=directory)
+            report = raised.exception.report
+            self.assertEqual(report["completed"], [])
+            self.assertEqual(report["unknown"], [])
+            self.assertEqual(report["not_executed"], [0, 1])
+            self.assertFalse(report["applied"])
+            self.assertEqual(report["batches"][0]["state"], "preflight_rejected")
+
     def test_preflight_no_write_guarantee_requires_the_exact_contract(self):
         base = {"ok": False, "phase": "preflight", "completedOperations": 0,
                 "failedIndex": None, "receipts": [], "error": "rejected"}

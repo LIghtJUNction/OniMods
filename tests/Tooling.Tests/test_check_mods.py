@@ -82,6 +82,28 @@ class CheckModsTests(unittest.TestCase):
         self.assertEqual(result.stdout.count("RUN tests/New.Tests\n"), 1)
         self.assertIn("NOT RUN executable C# regressions", result.stdout)
 
+    def test_missing_sandbox_test_directory_is_not_registered(self):
+        suite = self.root / "scripts/onimcp_sandbox"
+        self.assertFalse(suite.exists())
+        result = self.run_runner("--static-only", "--dotnet", str(self.root / "missing-sdk"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        relative = str(suite.relative_to(self.root))
+        self.assertNotIn(f"RUN {relative}\n", result.stdout)
+        self.assertIn("1/1 checks passed", result.stdout)
+
+    def test_sandbox_test_directory_runs_once_when_tests_exist(self):
+        self.add_unittest("scripts/onimcp_sandbox/test_first.py", "sandbox-first")
+        self.add_unittest("scripts/onimcp_sandbox/test_second.py", "sandbox-second")
+        result = self.run_runner("--static-only", "--dotnet", str(self.root / "missing-sdk"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        relative = str(Path("scripts") / "onimcp_sandbox")
+        self.assertEqual(result.stdout.count(f"RUN {relative}\n"), 1)
+        self.assertEqual(
+            (self.root / "events.txt").read_text().splitlines(),
+            ["sandbox-first", "sandbox-second"],
+        )
+        self.assertIn("2/2 checks passed", result.stdout)
+
     def test_game_dependent_checks_are_visible_and_never_started(self):
         for name in ("verify_restart_packaging.py", "test_legacy_workshop_package.py"):
             self.record_check("scripts/" + name, "game-check-must-not-run", failure=True)

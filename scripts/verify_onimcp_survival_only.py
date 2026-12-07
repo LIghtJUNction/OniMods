@@ -34,6 +34,14 @@ def main() -> int:
     for guard in ('JTokenType.Boolean', 'IsPaused', '!Game.Instance.SandboxModeActive', 'current asteroid', 'deleteMinions: false'):
         if guard not in explicit:
             failures.append("Explicit sandbox guard missing: " + guard)
+    clear_guard = explicit.find("DestroyCellPreservingBackwall == null")
+    batch_writes = explicit.find("var receipts = new JArray()")
+    if not (0 <= clear_guard < batch_writes):
+        failures.append("Native clear capability must be checked before any batch operation")
+    if "GameUtil.DestroyCell(" in explicit:
+        failures.append("Version-specific clear call bypasses capability binding")
+    if "DestroyCellPreservingBackwall(cell, CellEventLogger.Instance.SandBoxTool, false, false)" not in explicit:
+        failures.append("Native clear must explicitly preserve duplicants and natural backwalls")
     sandbox = MOD / "Tools/Impl/Sandbox"
     if sandbox.exists() and any(sandbox.glob("*.cs")):
         failures.append("The direct-world mutation implementation directory must be removed")

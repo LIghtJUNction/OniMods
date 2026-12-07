@@ -13,6 +13,9 @@ namespace OniMcp.Tools
     // Deliberate sandbox-only operations. Normal construction routes remain native orders.
     internal static class SandboxControlTools
     {
+        private static readonly Action<int, CellElementEvent, bool, bool> DestroyCellPreservingBackwall =
+            SandboxClearCompatibility.Bind<CellElementEvent>(typeof(GameUtil));
+
         private static CallToolResult Result(object value) =>
             CallToolResult.Text(JsonConvert.SerializeObject(value));
 
@@ -53,15 +56,19 @@ namespace OniMcp.Tools
                 var operations = payload["operations"] as JArray;
                 if (operations == null || operations.Count == 0 || operations.Count > 4096)
                     return CallToolResult.Error("payload.operations must contain between 1 and 4096 bounded operations.");
-                if (operations.All(token => token is JObject operation && operation.Value<string>("kind") == "connect"))
+                try
                 {
-                    try { SandboxUtilityConnections.ValidateBatch(operations.Cast<JObject>().ToList()); }
-                    catch (Exception error)
-                    {
-                        return Result(new { ok = false, phase = "preflight", completedOperations = 0,
-                            failedIndex = (int?)null, error = error.Message, receipts = new JArray(),
-                            note = "No native connection changes were applied." });
-                    }
+                    if (operations.Any(token => token is JObject op && op.Value<string>("kind") == "clear")
+                        && DestroyCellPreservingBackwall == null)
+                        throw new NotSupportedException("This game API cannot explicitly preserve natural backwalls; clear is unavailable. No batch operations were applied.");
+                    if (operations.All(token => token is JObject op && op.Value<string>("kind") == "connect"))
+                        SandboxUtilityConnections.ValidateBatch(operations.Cast<JObject>().ToList());
+                }
+                catch (Exception error)
+                {
+                    return Result(new { ok = false, phase = "preflight", completedOperations = 0,
+                        failedIndex = (int?)null, error = error.Message, receipts = new JArray(),
+                        note = "No native sandbox changes were applied." });
                 }
                 var receipts = new JArray();
                 for (int i = 0; i < operations.Count; i++)
@@ -90,6 +97,7 @@ namespace OniMcp.Tools
                 offset = new { x = world.WorldOffset.x, y = world.WorldOffset.y },
                 size = new { x = world.WorldSize.x, y = world.WorldSize.y },
                 cheatsEnabled = OniMcpOptions.Current.EnableCheats,
+                clearAvailable = DestroyCellPreservingBackwall != null,
                 sandboxEnabled = SaveGame.Instance.sandboxEnabled,
                 sandboxActive = Game.Instance.SandboxModeActive,
                 paused = SpeedControlScreen.Instance != null && SpeedControlScreen.Instance.IsPaused,
@@ -156,13 +164,15 @@ namespace OniMcp.Tools
             }
             if (kind == "clear")
             {
+                if (DestroyCellPreservingBackwall == null)
+                    throw new NotSupportedException("Native clear cannot guarantee natural-backwall preservation.");
                 int count = 0;
                 foreach (int cell in Cells(op))
                 {
                     if (Grid.Element[cell].id == SimHashes.Void) continue;
                     bool keepPod = SandboxOperationValues.Boolean(op, "keepPrintingPod", true);
                     if (keepPod && At(cell).Any(g => g.GetComponent<KPrefabID>()?.PrefabTag.Name == "Headquarters")) continue;
-                    GameUtil.DestroyCell(cell, CellEventLogger.Instance.SandBoxTool, deleteMinions: false, destroyNaturalBackwall: false);
+                    DestroyCellPreservingBackwall(cell, CellEventLogger.Instance.SandBoxTool, false, false);
                     Grid.Reveal(cell, byte.MaxValue, forceReveal: true);
                     count++;
                 }

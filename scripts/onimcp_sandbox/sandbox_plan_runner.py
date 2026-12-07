@@ -211,16 +211,15 @@ def apply(session, operations, label="plan", *, prior_operations=(), journal_dir
             and type(declared) is int and declared == 0
             and result.get("receipts") == []
             and result.get("failedIndex") is None
-            and all(operation["kind"] == "connect" for operation in batch)
         )
         if preflight_rejected:
             # This precise native contract guarantees no write in the
-            # rejected connection batch. Other failures remain uncertain.
+            # rejected sandbox batch. Other failures remain uncertain.
             for index in range(offset, offset + len(batch)):
                 states[index] = "not_executed"
             record["state"] = "preflight_rejected"
             record["phase"] = "preflight"
-            stop("Native connection preflight rejected this batch without writes: "
+            stop("Native sandbox preflight rejected this batch without writes: "
                  + _error_text(result.get("error", "preflight failed")))
         if ok is True and type(declared) is int and declared == len(batch) == len(confirmed):
             record["state"] = "completed"

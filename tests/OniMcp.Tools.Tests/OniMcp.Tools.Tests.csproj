@@ -39,6 +39,7 @@
     <Compile Include="../../mods/OniMcp/Tools/Impl/Core/UtilityConnectionEditPolicy.cs" Link="Source/UtilityConnectionEditPolicy.cs" />
     <Compile Include="../../mods/OniMcp/Tools/Impl/Core/SandboxPropertyPolicy.cs" Link="Source/SandboxPropertyPolicy.cs" />
     <Compile Include="../../mods/OniMcp/Tools/Impl/Core/SandboxOperationValues.cs" Link="Source/SandboxOperationValues.cs" />
+    <Compile Include="../../mods/OniMcp/Tools/Impl/Core/SandboxClearCompatibility.cs" Link="Source/SandboxClearCompatibility.cs" />
     <Compile Include="../../mods/OniMcp/Tools/Impl/Core/CheatAccessPolicy.cs" Link="Source/CheatAccessPolicy.cs" />
     <Compile Include="../../mods/OniMcp/Tools/Impl/Core/GameplayRequestPolicy.cs" Link="Source/GameplayRequestPolicy.cs" />
     <Compile Include="../../mods/OniMcp/Tools/Impl/Facility/RadboltDirectionEligibilityPolicy.cs" Link="Source/RadboltDirectionEligibilityPolicy.cs" />
