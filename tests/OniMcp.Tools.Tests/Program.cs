@@ -54,6 +54,10 @@ internal static class Program
         TestBuildPlacementIdentity();
         TestRegexBoundaries();
         TestWorldEditorCellObjectPolicy();
+        Console.WriteLine("Cheat access policy checks passed: " + CheatAccessPolicyRegression.Run());
+        Console.WriteLine("Reciprocal utility connection scenarios passed: " + UtilityConnectionEditPolicyRegression.Run());
+        SandboxPropertyPolicyRegression.Run();
+            Console.WriteLine("Sandbox typed-value regression: " + SandboxOperationValuesRegression.Run() + " checks passed");
         GameControlRoutingRegression.Run();
         NewGameOpeningRegression.Run();
         StarterCrewRegression.Run();

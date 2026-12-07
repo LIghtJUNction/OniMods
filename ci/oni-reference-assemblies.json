@@ -77,10 +77,14 @@
         {
           "path": "Lib/UnityEngine.UnityWebRequestModule.dll",
           "pinned_blob_sha": "0f2a338fc1c293dca746467fff238f1f8c534e59"
+        },
+        {
+          "path": "Lib/com.rlabrecque.steamworks.net.dll",
+          "pinned_blob_sha": "911242a9373e7bff7d20bb54246271b199c0c35b"
         }
       ]
     },
-    "note": "Compile/API-surface reference assemblies only. At this pinned commit, Directory.Build.props resolves TargetGameVersion to BeachedDlcHotfix1=737790, which lags official ONI 744825. Compile/API-surface success must not be reported as 744825 binary compatibility; 744825 method-body evidence is tracked separately. UnityEngine.UnityWebRequestModule.dll is additionally pinned from the same immutable reference commit and tracked upstream by Git blob SHA; it is compile-only because the public mirror targets ONI build 737790, not official build 744825. FMODUnity.dll and UnityEngine.ImageConversionModule.dll are also pinned from the same immutable reference commit and tracked upstream by Git blob SHA; both remain compile-only reference inputs for the older 737790 mirror. The pinned netstandard.dll is included so the net48 compatibility compile resolves the game's own netstandard facade rather than mixing a Unity 6-era module against the host targeting pack's older facade."
+    "note": "Compile/API-surface reference assemblies only. At this pinned commit, Directory.Build.props resolves TargetGameVersion to BeachedDlcHotfix1=737790, which lags official ONI 744825. Compile/API-surface success must not be reported as 744825 binary compatibility; 744825 method-body evidence is tracked separately. UnityEngine.UnityWebRequestModule.dll is additionally pinned from the same immutable reference commit and tracked upstream by Git blob SHA; it is compile-only because the public mirror targets ONI build 737790, not official build 744825. FMODUnity.dll and UnityEngine.ImageConversionModule.dll are also pinned from the same immutable reference commit and tracked upstream by Git blob SHA; both remain compile-only reference inputs for the older 737790 mirror. The pinned netstandard.dll is included so the net48 compatibility compile resolves the game's own netstandard facade rather than mixing a Unity 6-era module against the host targeting pack's older facade. Steamworks.NET is pinned from this same immutable reference commit for OniMcp achievement API compilation; it remains a compile-only input and is not bundled with the mod."
   },
   "method_body_source": {
     "repository": "Kupie/ONI_Decomp",
@@ -203,6 +207,12 @@
       "path": "Lib/UnityEngine.UnityWebRequestModule.dll",
       "size": 33792,
       "sha256": "a81e73189b055faf7405f419588c8604017ba1eb7302330516d5e1d17ce83d5f"
+    },
+    {
+      "name": "com.rlabrecque.steamworks.net.dll",
+      "path": "Lib/com.rlabrecque.steamworks.net.dll",
+      "size": 308736,
+      "sha256": "a8faf6d7e7395bfe10b80f6c06d866857ae8db628036c66e17d52138f4e31363"
     }
   ],
   "auxiliary_unity_modules": {

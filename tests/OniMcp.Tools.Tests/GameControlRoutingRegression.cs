@@ -8,7 +8,36 @@ internal static class GameControlRoutingRegression
     internal static void Run()
     {
         McpTool tool = GameControlTools.ControlGame();
-        foreach (string domain in new[] { "sandbox", "sandbox_tools", "debug", " SANDBOX " })
+        Require(!OniMcp.Config.OniMcpOptions.Current.EnableCheats, "cheat config defaults off");
+        foreach (var entry in new[] {
+            new[] { "sandbox", "enable" }, new[] { "sandbox", "batch" },
+            new[] { "achievements", "unlock_all" }, new[] { "achievements", "victory" } })
+        {
+            GameControlRouteTestDoubles.Calls = 0;
+            var request = new JObject {
+                ["domain"] = " " + entry[0].ToUpperInvariant() + " ", ["action"] = entry[1],
+                ["confirm"] = true, ["payload"] = new JObject { ["EnableCheats"] = true }
+            };
+            Require(tool.Handler(request).IsError && GameControlRouteTestDoubles.Calls == 0,
+                "confirmation or request payload cannot bypass the local cheat setting");
+            OniMcp.Config.OniMcpOptions.Current.EnableCheats = true;
+            try
+            {
+                Require(!tool.Handler(request).IsError && GameControlRouteTestDoubles.Calls == 1,
+                    "explicit config opt-in reaches the guarded domain handler");
+            }
+            finally { OniMcp.Config.OniMcpOptions.Current.EnableCheats = false; }
+        }
+        foreach (var entry in new[] {
+            new[] { "sandbox", "status" }, new[] { "sandbox", "catalog" },
+            new[] { "sandbox", "rooms" }, new[] { "sandbox", "inspect" },
+            new[] { "achievements", "status" }, new[] { "achievements", "refresh" } })
+        {
+            GameControlRouteTestDoubles.Calls = 0;
+            Require(!tool.Handler(new JObject { ["domain"] = entry[0], ["action"] = entry[1] }).IsError
+                && GameControlRouteTestDoubles.Calls == 1, "read-only diagnostics remain available");
+        }
+        foreach (string domain in new[] { "sandbox_tools", "debug" })
         {
             foreach (bool dryRun in new[] { false, true })
             {
@@ -24,7 +53,7 @@ internal static class GameControlRoutingRegression
         }
         foreach (string parameter in new[] { "force", "element", "massKg", "prefabId", "storyId", "temperatureK", "diseaseCount" })
             Require(!tool.Parameters.ContainsKey(parameter), "removed parameter must not consume tool context: " + parameter);
-        Require(!tool.Parameters["domain"].EnumValues.Contains("sandbox"), "schema must not advertise a removed route");
+        Require(tool.Parameters["domain"].EnumValues.Contains("sandbox") && tool.Parameters.ContainsKey("payload"), "explicit sandbox controls must be discoverable");
         var stepInputs = new[] { "until", "condition", "maxGameSeconds", "maxWallSeconds", "wait", "targetCells", "requestId" };
         foreach (string parameter in stepInputs)
             Require(tool.Parameters.ContainsKey(parameter), "condition execution input must be discoverable: " + parameter);
@@ -32,7 +61,7 @@ internal static class GameControlRoutingRegression
         Require(tool.Parameters["requestId"].Type == "string", "wait handles must be discoverable as strings");
         Require(tool.Parameters["targetCells"].Items?.Type == "integer",
             "targetCells must advertise integer array items");
-        Require(tool.Parameters.Count - stepInputs.Length <= 34, "unrelated game control inputs must stay within their existing schema budget");
+        Require(tool.Parameters.Count - stepInputs.Length <= 35, "unrelated game control inputs must stay within their existing schema budget");
         Require(tool.Handler(null).IsError, "missing domain must return an error");
 
         foreach (string kind in new[] { null, "all", "management", "overlay", "build", "navigation" })
@@ -111,8 +140,27 @@ namespace OniMcp.Tools
         public static McpTool ControlGameLaunch() => GameControlRouteTestDoubles.Tool();
     }
 
+    internal static class SandboxControlTools
+    {
+        internal static CallToolResult Handle(JObject args) => GameControlRouteTestDoubles.Tool().Handler(args);
+    }
+
+    internal static class AchievementControlTools
+    {
+        internal static CallToolResult Handle(JObject args) => GameControlRouteTestDoubles.Tool().Handler(args);
+    }
+
     public static class UiControlTools
     {
         public static McpTool ControlUi() => GameControlRouteTestDoubles.Tool();
+    }
+}
+
+namespace OniMcp.Config
+{
+    internal sealed class OniMcpOptions
+    {
+        internal static OniMcpOptions Current { get; } = new OniMcpOptions();
+        internal bool EnableCheats { get; set; }
     }
 }

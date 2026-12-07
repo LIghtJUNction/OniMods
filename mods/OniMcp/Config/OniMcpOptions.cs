@@ -45,6 +45,9 @@ namespace OniMcp.Config
         [DynamicOption(typeof(MaskedTokenOptionsEntry))]
         public string AuthToken { get; set; } = CreateAuthToken();
 
+        [Option("Enable cheat tools", "Off by default. Allows explicitly confirmed sandbox changes and achievement writes; existing pause and game-state checks still apply.", "Development")]
+        public bool EnableCheats { get; set; } = false;
+
         [Option("Disable auto disinfect globally", "Keep ONI's global auto disinfect setting disabled when the mod applies this policy.", "Gameplay")]
         public bool GlobalAutoDisinfectDisabled { get; set; } = true;
 

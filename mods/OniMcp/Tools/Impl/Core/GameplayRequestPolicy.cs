@@ -22,7 +22,7 @@ namespace OniMcp.Tools
                             || value.Equals("sandbox_tools", StringComparison.OrdinalIgnoreCase)
                             || value.Equals("debug", StringComparison.OrdinalIgnoreCase)))
                     {
-                        error = "Only normal gameplay is supported; sandbox/debug routes were removed.";
+                        error = "Legacy sandbox/debug routes are unavailable; explicit sandbox controls use their own confirmation and pause guards.";
                         return false;
                     }
                     bool removedFlag = key == "instantBuild" || key == "allowSandbox" || key == "allowForce"

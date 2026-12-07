@@ -47,6 +47,10 @@
       <HintPath>$(OniManagedPath)/Assembly-CSharp-firstpass.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="com.rlabrecque.steamworks.net">
+      <HintPath>$(OniManagedPath)/com.rlabrecque.steamworks.net.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine">
       <HintPath>$(OniManagedPath)/UnityEngine.dll</HintPath>
       <Private>false</Private>

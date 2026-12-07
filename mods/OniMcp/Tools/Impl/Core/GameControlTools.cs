@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using OniMcp.Core;
+using OniMcp.Config;
 
 namespace OniMcp.Tools
 {
@@ -14,12 +15,13 @@ namespace OniMcp.Tools
                 Group = "game",
                 Mode = "execute",
                 Risk = "dangerous",
-                Tags = new List<string> { "game", "speed", "pause", "save", "launch", "dlc", "red-alert", "ui", "feedback" },
-                Description = "正常游戏控制：launch/speed/state/save/dlc/ui。观察和下达指令时暂停；短时间运行后再次暂停并核对结果。建造和工作由游戏完成，不提供直接改写世界的功能。",
+                Tags = new List<string> { "game", "speed", "pause", "save", "launch", "dlc", "red-alert", "ui", "feedback", "achievements", "sandbox" },
+                Description = "游戏控制：launch/speed/state/save/dlc/ui/achievements/sandbox。sandbox 与成就写入默认关闭，需先在本地配置或模组选项显式启用 EnableCheats。观察和下达指令时暂停；建造和工作由游戏完成。achievements 提供状态与 Steam 回执查询；unlock_all 是显式作弊，必须由玩家授权并传 confirm=true。",
                 Parameters = new Dictionary<string, McpToolParameter>
                 {
-                    ["domain"] = new McpToolParameter { Type = "string", Description = "launch、speed、state、save、dlc、ui", Required = true, EnumValues = new List<string> { "launch", "speed", "state", "save", "dlc", "ui" } },
-                    ["action"] = new McpToolParameter { Type = "string", Description = "launch=status/start/restart_load/restart_status/new_game/new_game_status/new_game_select；speed=time/pause/resume/set_speed/step_until/step_status/step_facts/step_cancel；state=red_alert_status/set_red_alert；save=list/save/load/quit；dlc=list/activate；ui 按 uiDomain 路由", Required = true },
+                    ["domain"] = new McpToolParameter { Type = "string", Description = "launch、speed、state、save、dlc、ui、achievements、sandbox", Required = true, EnumValues = new List<string> { "launch", "speed", "state", "save", "dlc", "ui", "achievements", "sandbox" } },
+                    ["action"] = new McpToolParameter { Type = "string", Description = "sandbox=status/catalog/rooms/inspect/enable/batch（payload 提供查询或 operations）；achievements=status/refresh/unlock_all/victory（victory 播放已完成的 Thriving 原生结局）；launch=status/start/restart_load/restart_status/new_game/new_game_status/new_game_select；speed=time/pause/resume/set_speed/step_until/step_status/step_facts/step_cancel；state=red_alert_status/set_red_alert；save=list/save/load/quit；dlc=list/activate；ui 按 uiDomain 路由", Required = true },
+                    ["payload"] = new McpToolParameter { Type = "object", Description = "sandbox 专用：ids/query 查询；x/y 或矩形范围；operations 批量原生操作。修改默认关闭，需本地 EnableCheats、暂停和 confirm=true；batch 还需原生沙盒已启用", Required = false },
                     ["kind"] = new McpToolParameter { Type = "string", Description = "ui action=list 的类型过滤", Required = false, EnumValues = new List<string> { "all", "management", "overlay", "build", "navigation" } },
                     ["uiDomain"] = new McpToolParameter { Type = "string", Description = "ui 子域：action、feedback；默认 action", Required = false, EnumValues = new List<string> { "action", "feedback" } },
                     ["speed"] = new McpToolParameter { Type = "integer", Description = "set_speed：0=暂停，1=正常，2=快进，3=超快", Required = false },
@@ -62,9 +64,15 @@ namespace OniMcp.Tools
                 },
                 Handler = args =>
                 {
+                    string domain = (args?["domain"]?.ToString() ?? string.Empty).Trim().ToLowerInvariant();
+                    if (!CheatAccessPolicy.Validate(domain, args?["action"]?.ToString(),
+                        OniMcpOptions.Current.EnableCheats, out string cheatError))
+                        return CallToolResult.Error(cheatError);
+                    // The explicit sandbox route also checks its own authorization and world-state guards.
+                    if (domain == "sandbox")
+                        return SandboxControlTools.Handle(args);
                     if (!GameplayRequestPolicy.Validate(args, out string policyError))
                         return CallToolResult.Error(policyError);
-                    string domain = (args?["domain"]?.ToString() ?? string.Empty).Trim().ToLowerInvariant();
                     switch (domain)
                     {
                         case "launch":
@@ -84,11 +92,13 @@ namespace OniMcp.Tools
                         case "saves":
                         case "lifecycle":
                             return ControlGameSave().Handler(args);
+                        case "achievements":
+                            return AchievementControlTools.Handle(args);
                         case "dlc":
                         case "dlc_activation":
                             return ControlDlcActivation().Handler(args);
                         default:
-                            return CallToolResult.Error("Unsupported domain. Use launch, speed, state, save, dlc, or ui. Only normal gameplay is supported.");
+                            return CallToolResult.Error("Unsupported domain. Use launch, speed, state, save, dlc, ui, achievements, or sandbox.");
                     }
                 }
             };
