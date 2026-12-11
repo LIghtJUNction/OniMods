@@ -14,6 +14,8 @@ namespace CycleTrim.PerformanceProbe.Tests
             EventsWakeMovingPairs();
             CellRemainsPartOfStrictStamp();
             MidPairEventsRequireRebuild();
+            StrictChecksUseLastRefreshedCell();
+            NavigationGridReplacementPreservesPendingPair();
             Console.WriteLine("PASS task invalidation regressions");
         }
 
@@ -132,6 +134,34 @@ namespace CycleTrim.PerformanceProbe.Tests
             gate.Reset();
             Require(!gate.HasPending, "reset clears ownership");
             Pair(gate, Stamp(42), true);
+        }
+
+        private static void StrictChecksUseLastRefreshedCell()
+        {
+            var gate = new VersionedRefreshGate(1);
+            Require(gate.ShouldRefresh(Stamp(40)), "initial refresh");
+            Require(!gate.ShouldRefresh(Stamp(41), allowMovementSkip: true), "one movement skip");
+            Require(gate.ShouldRefresh(Stamp(42), allowMovementSkip: true), "bounded refresh");
+            Require(gate.ShouldRefresh(Stamp(40)), "strict check cannot reuse costs from cell 42");
+            Require(!gate.ShouldRefresh(Stamp(40)), "strict check at the refreshed cell may skip");
+        }
+
+        private static void NavigationGridReplacementPreservesPendingPair()
+        {
+            // Different grids can have identical version numbers and cell coordinates.
+            var gate = new CoupledRefreshGate(4, allowMovementSkip: true);
+            var original = new object();
+            var replacement = new object();
+            gate.ObserveNavigationGrid(original);
+            Require(gate.Begin(Stamp()), "first pickup");
+            gate.ObserveNavigationGrid(replacement);
+            Require(gate.HasPending, "a grid switch must not turn this into a standalone consumer");
+            Require(!gate.Complete(Stamp()), "cannot consume pickup costs from the previous grid");
+            Pair(gate, Stamp(), true);
+            gate.ObserveNavigationGrid(replacement);
+            Pair(gate, Stamp(), false);
+            gate.ObserveNavigationGrid(original);
+            Pair(gate, Stamp(), true);
         }
 
         private static void CellRemainsPartOfStrictStamp()

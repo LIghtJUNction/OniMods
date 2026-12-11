@@ -132,18 +132,12 @@ namespace CycleTrim.Core
         {
             var unchanged = allowMovementSkip
                 ? stamp.EqualsExceptCell(currentStamp) : stamp == currentStamp;
-            if (!hasStamp || invalidated || !unchanged)
+            if (!hasStamp || invalidated || !unchanged || skippedRefreshes >= maxSkippedRefreshes)
             {
                 stamp = currentStamp;
                 skippedRefreshes = 0;
                 hasStamp = true;
                 invalidated = false;
-                return true;
-            }
-
-            if (skippedRefreshes >= maxSkippedRefreshes)
-            {
-                skippedRefreshes = 0;
                 return true;
             }
 
@@ -174,6 +168,7 @@ namespace CycleTrim.Core
         private bool pendingRefresh;
         private bool pendingInvalidated;
         private bool requirePairedRefresh;
+        private object navigationGrid;
 
         public CoupledRefreshGate(int maxSkippedRefreshes, bool allowMovementSkip = false)
         {
@@ -182,6 +177,17 @@ namespace CycleTrim.Core
         }
 
         public bool HasPending { get { return hasPending; } }
+
+        internal void ObserveNavigationGrid(object grid)
+        {
+            if (!ReferenceEquals(navigationGrid, grid))
+            {
+                // Keep the pending producer attached to its consumer. Reset would
+                // send that consumer down the standalone path with old-grid costs.
+                Invalidate();
+                navigationGrid = grid;
+            }
+        }
 
         public bool Begin(RefreshStamp currentStamp)
         {
@@ -251,6 +257,7 @@ namespace CycleTrim.Core
         public void Reset()
         {
             gate.Reset();
+            navigationGrid = null;
             ClearPending();
             requirePairedRefresh = false;
         }

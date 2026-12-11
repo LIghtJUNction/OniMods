@@ -29,7 +29,6 @@ namespace CycleTrim.Patches
             internal readonly ChoreConsumer Consumer;
             internal readonly bool IsDuplicant;
             internal readonly KPrefabID PrefabId;
-            internal NavGrid NavGrid;
             internal PickupableSensor Sensor;
 
             internal State(ChoreConsumer consumer, bool isDuplicant, KPrefabID prefabId)
@@ -104,11 +103,8 @@ namespace CycleTrim.Patches
             Navigator navigator,
             Chore currentChore)
         {
-            if (!ReferenceEquals(state.NavGrid, navigator.NavGrid))
-            {
-                state.Reset();
-                state.NavGrid = navigator.NavGrid;
-            }
+            var grid = navigator.NavGrid;
+            state.RefreshGate.ObserveNavigationGrid(grid);
 
             ScheduleBlock scheduleBlock = null;
             var consumerState = consumer.consumerState;
@@ -124,7 +120,7 @@ namespace CycleTrim.Patches
             var world = navigator.gameObject.GetMyParentWorldId();
             return new RefreshStamp(
                 InvalidationVersions.GetFetch(world),
-                NavigationInvalidationVersions.Get(navigator.NavGrid),
+                NavigationInvalidationVersions.Get(grid),
                 InvalidationVersions.GetChore(world),
                 navigator.cachedCell,
                 RuntimeHelpers.GetHashCode(currentChore),
