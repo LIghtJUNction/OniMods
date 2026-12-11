@@ -5,15 +5,15 @@ Third-party libraries and original game assets retain their authorship and licen
 
 [h1]High-risk experiment · Disposable saves only[/h1]
 [b]Back up your original save first. Keep your main colony out of this test.[/b] CycleTrim 0.4.25 changes the simulation. Crashes, lost mass, unusual flow, broken saves and mod conflicts are possible.
-[img]https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/copy.gif[/img]
+[img]https://images.steamusercontent.com/ugc/16577396228254920349/E0581ED77C159C8ABA71A6CA55B3B08007A9A918/[/img]
 Start a test world or work on a separate copy. Mixed saves require an OniSim reader that supports the custom format. Older versions may reject them. Uninstalling or downgrading may leave the save unreadable. Return to your previous setup and load the backup to resume your original colony.
 
 [h2]Can two gases share a cell?[/h2]
-[img]https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/mixture.gif[/img]
+[img]https://images.steamusercontent.com/ugc/14905546925537533009/9D7C0407DD68B8F21B448B3A56740705B52036DC/[/img]
 Look at the boundary between gases. Teal represents oxygen and orange represents carbon dioxide. CycleTrim tracks their masses separately to study flow and mixing. The dots illustrate the idea. See the in-game images below.
 
 [h2]Installation[/h2]
-[img]https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/order-CycleTrim.gif[/img]
+[img]https://images.steamusercontent.com/ugc/13371466658379578415/412929BE8740937097C604FDF5417B8D074FC3E9/[/img]
 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839]Subscribe to Jlib[/url] (0.3.10 or a compatible newer version) and this item. In Mods, move Jlib above CycleTrim, enable both and restart the game.
 Check mod options for settings. If something goes wrong, stop overwriting the save. Include your game build, platform, reproduction steps and a log with private details removed.
 

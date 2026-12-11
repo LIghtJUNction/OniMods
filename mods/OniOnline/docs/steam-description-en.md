@@ -4,11 +4,11 @@
 This statement describes this project's AI development. Third-party libraries and original game assets retain their authorship and licenses.
 
 [h1]Two colonies, one conversation[/h1]
-[img]https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/chat.gif[/img]
+[img]https://images.steamusercontent.com/ugc/15261813436468690925/D7367C4C031C115475732F3FC5E7092D4FDA9E5A/[/img]
 OniOnline 0.5.3 starts in lobby and text chat mode. Join the same room while each of you plays your own save. Basic chat works without DLC or CycleTrim. [b]Your colonies keep running separately.[/b]
 
 [h2]Installation[/h2]
-[img]https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/order-OniOnline.gif[/img]
+[img]https://images.steamusercontent.com/ugc/12094748623605048500/C51D0767771D4B4879CBA3638F682502DDC77A34/[/img]
 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839]Subscribe to Jlib[/url] (0.3.10 or a compatible newer version) and this item. In Mods, move Jlib above OniOnline, enable both and restart the game.
 
 [h2]Invite a friend[/h2]

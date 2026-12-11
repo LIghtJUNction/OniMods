@@ -65,7 +65,9 @@ Report [host checks, reference builds and in-game tests](docs/mod-testing.md) se
 
 ## Update Workshop pages
 
-Generate the [visuals-v1.0.0 illustrations](https://github.com/LIghtJUNction/OniMods/releases/tag/visuals-v1.0.0) with `python3 docs/visuals/render.py OUTPUT_DIR` using Pillow and DejaVu Sans. Keep [source](docs/visuals/render.py) in Git and GIFs in release assets.
+Generate the [visuals-v1.0.0 illustrations](https://github.com/LIghtJUNction/OniMods/releases/tag/visuals-v1.0.0) with `python3 docs/visuals/render.py OUTPUT_DIR` using Pillow and DejaVu Sans. Keep [source](docs/visuals/render.py) in Git and the GitHub player guides on release asset URLs.
+
+Steam BBCode uses its own image URLs. Preserve the `images.steamusercontent.com` links in the localized descriptions. Release links worked on GitHub but failed to render inside Steam. After a change, open each public language page and verify that every image actually loads. A successful metadata readback alone cannot confirm this.
 
 For authorized page edits, match the item ID in [onim.toml](onim.toml) and inspect it with `onim workshop page show ID`. Use `onim workshop page set ID` with only the changed fields. Verify both languages, the Legacy file handle and unchanged ZIP size. Keep each localized BBCode file under 8,000 UTF-8 bytes.
 

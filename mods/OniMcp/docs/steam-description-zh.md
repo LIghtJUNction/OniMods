@@ -4,17 +4,17 @@
 该声明指本项目的 AI 开发方式。第三方库、协议规范和游戏素材各有原作者，继续适用各自署名与许可。
 
 [h1]基地里，哪里最缺氧？[/h1]
-[img]https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/colony.gif[/img]
+[img]https://images.steamusercontent.com/ugc/9805529587412651096/25A00EFAA0AA689478595EE8403943D6AC912E01/[/img]
 载入存档，暂停游戏，试着这样问你的 AI 客户端。
 [quote]先别下任务。看看复制人附近的氧气，给我两个最值得检查的位置，说说你看到了什么。[/quote]
 OniMcp 把殖民地数据交给你选择的 MCP 客户端。你可以追问某一格有哪些气体，也可以让它规划建筑。上图是读图过程的示意。
 
 [h2]怎样安装[/h2]
-[img]https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/order-OniMcp.gif[/img]
+[img]https://images.steamusercontent.com/ugc/18194108629089850002/BEFE285104DA230FF8D45461B1D0FD088AB10BA0/[/img]
 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839]订阅 Jlib[/url]（0.3.10 或兼容的新版本），再订阅本页。在「模组」里把 Jlib 排在 OniMcp 上方，启用两者后重启游戏。
 
 [h2]把客户端接到游戏[/h2]
-[img]https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/connect.gif[/img]
+[img]https://images.steamusercontent.com/ugc/18321533322952014019/CDEDA2164325758377478909D0C44D9DAE25618F/[/img]
 在同一台电脑上添加 Streamable HTTP 服务，保留地址末尾的斜杠。
 [code]http://localhost:8788/mcp/[/code]
 浏览器打开 http://localhost:8788/ 可检查服务。读地图还要等存档载入。改了 OniMcpConfig.json 里的端口，请重启服务并同步修改客户端地址。
