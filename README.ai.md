@@ -4,7 +4,7 @@
 
 ## Discover the running game
 
-**Start with `tools/list` on every new session.** The installed OniMcp 0.2.12 Workshop build exposes tools such as `world_editor` directly. The same version on `main` defaults to `search` and `code_mode`. Record the build and use the schemas the running game returns. Pin the build when integrating a client.
+**Start with `tools/list` on every new session.** OniMcp 0.2.13 defaults to `search` and `code_mode`. Earlier Workshop builds may list operations such as `world_editor` directly. Record the build and use the schemas the running game returns. Pin the build when integrating a client.
 
 1. Enable one compatible [Jlib](https://github.com/LIghtJUNction/Jlib) installation (0.3.10 or newer) above OniMcp. Restart through Steam. Check `http://localhost:8788/` on the game machine. Load a save and pause before inspecting the colony.
 2. Connect over Streamable HTTP to `http://localhost:8788/mcp/`. Send `initialize`, retain the returned `Mcp-Session-Id` and negotiated `Mcp-Protocol-Version`, then send `notifications/initialized`. Current source supports `2025-11-25` and `2025-06-18`. Use the negotiated version for subsequent requests.

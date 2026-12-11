@@ -1,6 +1,6 @@
 # onim Changelog
 
-## Unreleased
+## 0.1.14 - 2026-12-12
 
 - Read flat YAML fields consistently across ZIPs, local builds, installed mods and Workshop metadata. Ignore inline comments outside quoted text and reject duplicate static IDs.
 - Verify the extracted static ID before activating a development or local install. Preserve unrelated or unidentified folders under lowercase `dev` and place Jlib before OniOnline in the load order.

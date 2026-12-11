@@ -1,6 +1,6 @@
 # Changelog / 更新日志
 
-## Unreleased
+## 2026-12-12 — 0.2.13
 
 - Rank world search groups by their nearest, heaviest or hottest member before applying the limit. Use the area's world by default, enforce cell scan limits on explicit rectangles and patterns, honor singular kind filters, skip objects without valid positions and link the options dialog to the current Workshop item.
 - 世界搜索按组内最近、最重或温度最高的成员排序，再截取指定数量的结果。区域查询默认使用所属世界，显式矩形和排列搜索也遵守格数上限。修复单数类型筛选和无效位置混入结果的问题。选项页链接改为当前创意工坊条目。

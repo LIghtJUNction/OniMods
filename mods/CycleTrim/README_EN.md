@@ -6,7 +6,7 @@
 
 An experimental simulation and performance mod. The goal is to improve underlying algorithms, choose CPU/GPU work from measured costs, and reduce repeated computation and synchronization. Correctness, compatibility and performance are checked separately. **Use disposable test-save copies only.**
 
-This README describes **CycleTrim 0.4.25**, which requires **Jlib 0.3.10**. Current work skips CPU thermal grid prepasses that cannot qualify, removes unused GPU setup, preserves complete multicomponent save inventories and makes derived-data availability explicit. OniSim combines CPU operators and GPU batches inside the native tick. The legacy Grid shows the dominant element; the publication API exposes the complete mixture. See the [implementation notes](OniSim/docs/multicomponent-publication.md), validation scope below and [CHANGELOG](CHANGELOG.md).
+This README describes **CycleTrim 0.4.26**, which requires **Jlib 0.3.10**. Current work skips CPU thermal grid prepasses that cannot qualify, removes unused GPU setup, preserves complete multicomponent save inventories and makes derived-data availability explicit. OniSim combines CPU operators and GPU batches inside the native tick. The legacy Grid shows the dominant element; the publication API exposes the complete mixture. See the [implementation notes](OniSim/docs/multicomponent-publication.md), validation scope below and [CHANGELOG](CHANGELOG.md).
 
 The hot-path cuts below are implemented in source. Vanilla semantic comparisons and whole-game gains are evaluated for specific builds and scenes.
 

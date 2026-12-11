@@ -19,7 +19,7 @@ Add a Streamable HTTP server on the same computer. Keep the trailing slash.
 [code]http://localhost:8788/mcp/[/code]
 Open http://localhost:8788/ in a browser to check the service. A map needs a loaded save. If you change the port in OniMcpConfig.json, restart the service and update the client URL too.
 
-[b]Missing a tool?[/b] Refresh the tool list and use the names returned by your session. Workshop 0.2.12 and the development build expose different tools. Keep the default local connection. Review any plan before allowing construction, recruitment or loading a save.
+[b]Missing a tool?[/b] Refresh the tool list and use the names returned by your session. Version 0.2.13 exposes search and code_mode by default. Keep the default local connection. Review any plan before allowing construction, recruitment or loading a save.
 
 [h2]Gameplay footage[/h2]
 These earlier screenshots and video come from another player’s test. Interfaces may have changed. For help, include game and mod versions and the error with private details removed.

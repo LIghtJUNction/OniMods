@@ -1,6 +1,6 @@
 [package]
 name = "onim"
-version = "0.1.13"
+version = "0.1.14"
 default-run = "onim"
 edition = "2024"
 license-file = "LICENSE"

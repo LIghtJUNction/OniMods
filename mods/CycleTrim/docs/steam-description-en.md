@@ -4,7 +4,7 @@
 Third-party libraries and original game assets retain their authorship and licenses.
 
 [h1]High-risk experiment · Disposable saves only[/h1]
-[b]Back up your original save first. Keep your main colony out of this test.[/b] CycleTrim 0.4.25 changes the simulation. Crashes, lost mass, unusual flow, broken saves and mod conflicts are possible.
+[b]Back up your original save first. Keep your main colony out of this test.[/b] CycleTrim 0.4.26 changes the simulation. Crashes, lost mass, unusual flow, broken saves and mod conflicts are possible.
 [img]https://images.steamusercontent.com/ugc/16577396228254920349/E0581ED77C159C8ABA71A6CA55B3B08007A9A918/[/img]
 Start a test world or work on a separate copy. Mixed saves require an OniSim reader that supports the custom format. Older versions may reject them. Uninstalling or downgrading may leave the save unreadable. Return to your previous setup and load the backup to resume your original colony.
 

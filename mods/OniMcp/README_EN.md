@@ -12,7 +12,7 @@ Use `search` to discover interfaces and `code_mode` to combine virtual files, ga
 
 OniMcp exposes a running **Oxygen Not Included** game as a local MCP (Model Context Protocol) server. Any MCP client can inspect a colony, diagnose problems, and run bounded game operations. The mod provides the interface; you choose the model and client.
 
-This README describes **OniMcp 0.2.12**, which requires an enabled **Jlib 0.3.10 or newer compatible provider** (dependent mods share one Jlib installation).
+This README describes **OniMcp 0.2.13**, which requires an enabled **Jlib 0.3.10 or newer compatible provider** (dependent mods share one Jlib installation).
 
 ## Why `code_mode`?
 

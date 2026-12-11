@@ -5,7 +5,7 @@
 
 [h1]各自开着基地，一起聊两句[/h1]
 [img]https://images.steamusercontent.com/ugc/15261813436468690925/D7367C4C031C115475732F3FC5E7092D4FDA9E5A/[/img]
-OniOnline 0.5.3 默认提供大厅和文字聊天。你和朋友可以各玩各的，连进同一个房间。基础聊天无需 DLC，也无需 CycleTrim。[b]进入同一个大厅后，双方的基地仍然各自运行。[/b]
+OniOnline 0.5.4 默认提供大厅和文字聊天。你和朋友可以各玩各的，连进同一个房间。基础聊天无需 DLC，也无需 CycleTrim。[b]进入同一个大厅后，双方的基地仍然各自运行。[/b]
 
 [h2]怎样安装[/h2]
 [img]https://images.steamusercontent.com/ugc/12094748623605048500/C51D0767771D4B4879CBA3638F682502DDC77A34/[/img]
