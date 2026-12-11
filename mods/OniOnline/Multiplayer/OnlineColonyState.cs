@@ -91,13 +91,17 @@ namespace OniOnline.Multiplayer
                 planets.Select(p => p.PlanetId).Distinct().Count() != planets.Count)
                 throw new InvalidOperationException("planet_invalid_manifest");
             if (string.IsNullOrEmpty(homeSystemName)) homeSystemName = OnlineRuntime.Instance?.DefaultHomeName ?? OnlineText.DefaultSystemName(Environment.UserName);
+            NativeWorkJournal.BindOwner(this, ownerId);
             initialized = true;
         }
 
         protected override void OnPrefabInit()
         {
             base.OnPrefabInit();
-            NativeWorkJournal.BeginLoad(this);
+            // Several saves may share a local profile and the same numeric world index.
+            // Check the persistent planet identity without creating a planet on lookup.
+            NativeWorkJournal.BeginLoad(this, planet => planets != null && planets.Any(identity =>
+                identity.NativeWorldId == planet.NativeWorldId && identity.PlanetId == planet.PlanetId));
         }
 
         protected override void OnCleanUp()

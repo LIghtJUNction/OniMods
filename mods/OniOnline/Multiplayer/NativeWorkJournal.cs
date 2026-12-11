@@ -16,17 +16,33 @@ namespace OniOnline.Multiplayer
     internal static class NativeWorkJournal
     {
         private static object owner;
+        private static Func<WorkPlanet, bool> ownsPlanet;
         private static RemoteWorkSavedDocument document = new RemoteWorkSavedDocument();
         private static readonly Dictionary<string, RemoteWorkDigProvenance> live = new Dictionary<string, RemoteWorkDigProvenance>();
         private static readonly Dictionary<string, RemoteWorkBuildProvenance> liveBuilds = new Dictionary<string, RemoteWorkBuildProvenance>();
         private static readonly Dictionary<string, RemoteWorkBuildProvenance> stagedBuilds = new Dictionary<string, RemoteWorkBuildProvenance>();
         private static readonly Dictionary<string, Registration> authorities = new Dictionary<string, Registration>();
         private sealed class Registration { internal WorkPlanet Planet; internal string OwnerPeer; internal RemoteWorkAuthority Authority; internal NativeWorkExecutor Executor; }
-        internal static void BeginLoad(object saveOwner)
-        { owner = saveOwner; document = new RemoteWorkSavedDocument(); live.Clear(); liveBuilds.Clear(); stagedBuilds.Clear(); authorities.Clear(); }
+        internal static void BeginLoad(object saveOwner, Func<WorkPlanet, bool> planetCheck = null)
+        {
+            owner = saveOwner;
+            ownsPlanet = planetCheck;
+            document = new RemoteWorkSavedDocument();
+            live.Clear();
+            liveBuilds.Clear();
+            stagedBuilds.Clear();
+            authorities.Clear();
+        }
+        // A new game has no deserialization callback. Bind it when colony identity
+        // is initialized, before the first work request can publish a snapshot.
+        internal static void BindOwner(object saveOwner, string persistentOwnerId)
+        {
+            if (ReferenceEquals(owner, saveOwner) && string.IsNullOrEmpty(document.PersistentOwnerId))
+                document.PersistentOwnerId = persistentOwnerId;
+        }
         internal static void LoadSavedState(object saveOwner, NativeWorkSavedState state, string persistentOwnerId)
         {
-            if (!ReferenceEquals(owner, saveOwner)) BeginLoad(saveOwner);
+            if (!ReferenceEquals(owner, saveOwner)) return;
             try
             {
                 document = state == null || string.IsNullOrEmpty(state.Payload) ? new RemoteWorkSavedDocument { PersistentOwnerId = persistentOwnerId } : RemoteWorkPersistence.Decode(state.Payload);
@@ -37,21 +53,26 @@ namespace OniOnline.Multiplayer
         }
         internal static NativeWorkSavedState CaptureSavedState(object saveOwner, string persistentOwnerId)
         {
-            if (!ReferenceEquals(owner, saveOwner)) throw new InvalidOperationException("work_journal_save_owner");
-            document.PersistentOwnerId = persistentOwnerId;
+            BindOwner(saveOwner, persistentOwnerId);
+            if (!ReferenceEquals(owner, saveOwner) || document.PersistentOwnerId != persistentOwnerId)
+                throw new InvalidOperationException("work_journal_save_owner");
             foreach (var registration in authorities.Values.ToArray()) Refresh(registration);
             document.Planets.RemoveAll(p => p.Plans.Length == 0 && p.Orders.Length == 0);
             return new NativeWorkSavedState { Payload = RemoteWorkPersistence.Encode(document) };
         }
         internal static RemoteWorkSavedPlanet Restore(WorkPlanet planet, string ownerPeer, RemoteWorkAuthority authority, NativeWorkExecutor executor)
         {
-            var saved = document.Planets.FirstOrDefault(p => p.PlanetId == planet.PlanetId && p.NativeWorldId == planet.NativeWorldId);
+            // Reject a late restore before it can detach the selected world's handlers.
+            var registration = new Registration { Planet = planet, OwnerPeer = ownerPeer, Authority = authority, Executor = executor };
+            if (!MatchesCurrentScope(registration) || (ownsPlanet != null && !ownsPlanet(planet))) return null;
+
             // One authority/executor follows the selected world. Its previous planet keeps
             // the last published snapshot, but must no longer call into that moving scope.
             foreach (string key in authorities.Where(p => ReferenceEquals(p.Value.Authority, authority) ||
                 ReferenceEquals(p.Value.Executor, executor)).Select(p => p.Key).ToArray()) authorities.Remove(key);
-            authorities[planet.PlanetId] = new Registration { Planet = planet, OwnerPeer = ownerPeer, Authority = authority, Executor = executor };
-            if (saved == null || string.IsNullOrEmpty(planet.PersistentOwnerId) || document.PersistentOwnerId != planet.PersistentOwnerId) return null;
+            authorities[planet.PlanetId] = registration;
+            var saved = document.Planets.FirstOrDefault(p => p.PlanetId == planet.PlanetId && p.NativeWorldId == planet.NativeWorldId);
+            if (saved == null) return null;
             foreach (var marker in stagedBuilds.Values.Where(m => m != null && m.PlanetId == planet.PlanetId).ToArray())
             {
                 if (!executor.SupportsBuildingExecution || !MatchesSavedBuild(marker)) marker.Quarantine("work_native_build_validation_required");
@@ -78,7 +99,8 @@ namespace OniOnline.Multiplayer
         private static bool MatchesCurrentScope(Registration entry)
         {
             WorkPlanet current = entry.Authority.Planet;
-            return current != null && current.PlanetId == entry.Planet.PlanetId &&
+            return current != null && !string.IsNullOrEmpty(document.PersistentOwnerId) &&
+                document.PersistentOwnerId == current.PersistentOwnerId && current.PlanetId == entry.Planet.PlanetId &&
                 current.NativeWorldId == entry.Planet.NativeWorldId && current.AuthorityEpoch == entry.Planet.AuthorityEpoch &&
                 current.PersistentOwnerId == entry.Planet.PersistentOwnerId && current.OwnerPeerId == entry.OwnerPeer &&
                 current.AuthorityPeerId == entry.OwnerPeer;
@@ -102,14 +124,21 @@ namespace OniOnline.Multiplayer
         }
         internal static RemoteWorkDigProvenance[] Markers(string planetId)
         { return live.Values.Where(m => m != null && m.PlanetId == planetId).ToArray(); }
+        // The actor and epoch can change on restore. The native order token follows
+        // the object and distinguishes late cleanup from a replacement at the same cell.
+        private static RemoteWorkSavedPlanet PendingPlanet(string planetId, string orderToken)
+        {
+            return document.Planets.FirstOrDefault(p => p.PlanetId == planetId && p.Orders.Any(o => o.Token == orderToken));
+        }
         internal static void Removed(RemoteWorkDigProvenance marker, bool intentional)
         {
             RemoteWorkDigProvenance known;
             if (!live.TryGetValue(marker.OrderToken, out known) || known != marker) return;
             live.Remove(marker.OrderToken);
             if (intentional) return;
-            var saved = document.Planets.FirstOrDefault(p => p.PlanetId == marker.PlanetId);
-            if (saved != null) RemoteWorkPersistence.RemoveCell(saved, marker.TaskKey);
+            var saved = PendingPlanet(marker.PlanetId, marker.OrderToken);
+            if (saved == null) return;
+            RemoteWorkPersistence.RemoveCell(saved, marker.TaskKey);
             Registration registration;
             if (authorities.TryGetValue(marker.PlanetId, out registration) && MatchesCurrentScope(registration))
             {
@@ -159,9 +188,10 @@ namespace OniOnline.Multiplayer
             if (!liveBuilds.TryGetValue(marker.OrderToken, out known) || known != marker) return;
             liveBuilds.Remove(marker.OrderToken);
             if (intentional) return;
+            var saved = PendingPlanet(marker.PlanetId, marker.OrderToken);
+            if (saved == null) return;
             WorkTaskIntent removed = marker.CaptureOrder().Winner;
-            var saved = document.Planets.FirstOrDefault(p => p.PlanetId == marker.PlanetId);
-            if (saved != null) RemoteWorkPersistence.RemovePlan(saved, removed);
+            RemoteWorkPersistence.RemovePlan(saved, removed);
             Registration registration;
             if (authorities.TryGetValue(marker.PlanetId, out registration) && MatchesCurrentScope(registration))
             {
