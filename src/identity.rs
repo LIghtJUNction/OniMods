@@ -581,17 +581,23 @@ fn validate_scope_root(mods_root: &Path, dirname: &str) -> Result<bool> {
 
 pub fn read_static_id(path: &Path) -> Result<String> {
     let content = fs::read_to_string(path)?;
-    for line in content.lines() {
-        if let Some((key, value)) = line.split_once(':')
-            && key.trim() == "staticID"
-        {
-            let id = value.trim().trim_matches('"').trim_matches('\'');
-            if !id.is_empty() {
-                return Ok(id.to_owned());
-            }
-        }
+    crate::mod_metadata::static_id(&content)
+        .with_context(|| format!("无法确认 Mod 身份：{}", path.display()))
+}
+
+/// Check extracted metadata before enabling the mod or moving duplicate copies.
+/// Returning an error here leaves activation inside the install rollback boundary.
+pub(crate) fn verify_installed_id(directory: &Path, expected: &str) -> Result<()> {
+    let path = directory.join("mod.yaml");
+    let found = read_static_id(&path)
+        .with_context(|| format!("无法确认安装包 staticID：{}", path.display()))?;
+    if found != expected {
+        bail!(
+            "安装包 staticID 与预检值不一致：预期 {expected}，实际 {found}（{}）",
+            path.display()
+        );
     }
-    bail!("mod.yaml 缺少 staticID：{}", path.display())
+    Ok(())
 }
 
 pub fn static_id_from_project(project_dir: &Path) -> Result<String> {

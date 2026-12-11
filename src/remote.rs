@@ -9,6 +9,7 @@ use crate::archive;
 use crate::config::{Config, validate_mod_directory_name};
 use crate::game_process;
 use crate::identity::{self, KeepSource, SourceKind};
+use crate::mod_metadata::{self, yaml_value};
 
 struct Repo {
     owner: String,
@@ -50,8 +51,8 @@ pub fn install_release(cfg: &Config, selected: Option<String>, source: &str) -> 
             Ok(metadata) => metadata,
             Err(_) => continue,
         };
-        let static_id =
-            yaml_value(&metadata, "staticID").context("Release ZIP 的 mod.yaml 缺少 staticID")?;
+        let static_id = mod_metadata::static_id(&metadata)
+            .with_context(|| format!("无法确认 Release ZIP 的 Mod 身份：{name}"))?;
         let title = yaml_value(&metadata, "title")
             .unwrap_or_else(|| name.trim_end_matches(".zip").to_owned());
         candidates.push(ReleaseAsset {
@@ -147,7 +148,8 @@ pub fn install_repository(
         let package = build_package(&checkout, &project, &assembly, &root)?;
         let yaml = fs::read_to_string(package.join("mod.yaml"))
             .with_context(|| format!("构建产物缺少 mod.yaml：{}", package.display()))?;
-        let static_id = yaml_value(&yaml, "staticID").context("构建产物 mod.yaml 缺少 staticID")?;
+        let static_id = mod_metadata::static_id(&yaml)
+            .with_context(|| format!("无法确认构建产物的 Mod 身份：{}", package.display()))?;
         let title = yaml_value(&yaml, "title").unwrap_or_else(|| assembly.clone());
         packages.push((project.clone(), assembly, title, static_id, package));
     }
@@ -221,10 +223,7 @@ fn install_zip(cfg: &Config, zip: &Path, name: &str, static_id: &str) -> Result<
 }
 
 fn activate_local(cfg: &Config, target: &Path, name: &str, static_id: &str) -> Result<()> {
-    let yaml = fs::read_to_string(target.join("mod.yaml"))?;
-    if yaml_value(&yaml, "staticID").as_deref() != Some(static_id) {
-        bail!("安装包 staticID 与预检值不一致");
-    }
+    identity::verify_installed_id(target, static_id)?;
     identity::enforce_single_source(
         cfg,
         static_id,
@@ -580,17 +579,6 @@ fn safe_filename(name: &str) -> Result<&str> {
         bail!("GitHub Release 资源名不安全");
     }
     Ok(name)
-}
-
-fn yaml_value(text: &str, key: &str) -> Option<String> {
-    text.lines().find_map(|line| {
-        let (found, value) = line.split_once(':')?;
-        if found.trim() != key {
-            return None;
-        }
-        let value = value.trim().trim_matches('"').trim_matches('\'');
-        (!value.is_empty()).then(|| value.to_owned())
-    })
 }
 
 fn short_hash(text: &str) -> String {

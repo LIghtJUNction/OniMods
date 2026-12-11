@@ -509,3 +509,104 @@ fn scoped_uninstall_keeps_one_matching_other_source() {
         assert!(!project.mods().join(removed).join("Alpha").exists());
     }
 }
+
+#[test]
+fn dev_and_local_refuse_to_activate_the_wrong_mod_before_manifest_or_duplicate_changes() {
+    for (command, scope, other_scope) in [("dev", "Dev", "Local"), ("install", "Local", "Dev")] {
+        let project = Project::new();
+        fs::write(
+            project.0.join("mods/Alpha/mod.yaml"),
+            "staticID: test.Expected\n",
+        )
+        .unwrap();
+        let installed = project.installed(scope);
+        let other = project.installed(other_scope);
+        for dir in [&installed, &other] {
+            fs::write(dir.join("mod.yaml"), "staticID: test.Expected\n").unwrap();
+        }
+        let config = project.mods().join("mods.json");
+        let original = r#"{"mods":[]}"#;
+        fs::write(&config, original).unwrap();
+
+        let output = project.run(&[command], "0");
+        assert!(!output.status.success(), "{command}: {output:?}");
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            error.contains("test.Expected") && error.contains("test.Alpha"),
+            "{error}"
+        );
+        assert_eq!(fs::read_to_string(config).unwrap(), original);
+        for dir in [installed, other] {
+            assert_eq!(
+                fs::read_to_string(dir.join("Alpha.dll")).unwrap(),
+                "old-package"
+            );
+            assert_eq!(
+                fs::read_to_string(dir.join("mod.yaml")).unwrap(),
+                "staticID: test.Expected\n"
+            );
+        }
+        assert!(!project.mods().join(".onim-recovery").exists());
+    }
+}
+
+#[test]
+fn dev_preserves_unverified_and_unrelated_legacy_directories() {
+    for id in [None, Some("test.Unrelated")] {
+        let project = Project::new();
+        let legacy = project.installed("dev");
+        if project.mods().join("Dev").exists() {
+            // The two names alias a single directory on case-insensitive volumes.
+            return;
+        }
+        if let Some(id) = id {
+            fs::write(legacy.join("mod.yaml"), format!("staticID: {id}\n")).unwrap();
+        }
+        let output = project.run(&["dev"], "0");
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(
+            fs::read_to_string(legacy.join("Alpha.dll")).unwrap(),
+            "old-package"
+        );
+        assert_eq!(
+            fs::read_to_string(project.mods().join("Dev/Alpha/Alpha.dll")).unwrap(),
+            "new-package"
+        );
+    }
+}
+
+#[test]
+fn dev_orders_jlib_before_onionline_while_preserving_unrelated_mod_order() {
+    let project = Project::new();
+    fs::create_dir_all(project.mods()).unwrap();
+    let config = project.mods().join("mods.json");
+    fs::write(
+        &config,
+        r#"{"mods":[
+        {"staticID":"test.First"},
+        {"staticID":"LIghtJUNction.OniOnline"},
+        {"staticID":"test.Second"},
+        {"staticID":"LIghtJUNction.Jlib"}
+    ]}"#,
+    )
+    .unwrap();
+    let output = project.run(&["dev"], "0");
+    assert!(output.status.success(), "{output:?}");
+    let data: serde_json::Value = serde_json::from_slice(&fs::read(config).unwrap()).unwrap();
+    let ids: Vec<_> = data["mods"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["staticID"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            "test.First",
+            "LIghtJUNction.Jlib",
+            "LIghtJUNction.OniOnline",
+            "test.Second",
+            "test.Alpha"
+        ]
+    );
+}

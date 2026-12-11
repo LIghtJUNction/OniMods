@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Read flat YAML fields consistently across ZIPs, local builds, installed mods and Workshop metadata. Ignore inline comments outside quoted text and reject duplicate static IDs.
+- Verify the extracted static ID before activating a development or local install. Preserve unrelated or unidentified folders under lowercase `dev` and place Jlib before OniOnline in the load order.
+
 - Read and extract mod ZIPs in process. `onim setup` and `onim doctor` no longer require an external `unzip` program.
 - Check ZIP headers and entry paths consistently. Reject traversal, duplicate or ambiguous paths, symbolic links and special files; prevent existing files or filesystem directory aliases from being overwritten or silently merged.
 - Install source build directories directly through the existing staging and rollback transaction, avoiding a temporary ZIP compression and extraction round trip. Preserve Unicode filenames, empty directories and file permissions.

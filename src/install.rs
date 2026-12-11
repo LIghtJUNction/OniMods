@@ -1,6 +1,4 @@
 use anyhow::{Context, Result, bail};
-use std::fs;
-use std::path::Path;
 
 use crate::archive;
 use crate::build;
@@ -24,12 +22,7 @@ pub fn run(cfg: &Config, selected: &SelectedMod) -> Result<()> {
     let local_dir = cfg.local_mod_dir(&selected.name)?;
     println!("\n📥 安装到 Local 目录：{}", local_dir.display());
     archive::install(&package.archive, &local_dir, &package.assembly_name, || {
-        if read_static_id(&local_dir.join("mod.yaml")).as_deref().ok() != Some(static_id.as_str()) {
-            bail!(
-                "新安装包 staticID 与源码不一致；没有清理旧版本：{}",
-                local_dir.display()
-            );
-        }
+        identity::verify_installed_id(&local_dir, &static_id)?;
         identity::enforce_single_source(cfg, &static_id, Some(&keep))
     })?;
     println!("✅ 已正式安装到游戏 Local 目录；同 staticID 的其他版本已清理");
@@ -165,19 +158,4 @@ pub fn workshop(cfg: &Config, operation: &str, id: &str) -> Result<()> {
     }
     println!("✅ Workshop {id} 已安装；staticID {static_id} 只保留此版本");
     Ok(())
-}
-
-fn read_static_id(path: &Path) -> Result<String> {
-    let content = fs::read_to_string(path)?;
-    for line in content.lines() {
-        if let Some((key, value)) = line.split_once(':')
-            && key.trim() == "staticID"
-        {
-            let value = value.trim().trim_matches('"').trim_matches('\'');
-            if !value.is_empty() {
-                return Ok(value.to_owned());
-            }
-        }
-    }
-    bail!("mod.yaml 缺少 staticID：{}", path.display())
 }

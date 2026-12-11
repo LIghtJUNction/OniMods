@@ -102,6 +102,23 @@ fn zip_metadata_and_installation_preserve_unicode_and_empty_directories() {
 }
 
 #[test]
+fn zip_and_installed_identity_agree_on_comments_and_reject_duplicates() {
+    let f = Fixture::new();
+    let path = f.0.join("mod.yaml");
+    let yaml = b"staticID: 'test.Alpha' # local name\n";
+    let zip = f.zip(&[("mod.yaml", yaml)]);
+    fs::write(&path, yaml).unwrap();
+    assert_eq!(read_static_id_from_zip(&zip).unwrap(), "test.Alpha");
+    crate::identity::verify_installed_id(&f.0, "test.Alpha").unwrap();
+
+    let duplicate = b"staticID: test.Alpha\nstaticID: test.Beta\n";
+    let zip = f.zip(&[("mod.yaml", duplicate)]);
+    fs::write(&path, duplicate).unwrap();
+    assert!(read_static_id_from_zip(&zip).is_err());
+    assert!(crate::identity::verify_installed_id(&f.0, "test.Alpha").is_err());
+}
+
+#[test]
 fn unsafe_zip_names_are_rejected_before_any_extraction() {
     let f = Fixture::new();
     let staging = f.0.join("staging");

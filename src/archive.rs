@@ -367,17 +367,7 @@ fn copy_directory_contents(
 
 pub fn read_static_id_from_zip(zip: &Path) -> Result<String> {
     let text = read_mod_yaml_from_zip(zip)?;
-    for line in text.lines() {
-        if let Some((key, value)) = line.split_once(':')
-            && key.trim() == "staticID"
-        {
-            let value = value.trim().trim_matches('"').trim_matches('\'');
-            if !value.is_empty() {
-                return Ok(value.to_owned());
-            }
-        }
-    }
-    anyhow::bail!("Workshop ZIP 的 mod.yaml 缺少 staticID")
+    crate::mod_metadata::static_id(&text).context("无法确定 Workshop ZIP 的 Mod 身份")
 }
 
 pub fn read_mod_yaml_from_zip(zip: &Path) -> Result<String> {

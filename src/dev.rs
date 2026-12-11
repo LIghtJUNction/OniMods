@@ -1,4 +1,4 @@
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use serde_json::Value;
 use std::fs;
 
@@ -25,43 +25,16 @@ pub fn run(cfg: &Config, selected: &SelectedMod) -> Result<()> {
     println!("\n🔧 安装到 Dev 目录：{}", dev_dir.display());
 
     archive::install(&package.archive, &dev_dir, &package.assembly_name, || {
+        identity::verify_installed_id(&dev_dir, &static_id)?;
         enable_dev_mod(cfg, selected, &static_id)?;
+        // The identity-based cleanup also handles verified lowercase dev copies.
+        // A matching directory name alone cannot establish ownership.
         identity::enforce_single_source(cfg, &static_id, Some(&keep))
     })?;
-    remove_legacy_dev_copy(cfg, &selected.name)?;
 
     println!("✅ 已安装到游戏 Dev 目录");
     println!("💡 启动游戏后在 Mod 列表中确认启用即可");
 
-    Ok(())
-}
-
-fn remove_legacy_dev_copy(cfg: &Config, name: &str) -> Result<()> {
-    let legacy = cfg.legacy_dev_mod_dir(name)?;
-    let current = cfg.dev_mod_dir(name)?;
-    let metadata = match fs::symlink_metadata(&legacy) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => {
-            return Err(error)
-                .with_context(|| format!("检查旧 dev 目录失败：{}", legacy.display()));
-        }
-    };
-    if metadata.file_type().is_symlink() {
-        return Ok(());
-    }
-    if !metadata.is_dir() {
-        bail!("旧 dev 路径不是普通目录，已保留：{}", legacy.display());
-    }
-    if let (Ok(legacy_real), Ok(current_real)) =
-        (fs::canonicalize(&legacy), fs::canonicalize(&current))
-        && legacy_real == current_real
-    {
-        return Ok(());
-    }
-    fs::remove_dir_all(&legacy)
-        .with_context(|| format!("删除旧 dev 目录失败：{}", legacy.display()))?;
-    println!("🧹 已删除旧版小写 dev 目录：{}", legacy.display());
     Ok(())
 }
 
@@ -168,10 +141,12 @@ fn ensure_prerequisite_order(mods: &mut Vec<Value>) {
                 .get("label")
                 .and_then(|l| l.get("id"))
                 .and_then(Value::as_str);
-            sid == Some("LIghtJUNction.CycleTrim")
-                || sid == Some("LIghtJUNction.OniMcp")
-                || id == Some("CycleTrim")
-                || id == Some("OniMcp")
+            matches!(
+                sid,
+                Some(
+                    "LIghtJUNction.CycleTrim" | "LIghtJUNction.OniMcp" | "LIghtJUNction.OniOnline"
+                )
+            ) || matches!(id, Some("CycleTrim" | "OniMcp" | "OniOnline"))
         });
 
         if let Some(consumer_pos) = first_consumer_idx

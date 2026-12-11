@@ -14,6 +14,7 @@ mod info;
 mod init;
 mod install;
 mod mod_config_backup;
+mod mod_metadata;
 mod publish;
 mod remote;
 mod setup;

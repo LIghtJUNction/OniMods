@@ -90,9 +90,7 @@ impl Plan {
             !input.change_note.contains('\0') && input.change_note.len() <= 7999,
             "更新说明包含 NUL 或超过 7999 UTF-8 字节"
         );
-        let static_id = crate::publish::yaml_value(&yaml, "staticID")
-            .filter(|id| !id.is_empty())
-            .context("mod.yaml 缺少 staticID")?;
+        let static_id = crate::mod_metadata::static_id(&yaml)?;
         let english = localized(
             input.folder,
             "steam-description-en.md",

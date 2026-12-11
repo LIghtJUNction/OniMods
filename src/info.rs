@@ -1,29 +1,11 @@
 use anyhow::Result;
-use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::Path;
 
 use crate::config::Config;
+use crate::mod_metadata::{self, yaml_value};
 
-/// 解析 mod.yaml 中的简单键值对
-fn parse_mod_yaml(path: &PathBuf) -> Option<HashMap<String, String>> {
-    let content = fs::read_to_string(path).ok()?;
-    let mut map = HashMap::new();
-    for line in content.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        if let Some((k, v)) = line.split_once(':') {
-            let key = k.trim().to_string();
-            let val = v.trim().trim_matches('"').trim_matches('\'').to_string();
-            map.insert(key, val);
-        }
-    }
-    Some(map)
-}
-
-fn scan_mods_dir(dir: &PathBuf) -> Vec<(String, Option<HashMap<String, String>>)> {
+fn scan_mods_dir(dir: &Path) -> Vec<(String, Option<String>)> {
     let mut result = vec![];
     if !dir.exists() {
         return result;
@@ -42,12 +24,7 @@ fn scan_mods_dir(dir: &PathBuf) -> Vec<(String, Option<HashMap<String, String>>)
             .and_then(|n| n.to_str())
             .unwrap_or("?")
             .to_string();
-        let yaml = path.join("mod.yaml");
-        let info = if yaml.exists() {
-            parse_mod_yaml(&yaml)
-        } else {
-            None
-        };
+        let info = fs::read_to_string(path.join("mod.yaml")).ok();
         result.push((name, info));
     }
 
@@ -69,7 +46,7 @@ pub fn run(cfg: &Config) -> Result<()> {
     if !dev_mods.is_empty() {
         println!("🔧 [Dev] 开发测试 Mod ({} 个)：", dev_mods.len());
         for (name, info) in &dev_mods {
-            print_mod_info(name, info);
+            print_mod_info(name, info.as_deref());
         }
         println!();
     }
@@ -81,7 +58,7 @@ pub fn run(cfg: &Config) -> Result<()> {
             legacy_dev_mods.len()
         );
         for (name, info) in &legacy_dev_mods {
-            print_mod_info(name, info);
+            print_mod_info(name, info.as_deref());
         }
         println!();
     }
@@ -91,7 +68,7 @@ pub fn run(cfg: &Config) -> Result<()> {
     if !local_mods.is_empty() {
         println!("📦 [Local] 本地安装 Mod ({} 个)：", local_mods.len());
         for (name, info) in &local_mods {
-            print_mod_info(name, info);
+            print_mod_info(name, info.as_deref());
         }
         println!();
     }
@@ -117,18 +94,14 @@ pub fn run(cfg: &Config) -> Result<()> {
     Ok(())
 }
 
-fn print_mod_info(name: &str, info: &Option<HashMap<String, String>>) {
+fn print_mod_info(name: &str, info: Option<&str>) {
     match info {
-        Some(map) => {
-            let title = map
-                .get("title")
-                .cloned()
-                .unwrap_or_else(|| name.to_string());
-            let static_id = map
-                .get("staticID")
-                .map(|s| format!(" [{}]", s))
+        Some(yaml) => {
+            let title = yaml_value(yaml, "title").unwrap_or_else(|| name.to_owned());
+            let static_id = mod_metadata::static_id(yaml)
+                .map(|id| format!(" [{id}]"))
                 .unwrap_or_default();
-            let desc = map.get("description").cloned().unwrap_or_default();
+            let desc = yaml_value(yaml, "description").unwrap_or_default();
             if desc.is_empty() {
                 println!("   • {}{}", title, static_id);
             } else {

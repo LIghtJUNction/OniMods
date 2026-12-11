@@ -42,9 +42,12 @@ fn find_static_id(cfg: &Config, selected: &SelectedMod) -> Result<String> {
     {
         return Ok(static_id);
     }
-    let roots = cfg.game_mods_dir()?;
-    for scope in ["Local", "Dev", "dev"] {
-        let path = roots.join(scope).join(&selected.name).join("mod.yaml");
+    for directory in [
+        cfg.local_mod_dir(&selected.name)?,
+        cfg.dev_mod_dir(&selected.name)?,
+        cfg.legacy_dev_mod_dir(&selected.name)?,
+    ] {
+        let path = directory.join("mod.yaml");
         if path.is_file() {
             return identity::read_static_id(&path)
                 .with_context(|| format!("读取已安装 Mod 身份失败：{}", path.display()));
