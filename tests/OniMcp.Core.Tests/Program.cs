@@ -19,6 +19,10 @@ internal static class Program
         {
             Run("coordinate labels stay inside the visible screenshot", CoordinateLabelPlacementRegression.Run);
             Run("cell search kind aliases preserve results", WorldSearchKindRegression.Run);
+            Run("cluster ranking precedes the result limit", WorldSearchKindRegression.ClusterOrder);
+            Run("world kind filters accept a single result kind", WorldSearchKindRegression.KindFilter);
+            Run("world hits respect valid coordinates and distance bounds", WorldSearchKindRegression.Bounds);
+            Run("world searches respect area limits and ownership", WorldSearchKindRegression.RegionLimits);
             Run("search continuations name executable public tools", SearchGuidanceRegression.Run);
             return failures == 0 ? 0 : 1;
         }
@@ -45,6 +49,10 @@ internal static class Program
         Run("camera coordinate exception preserves gameplay boundaries", CameraCoordinateRegression.Run);
         Run("coordinate labels stay inside the visible screenshot", CoordinateLabelPlacementRegression.Run);
         Run("cell search kind aliases preserve results", WorldSearchKindRegression.Run);
+        Run("cluster ranking precedes the result limit", WorldSearchKindRegression.ClusterOrder);
+        Run("world kind filters accept a single result kind", WorldSearchKindRegression.KindFilter);
+        Run("world hits respect valid coordinates and distance bounds", WorldSearchKindRegression.Bounds);
+        Run("world searches respect area limits and ownership", WorldSearchKindRegression.RegionLimits);
         Run("search continuations name executable public tools", SearchGuidanceRegression.Run);
         Run("tool cache respects visibility after all-tools access", CacheVisibility);
         Run("public catalog preserves schemas and internal operation isolation", MetadataIsolation);

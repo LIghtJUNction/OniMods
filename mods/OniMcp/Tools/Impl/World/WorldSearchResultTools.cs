@@ -23,7 +23,6 @@ namespace OniMcp.Tools
             public bool? Stored;
             public bool? Operational;
             public bool Visible;
-            public int Scanned;
 
             public Dictionary<string, object> ToDictionary(SearchRequest request)
             {
@@ -59,7 +58,17 @@ namespace OniMcp.Tools
 
         private static Dictionary<string, object> BuildResult(string tool, SearchRequest request, IEnumerable<SearchHit> rawHits)
         {
-            var hits = rawHits.ToList();
+            var counts = new Dictionary<string, int>();
+            var hits = request.ReturnMode == "summary" ? null : new List<SearchHit>();
+            int matched = 0;
+            foreach (var hit in rawHits)
+            {
+                counts.TryGetValue(hit.Kind, out int count);
+                counts[hit.Kind] = count + 1;
+                matched++;
+                hits?.Add(hit);
+            }
+
             var result = new Dictionary<string, object>
             {
                 ["v"] = 1,
@@ -70,10 +79,10 @@ namespace OniMcp.Tools
                 ["worldId"] = request.WorldId,
                 ["rect"] = new[] { request.Rect["x1"], request.Rect["y1"], request.Rect["x2"], request.Rect["y2"] },
                 ["visibleOnly"] = request.VisibleOnly,
-                ["matched"] = hits.Count,
+                ["matched"] = matched,
                 ["sort"] = request.Sort,
                 ["near"] = request.HasNear ? (object)new[] { request.NearX.Value, request.NearY.Value } : null,
-                ["summary"] = hits.GroupBy(hit => hit.Kind).ToDictionary(group => group.Key, group => group.Count()),
+                ["summary"] = counts,
                 ["recommendedFollowUp"] = "For terrain context, use world_editor command=read path=/active/map/zoom_X1_Y1_X2_Y2.md worldId=W task=\"Inspect selected terrain\". Use a bounded cluster bbox, or the selected cell as both corners. Replace W with the result worldId; maps require that world to be active. If needed, first call navigation_control domain=camera action=set_active_world worldId=W task=\"Inspect result world\". For visual inspection, use navigation_control domain=camera action=focus_cell x=X y=Y worldId=W task=\"Inspect selected result\"; replace X/Y with a hit or suggestedCells coordinate."
             };
 
@@ -99,64 +108,75 @@ namespace OniMcp.Tools
 
         private static IEnumerable<Dictionary<string, object>> BuildClusters(List<SearchHit> hits, SearchRequest request)
         {
-            foreach (var cluster in BuildCellClusters(hits.Where(hit => hit.Kind == "cell").ToList(), request))
-                yield return cluster;
-            foreach (var cluster in BuildObjectGroups(hits.Where(hit => hit.Kind != "cell").ToList(), request))
-                yield return cluster;
+            var groups = BuildCellClusters(hits.Where(hit => hit.Kind == "cell"))
+                .Concat(hits.Where(hit => hit.Kind != "cell")
+                    .GroupBy(hit => (hit.WorldId, hit.Kind, hit.PrefabId))
+                    .OrderByDescending(group => group.Count())
+                    .Select(group => group.ToList()));
+
+            // A group's best hit determines its rank, even when object and terrain
+            // results compete for the same limit. Render only the selected groups.
+            var rank = RankKey(request);
+            if (rank != null)
+                groups = groups.OrderBy(members => members.Min(rank));
+
+            int cellIndex = 0;
+            int objectIndex = 0;
+            foreach (var members in groups)
+            {
+                if (members[0].Kind == "cell")
+                    yield return CellClusterInfo($"cell_cluster_{cellIndex++}", members, request);
+                else
+                    yield return ObjectGroupInfo($"object_group_{objectIndex++}", members, request);
+            }
         }
 
-        private static IEnumerable<Dictionary<string, object>> BuildCellClusters(List<SearchHit> cellHits, SearchRequest request)
+        private static IEnumerable<List<SearchHit>> BuildCellClusters(IEnumerable<SearchHit> cellHits)
         {
             var orderedGroups = cellHits
-                .GroupBy(hit => $"{hit.WorldId}|{hit.ElementId}|{hit.State}")
+                .GroupBy(hit => (hit.WorldId, hit.ElementId, hit.State))
                 .OrderByDescending(group => group.Count());
 
-            int clusterIndex = 0;
+            var queue = new Queue<SearchHit>();
             foreach (var group in orderedGroups)
             {
-                var remaining = group.ToDictionary(hit => CellKey(hit.WorldId, hit.X, hit.Y), hit => hit);
-                while (remaining.Count > 0)
+                var remaining = group.ToDictionary(hit => (hit.X, hit.Y));
+                // Scan seeds once in source order. Repeatedly asking a shrinking
+                // dictionary for its first value rescans already visited cells.
+                foreach (var first in group)
                 {
-                    var first = remaining.Values.First();
-                    var queue = new Queue<SearchHit>();
+                    if (!remaining.Remove((first.X, first.Y)))
+                        continue;
                     var members = new List<SearchHit>();
-                    remaining.Remove(CellKey(first.WorldId, first.X, first.Y));
                     queue.Enqueue(first);
-
                     while (queue.Count > 0)
                     {
                         var current = queue.Dequeue();
                         members.Add(current);
-                        TryEnqueueNeighbor(current.WorldId, current.X + 1, current.Y, remaining, queue);
-                        TryEnqueueNeighbor(current.WorldId, current.X - 1, current.Y, remaining, queue);
-                        TryEnqueueNeighbor(current.WorldId, current.X, current.Y + 1, remaining, queue);
-                        TryEnqueueNeighbor(current.WorldId, current.X, current.Y - 1, remaining, queue);
+                        TryEnqueueNeighbor(current.X + 1, current.Y, remaining, queue);
+                        TryEnqueueNeighbor(current.X - 1, current.Y, remaining, queue);
+                        TryEnqueueNeighbor(current.X, current.Y + 1, remaining, queue);
+                        TryEnqueueNeighbor(current.X, current.Y - 1, remaining, queue);
                     }
-
-                    yield return CellClusterInfo($"cell_cluster_{clusterIndex++}", members, request);
+                    yield return members;
                 }
             }
         }
 
-        private static IEnumerable<Dictionary<string, object>> BuildObjectGroups(List<SearchHit> objectHits, SearchRequest request)
+        private static Dictionary<string, object> ObjectGroupInfo(string id, List<SearchHit> members, SearchRequest request)
         {
-            int groupIndex = 0;
-            foreach (var group in objectHits.GroupBy(hit => $"{hit.WorldId}|{hit.Kind}|{hit.PrefabId}").OrderByDescending(group => group.Count()))
+            return new Dictionary<string, object>
             {
-                var members = group.ToList();
-                yield return new Dictionary<string, object>
-                {
-                    ["id"] = $"object_group_{groupIndex++}",
-                    ["kind"] = members[0].Kind,
-                    ["prefabId"] = members[0].PrefabId,
-                    ["name"] = members[0].Name,
-                    ["worldId"] = members[0].WorldId,
-                    ["bbox"] = BBox(members),
-                    ["count"] = members.Count,
-                    ["nearestDistance"] = request.HasNear ? (object)Math.Round(Math.Sqrt(members.Min(hit => request.DistanceSquared(hit.X, hit.Y))), 2) : null,
-                    ["sampleItems"] = SortHits(members, request).Take(8).Select(hit => hit.ToDictionary(request)).ToList()
-                };
-            }
+                ["id"] = id,
+                ["kind"] = members[0].Kind,
+                ["prefabId"] = members[0].PrefabId,
+                ["name"] = members[0].Name,
+                ["worldId"] = members[0].WorldId,
+                ["bbox"] = BBox(members),
+                ["count"] = members.Count,
+                ["nearestDistance"] = request.HasNear ? (object)Math.Round(Math.Sqrt(members.Min(hit => request.DistanceSquared(hit.X, hit.Y))), 2) : null,
+                ["sampleItems"] = SortHits(members, request).Take(8).Select(hit => hit.ToDictionary(request)).ToList()
+            };
         }
 
         private static Dictionary<string, object> CellClusterInfo(string id, List<SearchHit> members, SearchRequest request)
@@ -188,30 +208,31 @@ namespace OniMcp.Tools
             return new[] { members.Min(hit => hit.X), members.Min(hit => hit.Y), members.Max(hit => hit.X), members.Max(hit => hit.Y) };
         }
 
-        private static string CellKey(int worldId, int x, int y)
+        private static void TryEnqueueNeighbor(int x, int y, Dictionary<(int, int), SearchHit> remaining, Queue<SearchHit> queue)
         {
-            return worldId + ":" + x + ":" + y;
+            if (!remaining.TryGetValue((x, y), out var hit))
+                return;
+            remaining.Remove((x, y));
+            queue.Enqueue(hit);
         }
 
-        private static void TryEnqueueNeighbor(int worldId, int x, int y, Dictionary<string, SearchHit> remaining, Queue<SearchHit> queue)
+        // Smaller keys sort first. Missing measurements follow all measured values.
+        private static Func<SearchHit, double> RankKey(SearchRequest request)
         {
-            string key = CellKey(worldId, x, y);
-            SearchHit hit;
-            if (!remaining.TryGetValue(key, out hit))
-                return;
-            remaining.Remove(key);
-            queue.Enqueue(hit);
+            if (request.Sort == "nearest" && request.HasNear)
+                return hit => request.DistanceSquared(hit.X, hit.Y);
+            if (request.Sort == "mass")
+                return hit => hit.MassKg.HasValue ? -hit.MassKg.Value : double.PositiveInfinity;
+            if (request.Sort == "temperature")
+                return hit => hit.TemperatureC.HasValue ? -hit.TemperatureC.Value : double.PositiveInfinity;
+            return null;
         }
 
         private static IEnumerable<SearchHit> SortHits(List<SearchHit> hits, SearchRequest request)
         {
-            string sort = request.Sort;
-            if (sort == "nearest" && request.HasNear)
-                return hits.OrderBy(hit => request.DistanceSquared(hit.X, hit.Y)).ThenBy(hit => hit.Kind).ThenBy(hit => hit.Name);
-            if (sort == "mass")
-                return hits.OrderByDescending(hit => hit.MassKg ?? 0f).ThenBy(hit => hit.Kind).ThenBy(hit => hit.Name);
-            if (sort == "temperature")
-                return hits.OrderByDescending(hit => hit.TemperatureC ?? -9999f).ThenBy(hit => hit.Kind).ThenBy(hit => hit.Name);
+            var rank = RankKey(request);
+            if (rank != null)
+                return hits.OrderBy(rank).ThenBy(hit => hit.Kind).ThenBy(hit => hit.Name);
             return hits.OrderBy(hit => hit.Kind).ThenBy(hit => hit.Name).ThenBy(hit => hit.X).ThenBy(hit => hit.Y);
         }
 

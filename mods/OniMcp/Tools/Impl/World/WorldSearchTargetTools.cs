@@ -6,15 +6,10 @@ namespace OniMcp.Tools
     {
         private static IEnumerable<SearchHit> SearchCells(SearchRequest request)
         {
-            var hits = new List<SearchHit>();
-            int scanned = 0;
             foreach (int cell in request.Cells())
             {
-                if (!Grid.IsValidCell(cell) || !Grid.IsWorldValidCell(cell))
+                if (!Grid.IsWorldValidCell(cell))
                     continue;
-                if (request.VisibleOnly && !Grid.IsVisible(cell))
-                    continue;
-                scanned++;
 
                 var element = Grid.Element[cell];
                 string elementId = element?.id.ToString() ?? "Unknown";
@@ -41,7 +36,7 @@ namespace OniMcp.Tools
 
                 int x = Grid.CellColumn(cell);
                 int y = Grid.CellRow(cell);
-                hits.Add(new SearchHit
+                yield return new SearchHit
                 {
                     Kind = "cell",
                     Id = cell.ToString(),
@@ -55,11 +50,9 @@ namespace OniMcp.Tools
                     TemperatureC = tempC,
                     State = state,
                     Solid = solid,
-                    Visible = Grid.IsVisible(cell),
-                    Scanned = scanned
-                });
+                    Visible = Grid.IsVisible(cell)
+                };
             }
-            return hits;
         }
 
         private static IEnumerable<SearchHit> SearchBuildings(SearchRequest request)
@@ -91,7 +84,7 @@ namespace OniMcp.Tools
                     Y = y,
                     WorldId = Grid.IsWorldValidCell(cell) ? Grid.WorldIdx[cell] : building.GetMyWorldId(),
                     Operational = building.GetComponent<Operational>()?.IsOperational,
-                    Visible = Grid.IsValidCell(cell) && Grid.IsVisible(cell)
+                    Visible = Grid.IsVisible(cell)
                 };
             }
         }
@@ -113,8 +106,8 @@ namespace OniMcp.Tools
                 if (!request.MatchesQuery(name, prefabId, elementId, pickupable.name))
                     continue;
 
-                int x = Grid.IsValidCell(cell) ? Grid.CellColumn(cell) : -1;
-                int y = Grid.IsValidCell(cell) ? Grid.CellRow(cell) : -1;
+                int x = Grid.CellColumn(cell);
+                int y = Grid.CellRow(cell);
                 yield return new SearchHit
                 {
                     Kind = "item",
@@ -128,7 +121,7 @@ namespace OniMcp.Tools
                     MassKg = primary == null ? (float?)null : ToolUtil.SafeFloat(primary.Mass),
                     TemperatureC = primary == null ? (float?)null : ToolUtil.SafeFloat(primary.Temperature) - 273.15f,
                     Stored = pickupable.storage != null || kpid != null && kpid.HasTag(GameTags.Stored),
-                    Visible = Grid.IsValidCell(cell) && Grid.IsVisible(cell)
+                    Visible = Grid.IsVisible(cell)
                 };
             }
         }
@@ -158,7 +151,7 @@ namespace OniMcp.Tools
                     X = x,
                     Y = y,
                     WorldId = dupe.GetMyWorldId(),
-                    Visible = Grid.IsValidCell(cell) && Grid.IsVisible(cell)
+                    Visible = Grid.IsVisible(cell)
                 };
             }
         }

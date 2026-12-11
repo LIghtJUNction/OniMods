@@ -15,6 +15,7 @@ namespace OniMcp.Tools
             public int WorldId;
             public bool VisibleOnly;
             public int Limit;
+            public int MaxCells;
             public string Sort;
             public int? NearX;
             public int? NearY;
@@ -32,33 +33,42 @@ namespace OniMcp.Tools
             public bool HasNear => NearX.HasValue && NearY.HasValue;
             public bool HasPattern => !string.IsNullOrWhiteSpace(Pattern);
 
+            public bool ExceedsCellLimit()
+            {
+                long width = (long)Rect["x2"] - Rect["x1"] + 1;
+                long height = (long)Rect["y2"] - Rect["y1"] + 1;
+                return width <= 0 || height <= 0 || width > MaxCells || width * height > MaxCells;
+            }
+
             public static SearchRequest From(JObject args, string defaultReturnMode)
             {
-                int maxCells = Math.Max(100, Math.Min(ToolUtil.GetInt(args, "maxCells") ?? 2500, MaxSearchCells));
+                int maxCells = Math.Max(1, Math.Min(ToolUtil.GetInt(args, "maxCells") ?? 2500, MaxSearchCells));
                 var rect = WorldEditor.ResolveRectOrCamera(args, maxCells);
-                var request = new SearchRequest
+                int? nearX = ToolUtil.GetInt(args, "nearX");
+                int? nearY = ToolUtil.GetInt(args, "nearY");
+                return new SearchRequest
                 {
                     Query = args["query"]?.ToString()?.Trim(),
-                    Kinds = ParseKinds(args["kinds"]),
+                    Kinds = ParseKinds(args["kinds"] ?? args["kind"]),
                     Rect = rect,
-                    WorldId = ToolUtil.GetInt(args, "worldId") ?? (ClusterManager.Instance?.activeWorldId ?? 0),
+                    MaxCells = maxCells,
+                    WorldId = WorldEditor.ResolveWorldId(args, ClusterManager.Instance?.activeWorldId ?? 0),
                     VisibleOnly = ToolUtil.GetBool(args, "visibleOnly", true),
                     Limit = Math.Max(1, Math.Min(ToolUtil.GetInt(args, "limit") ?? 50, 300)),
-                    Sort = NormalizeSort(args["sort"]?.ToString(), ToolUtil.GetInt(args, "nearX").HasValue && ToolUtil.GetInt(args, "nearY").HasValue),
-                    NearX = ToolUtil.GetInt(args, "nearX"),
-                    NearY = ToolUtil.GetInt(args, "nearY"),
+                    Sort = NormalizeSort(args["sort"]?.ToString(), nearX.HasValue && nearY.HasValue),
+                    NearX = nearX,
+                    NearY = nearY,
                     ReturnMode = NormalizeReturnMode(args["returnMode"]?.ToString(), defaultReturnMode),
                     State = NormalizeState(args["state"]?.ToString()),
-                Solid = args["solid"] == null ? (bool?)null : ToolUtil.GetBool(args, "solid", false),
-                MinMassKg = ToolUtil.GetFloat(args, "minMassKg"),
-                MaxMassKg = ToolUtil.GetFloat(args, "maxMassKg"),
-                MinTempC = ToolUtil.GetFloat(args, "minTempC"),
-                MaxTempC = ToolUtil.GetFloat(args, "maxTempC"),
-                Pattern = FirstNonEmpty(args["pattern"], args["sequence"]),
-                PatternDirection = NormalizePatternDirection(args["direction"]?.ToString()),
-                MatchMode = NormalizeMatchMode(args["matchMode"]?.ToString())
-            };
-                return request;
+                    Solid = args["solid"] == null ? (bool?)null : ToolUtil.GetBool(args, "solid", false),
+                    MinMassKg = ToolUtil.GetFloat(args, "minMassKg"),
+                    MaxMassKg = ToolUtil.GetFloat(args, "maxMassKg"),
+                    MinTempC = ToolUtil.GetFloat(args, "minTempC"),
+                    MaxTempC = ToolUtil.GetFloat(args, "maxTempC"),
+                    Pattern = FirstNonEmpty(args["pattern"], args["sequence"]),
+                    PatternDirection = NormalizePatternDirection(args["direction"]?.ToString()),
+                    MatchMode = NormalizeMatchMode(args["matchMode"]?.ToString())
+                };
             }
 
             public IEnumerable<int> Cells()
@@ -93,29 +103,23 @@ namespace OniMcp.Tools
 
             public bool MatchesCell(int cell, int fallbackWorldId = -1)
             {
-                int world = fallbackWorldId;
-                if (Grid.IsValidCell(cell) && Grid.IsWorldValidCell(cell))
-                    world = Grid.WorldIdx[cell];
-                if (WorldId >= 0 && world >= 0 && world != WorldId)
+                if (!Grid.IsValidCell(cell))
                     return false;
-                if (Grid.IsValidCell(cell))
-                {
-                    int x = Grid.CellColumn(cell);
-                    int y = Grid.CellRow(cell);
-                    if (x < Rect["x1"] || x > Rect["x2"] || y < Rect["y1"] || y > Rect["y2"])
-                        return false;
-                    if (VisibleOnly && !Grid.IsVisible(cell))
-                        return false;
-                }
-                return true;
+                int world = Grid.IsWorldValidCell(cell) ? Grid.WorldIdx[cell] : fallbackWorldId;
+                if (WorldId >= 0 && world != WorldId)
+                    return false;
+                int x = Grid.CellColumn(cell);
+                int y = Grid.CellRow(cell);
+                return x >= Rect["x1"] && x <= Rect["x2"] && y >= Rect["y1"] && y <= Rect["y2"]
+                    && (!VisibleOnly || Grid.IsVisible(cell));
             }
 
             public double DistanceSquared(int x, int y)
             {
                 if (!HasNear || x < 0 || y < 0)
                     return double.MaxValue;
-                double dx = x - NearX.Value;
-                double dy = y - NearY.Value;
+                double dx = (double)x - NearX.Value;
+                double dy = (double)y - NearY.Value;
                 return dx * dx + dy * dy;
             }
 
@@ -147,14 +151,16 @@ namespace OniMcp.Tools
                 if (string.IsNullOrWhiteSpace(value))
                     return;
                 string kind = value.Trim().ToLowerInvariant();
-                if (kind == "cell")
-                    kind = "cells";
-                if (kind == "element")
-                    kind = "elements";
-                if (kind == "resource")
-                    kind = "resources";
-                if (kind == "duplicant")
-                    kind = "dupes";
+                switch (kind)
+                {
+                    case "cell": kind = "cells"; break;
+                    case "element": kind = "elements"; break;
+                    case "resource": kind = "resources"; break;
+                    case "building": kind = "buildings"; break;
+                    case "item": kind = "items"; break;
+                    case "dupe":
+                    case "duplicant": kind = "dupes"; break;
+                }
                 result.Add(kind);
             }
 

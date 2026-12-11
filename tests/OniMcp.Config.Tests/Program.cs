@@ -224,6 +224,9 @@ internal static class Program
 
     private static void OptionsSurface()
     {
+        var workshop = typeof(OniMcpOptions).CustomAttributes.Single(a => a.AttributeType == typeof(ModInfoAttribute));
+        Check((string)workshop.ConstructorArguments[0].Value == "https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922",
+            "The options dialog must link to the active OniMcp Workshop item.");
         OniMcpPaths.ConfigPath = Path.Combine(OniMcpPaths.ModPath, new string('x', 240), "OniMcpConfig.json");
         var options = new OniMcpOptions { Host = new string('h', 100), AuthToken = "never-show-this-token" };
         var entries = options.CreateOptions().ToArray();

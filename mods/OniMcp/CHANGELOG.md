@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Rank world search groups by their nearest, heaviest or hottest member before applying the limit. Use the area's world by default, enforce cell scan limits on explicit rectangles and patterns, honor singular kind filters, skip objects without valid positions and link the options dialog to the current Workshop item.
+- 世界搜索按组内最近、最重或温度最高的成员排序，再截取指定数量的结果。区域查询默认使用所属世界，显式矩形和排列搜索也遵守格数上限。修复单数类型筛选和无效位置混入结果的问题。选项页链接改为当前创意工坊条目。
+
 - Keep protocol tasks working until deferred tools finish. Preserve final content and tool metadata, keep cancelled tasks cancelled when results arrive, and ignore callbacks after task expiry or session deletion.
 - 协议任务等待异步工具真正完成后再更新终态；保留最终内容和工具元数据，取消后的迟到回执不恢复任务状态，过期或已删除会话的回调不再写入任务。
 - MCP 2025-11-25 `tasks/result` now returns the wrapped tool result directly with `io.modelcontextprotocol/related-task` metadata. Clients that poll tasks, including VS Code, no longer receive a wrapper without `content`.

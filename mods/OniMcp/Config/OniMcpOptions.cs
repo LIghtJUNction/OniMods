@@ -15,7 +15,7 @@ namespace OniMcp.Config
 {
     /// <summary>Persistent server and security settings exposed through PLib.</summary>
     [ConfigFile("OniMcpConfig.json", true)]
-    [ModInfo("https://steamcommunity.com/sharedfiles/filedetails/?id=3731864673", "preview.png")]
+    [ModInfo("https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922", "preview.png")]
     public class OniMcpOptions : IOptions
     {
         private static readonly object SyncRoot = new object();

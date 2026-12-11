@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using OniMcp.Core;
 using OniMcp.Support;
 
@@ -21,27 +23,7 @@ namespace OniMcp.Tools
                 Tags = new List<string> { "world", "map", "search", "find", "elements", "buildings", "items", "dupes", "地图", "搜索", "查找" },
                 Description = "弃用警告：旧工具将在 0.3.0 移除；请改用 read_control domain=world action=search。按自然语言/query 在同一区域内搜索格子元素、建筑、物品和复制人；支持 nearX/nearY 最近排序。",
                 Parameters = CommonSearchParameters(includeKinds: true),
-                Handler = args =>
-                {
-                    if (Game.Instance == null)
-                    return CallToolResult.Error("Game not initialized");
-
-                var request = SearchRequest.From(args, "clusters");
-                if (request.HasPattern)
-                    return CallToolResult.Text(JsonConvert.SerializeObject(BuildPatternResult(request), McpJsonUtil.Settings));
-
-                var results = new List<SearchHit>();
-                    if (request.IncludeKind("cells") || request.IncludeKind("elements"))
-                        results.AddRange(SearchCells(request));
-                    if (request.IncludeKind("buildings"))
-                        results.AddRange(SearchBuildings(request));
-                    if (request.IncludeKind("items") || request.IncludeKind("resources"))
-                        results.AddRange(SearchItems(request));
-                    if (request.IncludeKind("dupes") || request.IncludeKind("duplicants"))
-                        results.AddRange(SearchDupes(request));
-
-                    return CallToolResult.Text(JsonConvert.SerializeObject(BuildResult("world_search", request, results), McpJsonUtil.Settings));
-                }
+                Handler = args => RunSearch(args, cellsOnly: false)
             };
         }
 
@@ -57,15 +39,36 @@ namespace OniMcp.Tools
                 Tags = new List<string> { "world", "map", "search", "cells", "elements", "temperature", "mass", "地图", "格子", "元素" },
                 Description = "兼容入口：请优先使用 world_search kinds=cells/elements。",
                 Parameters = CellSearchParameters(),
-                Handler = args =>
-                {
-                    if (Game.Instance == null)
-                        return CallToolResult.Error("Game not initialized");
-
-                    var request = SearchRequest.From(args, "hits");
-                    return CallToolResult.Text(JsonConvert.SerializeObject(BuildResult("world_search_cells", request, SearchCells(request)), McpJsonUtil.Settings));
-                }
+                Handler = args => RunSearch(args, cellsOnly: true)
             };
+        }
+
+        private static CallToolResult RunSearch(JObject args, bool cellsOnly)
+        {
+            if (Game.Instance == null)
+                return CallToolResult.Error("Game not initialized");
+
+            var request = SearchRequest.From(args, cellsOnly ? "hits" : "clusters");
+            bool scanCells = cellsOnly || request.IncludeKind("cells") || request.IncludeKind("elements");
+            if ((scanCells || request.HasPattern) && request.ExceedsCellLimit())
+                return CallToolResult.Error($"Search area exceeds maxCells={request.MaxCells}. Use a smaller rectangle or areaId.");
+
+            if (!cellsOnly && request.HasPattern)
+                return CallToolResult.Text(JsonConvert.SerializeObject(BuildPatternResult(request), McpJsonUtil.Settings));
+
+            var results = scanCells ? SearchCells(request) : Enumerable.Empty<SearchHit>();
+            if (!cellsOnly)
+            {
+                if (request.IncludeKind("buildings"))
+                    results = results.Concat(SearchBuildings(request));
+                if (request.IncludeKind("items") || request.IncludeKind("resources"))
+                    results = results.Concat(SearchItems(request));
+                if (request.IncludeKind("dupes") || request.IncludeKind("duplicants"))
+                    results = results.Concat(SearchDupes(request));
+            }
+
+            string tool = cellsOnly ? "world_search_cells" : "world_search";
+            return CallToolResult.Text(JsonConvert.SerializeObject(BuildResult(tool, request, results), McpJsonUtil.Settings));
         }
 
         private static Dictionary<string, McpToolParameter> CommonSearchParameters(bool includeKinds)
