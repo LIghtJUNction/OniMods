@@ -3,50 +3,27 @@
 [b]THIS MOD IS ENTIRELY AI-GENERATED[/b]
 This statement describes this project's AI development. Third-party libraries, specifications and game assets retain their original authorship and licenses.
 
-[img]https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/mods/OniMcp/preview.png[/img]
+[h1]Where is my colony running out of oxygen?[/h1]
+[img]https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/colony.gif[/img]
+Load a save, pause the game and ask your AI client a question.
+[quote]Check the oxygen near my Duplicants. Pick two places to inspect first and explain what you found. Leave the game paused and issue no orders.[/quote]
+OniMcp lets an MCP client of your choice read the colony. Ask which gases occupy a cell, then decide whether to plan a build. The animation illustrates the scan.
 
-[h1]OniMcp · Give your client a view of the colony[/h1]
-OniMcp provides a local MCP service for Oxygen Not Included. A compatible client can inspect colony state, investigate problems and request explicit game actions. You choose the model and client.
+[h2]Installation[/h2]
+[img]https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/order-OniMcp.gif[/img]
+[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839]Subscribe to Jlib[/url] (0.3.10 or a compatible newer version) and this item. In Mods, move Jlib above OniMcp, enable both and restart the game.
 
-[b]0.2.11 version notes. Required: Jlib 0.3.10 or a newer compatible provider.[/b]
-[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839]Subscribe to Jlib[/url], enable both mods in the game's Mods menu, then restart. Dependent mods share one Jlib installation. Check your installed package for the actual Workshop version.
+[h2]Connect your client[/h2]
+[img]https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/connect.gif[/img]
+Add a Streamable HTTP server on the same computer. Keep the trailing slash.
+[code]http://localhost:8788/mcp/[/code]
+Open http://localhost:8788/ in a browser to check the service. A map needs a loaded save. If you change the port in OniMcpConfig.json, restart the service and update the client URL too.
 
-[h2]Start in three steps[/h2]
-[list]
-[*]Load a colony. The service can start in the main menu, but map reads require a ready save.
-[*]Add [code]http://localhost:8788/mcp/[/code] to your MCP client. The browser status page is [code]http://localhost:8788/[/code].
-[*]Discover the tools and resources, then read the current state: [code]world_editor command=read path=/active/colony/current.oni[/code]
-[/list]
+[b]Missing a tool?[/b] Refresh the tool list and use the names returned by your session. Workshop 0.2.12 and the development build expose different tools. Keep the default local connection. Review any plan before allowing construction, recruitment or loading a save.
 
-[h2]What it provides[/h2]
-[list]
-[*]Inspect a Printing Pod candidate’s attributes, interests and traits, preview the choice, and explicitly confirm recruitment. Care packages have their own claim action.
-[*]Seven public tools for state inspection, camera controls, building plans, orders and game controls.
-[*]Virtual world paths through world_editor and oni:// resources through resources/read. read_control is no longer a public tool.
-[*]Complete published cell component masses and temperatures, with an explicit unavailable result when no provider snapshot exists.
-[*]State previews that remain valid JSON and point to the complete document.
-[*]Request errors and task status, with parameters discoverable through the current session's tools/list.
-[/list]
-Cell resource example: [code]oni://world/cell/81/111[/code]. Replace the coordinates with a cell in your map. Public tools are world_editor, game_control, navigation_control, building_control, orders_control, server_control and benchmark.
+[h2]Gameplay footage[/h2]
+These earlier screenshots and video come from another player’s test. Interfaces may have changed. For help, include game and mod versions and the error with private details removed.
 
-[h2]Data and validation boundaries[/h2]
-Multicomponent pressure, partial pressure and volume fractions have separate availability flags. Current OniSim does not provide calibrated pressure or partial pressure. Unavailable does not mean zero or a vacuum. Liquid occupancy comes from the solver's nominal capacity; it is not kPa.
+[url=https://www.bilibili.com/video/BV1StHe6qESd/]Another player’s earlier test run[/url] · [url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/mcp-workflow.jpg]Client[/url] · [url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-building.jpg]Building[/url] · [url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-overview.jpg]Colony[/url] · [url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/.agents/skills/oni-workshop-description/assets/onim-illustrated-onimcp.gif]Sketch[/url]
 
-This iteration checked public tool discovery, current-state JSON and cell reads in U60. A focused host regression passed 50 assertions, which does not validate every game action. The latest six follow-up hint corrections are committed; their game recheck is pending. OniMcp does not promise autonomous campaign completion or an FPS increase.
-
-[h2]Connection notes[/h2]
-The default listener is local. Non-loopback listening requires authentication; a Bearer token does not encrypt traffic. Configure a VPN or TLS reverse proxy for remote access. The MCP protocol version is 2025-11-25 and clients must initialize a session. Explain and confirm the scope before loading a save, restarting or making large world changes.
-
-[h2]Retained demonstration images[/h2]
-These screenshots come from historical repository demonstrations, not this iteration's U60 acceptance run.
-[img]https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/mcp-workflow.jpg[/img]
-[img]https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-building.jpg[/img]
-[img]https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-overview.jpg[/img]
-
-Hand-drawn development workflow. This is an illustration, not performance evidence.
-[img]https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/.agents/skills/oni-workshop-description/assets/onim-illustrated-onimcp.gif[/img]
-
-[h2]Documentation and feedback[/h2]
-[url=https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/README_EN.md]Documentation and client setup[/url] · [url=https://github.com/LIghtJUNction/OniMods/issues]Report an issue[/url]
-Include game/mod versions, the request, error and a minimal reproduction. Remove tokens and private account details.
-[url=https://donate.lmm.best/?project=onimcp]Support development and testing[/url]
+[url=https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/README_EN.md]Full guide[/url] · [url=https://github.com/LIghtJUNction/OniMods/issues]Report an issue[/url] · [url=https://donate.lmm.best/?project=onimcp]Support testing[/url]

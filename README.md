@@ -1,125 +1,55 @@
-# Token Not Included
+# OniMods · Token Not Included
 
-# OniMods
+[简体中文](README_ZH.md) · [For AI agents and developers](README.ai.md) · [Build a mod](README-onim.md)
 
-Mods and developer tools for **Oxygen Not Included**.
-Create, build and publish mods with `onim`; connect a colony to an MCP client with OniMcp.
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922"><img src="https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/colony.gif" width="100%" alt="OniMcp scans a colony for low oxygen. Click to subscribe."></a>
 
-[简体中文](README_ZH.md) · [OniMcp guide](mods/OniMcp/README_EN.md) · [onim CLI](README-onim.md) · [Development & testing](docs/mod-testing.md)
+**Where are my Duplicants running out of oxygen?** With [OniMcp](https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922), your AI client can inspect a live *Oxygen Not Included* colony and tell you where to look first.
 
-## Projects
+## Get Jlib, then pick a mod
 
-| Component | Purpose | Documentation |
-| --- | --- | --- |
-| **onim** | Create, build, install and publish ONI mods | [CLI guide](README-onim.md) |
-| **OniMcp** | Read colony state, run game operations and await events through MCP | [English](mods/OniMcp/README_EN.md) · [中文](mods/OniMcp/README.md) |
-| **CycleTrim / OniSim** | Experimental Rust simulation replacement with GPU operators | [Compatibility & save format](mods/CycleTrim/README.md#onisim-原生仿真内核) · [GPU progress](mods/CycleTrim/OniSim/gpu/README.md) |
-| **OniOnline** | Multiplayer framework with a lobby, chat and extension interfaces | [Framework guide](mods/OniOnline/README.md) |
-| **Jlib** | Shared PLib-compatible prerequisite for dependent mods | [Installation & source](https://github.com/LIghtJUNction/Jlib/blob/main/README.md) |
-| **OniHarness** | Host tests and real-game validation for ONI mods | [Test harness](https://github.com/LIghtJUNction/OniHarness) · [Workspace notes](docs/oniharness.md) |
-| **OniModTemplate** | Starter project used by `onim init` | [Template](mods/OniModTemplate/README.md) |
-| **oni-skills** · optional | Colony engineering guides for cooling, oxygen, ranching and power | [Guides](oni-skills/) · [Repository](https://github.com/LIghtJUNction/oni-skills) |
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839"><img src="https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/library.gif" width="100%" alt="One Jlib installation serves all three mods. Click to subscribe."></a>
 
-CycleTrim remains experimental. Its runtime checks, supported GPU regions and mixture save-format requirements are documented in the linked compatibility and progress guides.
+Subscribe to [Jlib](https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839) on Steam Workshop. Pick what you want to do and follow the matching Workshop link.
 
-## Use OniMcp
-
-1. Subscribe to [Jlib](https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839) and [OniMcp](https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922) on Steam Workshop.
-2. Enable both in the game's Mods menu, place Jlib above OniMcp, and restart the game.
-3. Connect your MCP client to `http://localhost:8788/mcp/`. Load a colony before reading its map or issuing game operations.
-
-The [OniMcp guide](mods/OniMcp/README_EN.md#quick-start) covers client configuration, protocol negotiation and authentication. The [Rust client guide](docs/oni-mcp-cli.md) covers terminal access.
-
-## Develop a mod
-
-Requirements: Rust, .NET SDK 10, a local ONI installation, `unzip` and `tar`.
-
-```bash
-git clone --recurse-submodules https://github.com/LIghtJUNction/OniMods.git
-cd OniMods
-cargo install --path .
-onim setup
-onim doctor
-onim init MyMod --author YourName --desc "My ONI mod"
-onim dev -m MyMod
-```
-
-`onim setup` detects the game and generates local build configuration. `onim dev` builds the selected mod and installs its development copy. See the [CLI guide](README-onim.md) for installation, recovery and publishing options.
-
-Jlib and OniHarness are separate repositories included as submodules. Their documentation links above open the owning repositories directly.
-
-## MCP tools
-
-OniMcp exposes two public tools by default:
-
-| Tool | Purpose |
+| I want to… | Subscribe to |
 | --- | --- |
-| `search` | Discover available operations and their schemas |
-| `code_mode` | Combine virtual-file reads, typed actions and event waits in JavaScript |
+| Ask AI about my base and plan construction | [OniMcp](https://steamcommunity.com/sharedfiles/filedetails/?id=3807166922) |
+| Chat with a friend while playing separate saves | [OniOnline](https://steamcommunity.com/sharedfiles/filedetails/?id=3835145552) |
+| Try mixing gases in a single cell, **on a disposable save only** | [CycleTrim](https://steamcommunity.com/sharedfiles/filedetails/?id=3807166689) |
 
-To inspect an operation without changing game state, run this in `code_mode`:
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3835083839"><img src="https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/order-Jlib.gif" width="100%" alt="Move Jlib above your mod, enable both and restart the game."></a>
 
-```js
-return oni.tools("game_control");
+Open **Mods**, move **Jlib above your chosen mod**, enable both and restart. Enable only one copy of Jlib. Steam handles the installation. You can skip the source code and GIF downloads.
+
+## OniMcp · Ask about your colony
+
+<a href="mods/OniMcp/README_EN.md"><img src="https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/connect.gif" width="100%" alt="Connect a local MCP client to the game at http://localhost:8788/mcp/"></a>
+
+Load a save and pause. Add a Streamable HTTP server at `http://localhost:8788/mcp/` in an MCP client on the same computer. If it uses `mcpServers`, merge this entry into its configuration.
+
+```json
+{"mcpServers":{"oni":{"url":"http://localhost:8788/mcp/"}}}
 ```
 
-`oni.tools(name?, options?)` supports `query`, `group`, `mode`, `risk` and `limit` filters. Lists default to 30 results and accept at most 100. An exact name returns its standard `inputSchema`, including nested array `items` and typed `enum` values. `mode` describes declared capability; it does not grant permission to execute an operation.
+> Leave the game paused and issue no orders. Check the oxygen near my Duplicants. Which two places should I inspect first, and why?
 
-Use the live `tools/list`, `search` and `oni.tools()` results when building a client. OniMcp is pre-1.0, so integrations should pin a version. [Primitives and events](mods/OniMcp/README_EN.md#oni-primitives-and-events) documents the available scripting interface.
+Having trouble connecting? Open `http://localhost:8788/` in a browser to check the service. To change ports, choose **Open config folder** in OniMcp options. For example, set `"Port"` to `8790` in `OniMcpConfig.json`, restart the service and update the client URL to `http://localhost:8790/mcp/`.
 
-## Demonstration
+[Connection guide](mods/OniMcp/README_EN.md#quick-start) · [Another player’s early test run](https://www.bilibili.com/video/BV1StHe6qESd/) · [Colony engineering guides](https://github.com/LIghtJUNction/oni-skills)
 
-> **Test attribution: The screenshot below is from a video of someone else's OniMcp test, not a test by the project author.**
+## OniOnline · Two colonies, one conversation
 
-[![A recorded OniMcp colony demonstration](docs/images/gpt-oni-demo/colony-overview.jpg)](https://www.bilibili.com/video/BV1StHe6qESd/)
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3835145552"><img src="https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/chat.gif" width="100%" alt="Two colonies exchange messages. Press Ctrl + T to chat. Click to subscribe to OniOnline."></a>
 
-The [gameplay recording](https://www.bilibili.com/video/BV1StHe6qESd/) follows an MCP client reading state and issuing construction and farming operations, including the failures encountered during that run. It is a historical demonstration; current validation is recorded in the [OniMcp guide](mods/OniMcp/README_EN.md#validation-scope).
+Browse lobbies from the main menu, create a room and send a friend the lobby code. Once connected, load a save and press **Ctrl + T** to chat or **Esc** to close. By default each player runs a separate colony. [Lobby and version limits](mods/OniOnline/README.md)
 
-## Development and documentation
+## CycleTrim · Can two gases share a cell?
 
-Run the workspace checks with Python 3 and .NET SDK 10:
+**High-risk experiment. Back up your original and use a disposable save.** Mixed saves may be unreadable after removal or downgrade.
 
-```bash
-onim doctor
-python3 scripts/check_mods.py
-```
+<a href="mods/CycleTrim/README.md"><img src="https://github.com/LIghtJUNction/OniMods/releases/download/visuals-v1.0.0/mixture.gif" width="100%" alt="One cell contains oxygen in teal and carbon dioxide in orange."></a>
 
-[Mod testing](docs/mod-testing.md) separates host regressions, reference builds and tests that require an installed game. Keep changes focused, update the affected changelog, and open an issue first when a proposal changes module boundaries or public MCP behavior.
+CycleTrim tracks oxygen and carbon dioxide separately to study how they flow and mix. The animation illustrates the idea. See the [in-game test](docs/cycletrim-u60-multicomponent-live-20261120.json) and [save compatibility notes](mods/CycleTrim/OniSim/docs/save-format.md).
 
-| Topic | Guide |
-| --- | --- |
-| Architecture | [Architecture and principles](docs/architecture-and-principles.md) |
-| MCP integration | [Client developer guide](docs/api-developer-guide.md) |
-| Steam publishing | [Publishing workflow](docs/steam-publishing.md) |
-| Releases | [onim](CHANGELOG-onim.md) · [OniMcp](mods/OniMcp/CHANGELOG.md) · [CycleTrim](mods/CycleTrim/CHANGELOG.md) · [Template](mods/OniModTemplate/CHANGELOG.md) |
-| Project background | [Open-source letter](docs/open-source-letter-en.md) |
-
-> Publish ONI Workshop items as single-file Legacy ZIPs. Do not use SteamCMD `workshop_build_item` or `SteamUGC.SetItemContent`: directory-mode uploads irreversibly break ONI item installation.
-
-## Support
-
-[Donate to OniMcp](https://donate.lmm.best/?project=onimcp) to support development and model API credits used in testing.
-
-An OpenAI-compatible endpoint is optional. [api.lmm.best](https://api.lmm.best) and its [source repository](https://github.com/TokenNotIncluded/lmm-api) are available separately; OniMods does not require a specific model provider.
-
-## License
-
-Original material that LIghtJUNction has the right to license is offered under [Agent Upstream License 1.0-draft.1](LICENSE). This custom draft is **not** an OSI-approved license.
-
-Historical MIT releases retain their original permissions in [LICENSE.MIT](LICENSE.MIT). Third-party and adapted upstream material keeps its own terms; see [LICENSING.md](LICENSING.md). Agent contributors must also read [AGENTS.md](AGENTS.md) and [UPSTREAM.toml](UPSTREAM.toml).
-
-<details>
-<summary>Project philosophy and pull request policy</summary>
-
-> This project is developed by AI through a fully automated, end-to-end closed-loop workflow.
->
-> **Typing code by hand is human abuse! Protect humans!**
-
-## Pull requests
-Low-quality human-written PRs will not be accepted. This includes, but is not limited to:
-
-- Commits written entirely by humans.
-- Code that is insufficiently defensive, fails to consider enough scenarios, or is excessively terse, showing obvious signs of human laziness.
-- Any form of code typed entirely by hand.
-
-</details>
+[Report a problem](https://github.com/LIghtJUNction/OniMods/issues) · [Support testing](https://donate.lmm.best/?project=onimcp) · [Licensing](LICENSING.md) · [Contributing](README.ai.md)
