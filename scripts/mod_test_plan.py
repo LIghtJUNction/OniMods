@@ -1,9 +1,11 @@
 """Shared host-test invocation policy, independent of process execution."""
 
+import os
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+LOADER_PROJECT = Path("tests/OniSim.Loader.Tests/OniSim.Loader.Tests.csproj")
 PERFORMANCE_PROJECT = Path(
     "tests/CycleTrim.PerformanceProbe.Tests/CycleTrim.PerformanceProbe.Tests.csproj"
 )
@@ -13,6 +15,7 @@ def _dotnet_run(
     path: Path,
     dotnet: str,
     *,
+    import_local_props: bool = False,
     properties: tuple[str, ...] = (),
     arguments: tuple[str, ...] = (),
 ) -> list[str]:
@@ -23,7 +26,7 @@ def _dotnet_run(
         str(path),
         "--configuration",
         "Release",
-        "-p:ImportDirectoryBuildProps=false",
+        f"-p:ImportDirectoryBuildProps={'true' if import_local_props else 'false'}",
         "-p:TreatWarningsAsErrors=true",
         *properties,
     ]
@@ -48,7 +51,15 @@ def host_regression_checks(
             if skip_synthetic_performance and path == root / PERFORMANCE_PROJECT
             else ()
         )
-        checks.append((str(path.relative_to(root)), _dotnet_run(path, dotnet, arguments=arguments)))
+        # Only the loader compiles the Jlib project against ONI references.
+        # Prefer a caller-supplied reference set over the local onim setup.
+        use_local_props = (
+            path == root / LOADER_PROJECT
+            and not (os.environ.get("ONI_MANAGED_PATH") or os.environ.get("OniManagedPath"))
+            and (root / "Directory.Build.props").is_file()
+        )
+        command = _dotnet_run(path, dotnet, arguments=arguments, import_local_props=use_local_props)
+        checks.append((str(path.relative_to(root)), command))
     adapter = root / "tests/OniOnline.Tests/OniOnline.Tests.csproj"
     if adapter in projects:
         checks.append((

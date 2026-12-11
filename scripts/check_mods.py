@@ -31,7 +31,12 @@ def python_regression_checks() -> list[tuple[str, list[str]]]:
         for path in scripts
         if path.name not in GAME_CHECKS
     ]
-    directories = {path.parent for path in (ROOT / "tests").glob("*/test_*.py")}
+    tests = ROOT / "tests"
+    directories = {path.parent for path in tests.glob("*/test_*.py")}
+    if any(tests.glob("test_*.py")):
+        # unittest recurses into packages, but not dotted project folders such as Tooling.Tests.
+        directories = {d for d in directories if not (d.name.isidentifier() and (d / "__init__.py").is_file())}
+        directories.add(tests)
     sandbox_tests = ROOT / "scripts/onimcp_sandbox"
     if any(sandbox_tests.glob("test_*.py")):
         directories.add(sandbox_tests)

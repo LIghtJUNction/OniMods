@@ -51,6 +51,24 @@ class TestPlanTests(unittest.TestCase):
             self.assertIn("-p:TreatWarningsAsErrors=true", command)
             self.assertNotIn("--", command)
 
+    def test_only_loader_can_use_local_props_when_no_reference_path_was_supplied(self) -> None:
+        loader = self.project("OniSim.Loader.Tests")
+        self.project("OniMcp.Core.Tests")
+        for has_props, environment in (
+            (False, {}),
+            (True, {}),
+            (True, {"ONI_MANAGED_PATH": "/pinned/references"}),
+            (True, {"OniManagedPath": "/local override"}),
+        ):
+            with self.subTest(props=has_props, env=environment), patch.dict("os.environ", environment, clear=True):
+                if has_props:
+                    self.create("Directory.Build.props", "<Project />")
+                for _, command in host_regression_checks("dotnet", False, self.root):
+                    use_local = has_props and not environment and str(loader) in command
+                    expected = "true" if use_local else "false"
+                    self.assertIn("-p:ImportDirectoryBuildProps=" + expected, command)
+                    self.assertIn("-p:TreatWarningsAsErrors=true", command)
+
     def test_only_performance_project_receives_host_only_argument(self) -> None:
         performance = self.project("CycleTrim.PerformanceProbe.Tests")
         ordinary = self.project("OniMcp.Core.Tests")

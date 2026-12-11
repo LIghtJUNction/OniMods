@@ -82,6 +82,16 @@ class CheckModsTests(unittest.TestCase):
         self.assertEqual(result.stdout.count("RUN tests/New.Tests\n"), 1)
         self.assertIn("NOT RUN executable C# regressions", result.stdout)
 
+    def test_root_tests_and_child_suites_each_run_once(self):
+        self.add_unittest("tests/test_root.py", "root")
+        self.add_unittest("tests/Other.Tests/test_example.py", "other")
+        self.write("tests/package/__init__.py", "")
+        self.add_unittest("tests/package/test_nested.py", "nested")
+        result = self.run_runner("--static-only")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual((self.root / "events.txt").read_text().splitlines(),
+                              ["root", "other", "nested"])
+
     def test_missing_sandbox_test_directory_is_not_registered(self):
         suite = self.root / "scripts/onimcp_sandbox"
         self.assertFalse(suite.exists())
