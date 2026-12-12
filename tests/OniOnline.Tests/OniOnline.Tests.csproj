@@ -26,7 +26,7 @@
   <ItemGroup Condition="'$(OriginAdapterTests)' != 'true'">
     <!-- Jlib's compile-only Harmony reference must not shadow the host control doubles. -->
     <PackageReference Include="Lib.Harmony.Ref" Version="2.4.2" Aliases="HarmonyReference" />
-    <PackageReference Include="LIghtJUNction.Jlib" Version="0.3.11" />
+    <PackageReference Include="LIghtJUNction.Jlib" Version="0.3.12" />
     <ProjectReference Include="../../sdk/OniOnline.Framework/OniOnline.Framework.csproj" />
     <Compile Include="../../examples/OniOnline.PlanetSignals/SignalRules.cs;../../examples/OniOnline.PlanetSignals/StateExample.cs"
              Link="PlanetSignals/%(Filename)%(Extension)" />

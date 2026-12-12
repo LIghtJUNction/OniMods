@@ -5,7 +5,7 @@ This statement describes this project's AI development. Third-party libraries an
 
 [h1]Two colonies, one conversation[/h1]
 [img]https://images.steamusercontent.com/ugc/15261813436468690925/D7367C4C031C115475732F3FC5E7092D4FDA9E5A/[/img]
-OniOnline 0.5.4 starts in lobby and text chat mode. Join the same room while each of you plays your own save. Basic chat works without DLC or CycleTrim. [b]Your colonies keep running separately.[/b]
+OniOnline 0.5.5 starts in lobby and text chat mode. Join the same room while each of you plays your own save. Basic chat works without DLC or CycleTrim. [b]Your colonies keep running separately.[/b]
 
 [h2]Installation[/h2]
 [img]https://images.steamusercontent.com/ugc/12094748623605048500/C51D0767771D4B4879CBA3638F682502DDC77A34/[/img]
@@ -20,7 +20,7 @@ OniOnline 0.5.4 starts in lobby and text chat mode. Join the same room while eac
 Missing the bubble? Check the lobby connection and compare game and mod versions. Use LAN only on a trusted network. LAN messages travel in plain text.
 
 [h2]Can we run one colony together?[/h2]
-Default chat does not share the simulation. Native planets, world observation and starmap collaboration are unavailable on U60 (763796). The native adapter currently requires 744825 and a compatible gameplay mod. The starmap also needs Spaced Out! Two live U60 clients, voice and the revised lobby flow still need in-game verification. The animation illustrates text chat.
+Each player runs a separate colony. Install the same world gameplay mod on both clients and select it in the lobby. Builds 744825 and 763796 (U60) provide planet registration and authorized observation. The starmap directory also requires Spaced Out! Remote construction and duplicant control remain disabled. Two live U60 clients, voice and the revised lobby still need in-game verification.
 
 When reporting a problem, include both versions, transport and error code. Remove passwords and private addresses.
 

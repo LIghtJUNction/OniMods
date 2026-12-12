@@ -29,7 +29,7 @@ dotnet build examples/OniOnline.PlanetSignals -c Release \
 
 ## 安装和选择玩法
 
-本示例依赖 main 分支的 `GameplaySession.Heartbeat`。请同时构建同一提交的 OniOnline 和示例。已发布的 0.5.4 缺少这个接口。
+本示例依赖 OniOnline 0.5.5 所带 Framework 0.5.1 的 `GameplaySession.Heartbeat`。可以直接从[发布页](https://github.com/LIghtJUNction/OniMods/releases/tag/onionline-v0.5.5)下载示例，也可以同时构建同一提交的 OniOnline 和示例。
 
 1. 将 `bin/Release/net48/` 中的 `OniOnline.PlanetSignals.dll`、`mod.yaml` 和 `mod_info.yaml` 放在同一个独立本地模组目录中。由 OniOnline 提供框架 DLL，示例目录中只需上述三个文件。
 2. 每位玩家按 Jlib、OniOnline、Planet Signals 的顺序启用模组并重启。示例注册 `example.planet-signals`，只有该玩法已启用时才会选择它。
