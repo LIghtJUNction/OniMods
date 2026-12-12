@@ -30,6 +30,7 @@ dotnet add package LIghtJUNction.OniOnline.Framework --version 0.4.0
 在模组加载（`UserMod2.OnLoad` 或 `OnAllModsLoaded`）时，调用 `GameplayFramework.Register(new MyGameplay())` 完成注册。
 - 注册后的玩法会自动出现在 OniOnline 游戏内选项界面的 **【联机玩法管理】** 中。
 - 玩家在【联机玩法管理】里看到已注册玩法。勾选表示启用，取消勾选表示禁用。点确定后立即生效，不用重启游戏。已经加入的房间继续原来的玩法；下一次创建或加入使用仍勾选、且上次保存过的那一项，若该项已取消勾选，则改用列表里剩下的第一项。
+- main 分支在大厅浏览页和网络设置中提供玩法切换入口。当前有多个玩法注册时，点击入口可在已启用的玩法之间切换。创建或加入后锁定本次选择。
 - 配置界面中提供 **【联机玩法开发指南】** 按钮，点击可一键在系统浏览器中打开本文档。
 
 ## 最小调用
@@ -83,7 +84,9 @@ static void OnSessionChanged()
 
 ## 模组对齐与共享状态
 
-未知模组默认需要双方一致。仅影响本机显示的模组可以在加载时调用 `ModSyncDeclarations.Register(modId, ModSyncPolicy.ClientOnly)`；可选内容使用 `Optional`。这是本机模组代码的声明，远端不能替本机登记政策。启动模组全部加载完后，适配器固定本次进程的声明和受控内容清单。未完成双向清单校验时，`Ready` 为 false，玩法消息、星球登记和原生观察都不放行。
+未知模组默认需要双方一致。仅影响本机显示的模组可以在加载时调用 `ModSyncDeclarations.Register(modId, ModSyncPolicy.ClientOnly)`；可选内容使用 `Optional`。这是本机模组代码的声明，远端不能替本机登记政策。启动模组全部加载完后，适配器固定本次进程的声明和受控内容清单。客机等到清单双向核验完成，并收到房主为本次连接确认的完整准入名单后，`Ready` 才为真。此前不能发送玩法消息、登记星球或观察原生世界。
+
+当前源码的 `GameplaySession.Heartbeat` 在已就绪期间约每两秒回调一次，运行在会话线程上。暂停后不会补发错过的回调。可在等待只读查询结果时订阅，收到结果后取消订阅。框架本身不会在回调时发送网络消息。不要重放玩家操作。会话释放后 `ReadLocalState()` 抛出 `ObjectDisposedException`，插件应在 `SessionChanged` 后重新获取当前会话。
 
 如果模组把联机相关资源放在内置摘要扩展名之外，可以在第一次清单快照前声明扩展名：
 

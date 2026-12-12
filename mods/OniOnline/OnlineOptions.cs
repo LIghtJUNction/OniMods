@@ -83,7 +83,7 @@ namespace OniOnline
             Saved?.Invoke(normalized);
         }
 
-        internal OnlineOptions Normalize()
+        private void NormalizeLimits()
         {
             DefaultLanPort = Clamp(DefaultLanPort, 1, 65535);
             HandshakeTimeoutSeconds = Clamp(HandshakeTimeoutSeconds, 15, 120);
@@ -92,6 +92,11 @@ namespace OniOnline
             ChatHistoryLimit = Clamp(ChatHistoryLimit, 20, SessionOptions.MaxChatHistoryLimit);
             ChatFontSize = Clamp(ChatFontSize, 14, 28);
             VoiceVolume = Clamp(VoiceVolume, 0, 100);
+        }
+
+        internal OnlineOptions Normalize()
+        {
+            NormalizeLimits();
             if (string.IsNullOrEmpty(ActiveGameplayId)) ActiveGameplayId = Sdk.GameplayFramework.BuiltInId;
             if (DisabledGameplays == null) DisabledGameplays = "";
 
@@ -134,7 +139,8 @@ namespace OniOnline
 
         internal SessionOptions CreateSessionOptions()
         {
-            Normalize();
+            // Attaching a transport must not reselect gameplay after profile capture.
+            NormalizeLimits();
             return new SessionOptions {
                 HandshakeTimeoutSeconds = HandshakeTimeoutSeconds,
                 PeerTimeoutSeconds = PeerTimeoutSeconds,

@@ -15,6 +15,8 @@ internal static class StarMapDirectoryTests
         internal StarMapEntry[] Source;
         internal int Captures;
         internal bool PumpDirectory = true;
+        internal Func<string, bool> CanUsePeer = _ => true;
+        internal Func<string, long> Admission;
         internal readonly List<StarMapDirectoryMessage> Messages = new List<StarMapDirectoryMessage>();
         internal readonly List<int> Sizes = new List<int>();
         public void Dispose() { Directory.Dispose(); Session.Dispose(); }
@@ -40,7 +42,9 @@ internal static class StarMapDirectoryTests
                     reconnect: i == 0 ? null : () => peer.Transport = Network.Connect(),
                     options: new SessionOptions { RetryJitter = () => .5 });
                 peer.Source = new[] { new StarMapEntry { Q = 1, R = 0, Name = "原生星球", Discovered = true } };
-                peer.Directory = new StarMapDirectorySession(peer.Session, () => { peer.Captures++; return peer.Source; });
+                peer.Admission = peer.Session.ConnectionGenerationFor;
+                peer.Directory = new StarMapDirectorySession(peer.Session, () => { peer.Captures++; return peer.Source; },
+                    id => peer.CanUsePeer(id), id => peer.Admission(id));
                 peer.Session.ApplicationMessageReceived += (sender, data) =>
                 {
                     if (!StarMapDirectoryWire.IsMessage(data)) return;
@@ -69,11 +73,60 @@ internal static class StarMapDirectoryTests
     internal static void Run(Action<bool, string> check)
     {
         DemandAndVisibility(check);
+        ChartAdmission(check);
         SenderAndLifetime(check);
         DisconnectAndExpiry(check);
         WireLimits(check);
         FairDeliveryDuringStalls(check);
         Console.WriteLine("Star-map directory: host-owned visible metadata, paged native labels, idle suppression, authenticated sender and weak-network reconnect. No Unity rendering claim.");
+    }
+
+    private static void ChartAdmission(Action<bool, string> check)
+    {
+        using (var room = new Room())
+        {
+            string guest = room.Guest.Session.LocalPlayerId, host = room.Host.Session.LocalPlayerId;
+            room.Host.CanUsePeer = id => id != guest;
+            room.Guest.Directory.Start();
+            room.Advance(.5);
+            check(room.Host.Messages.Any(m => m.Kind == StarMapDirectoryKind.Subscribe) && room.Host.Captures == 0,
+                "a connected guest without negotiated chart access cannot start native sampling");
+
+            room.Host.CanUsePeer = _ => true;
+            room.Until(() => !room.Guest.Directory.Stale, "eligible chart after manifest comparison");
+            var previous = room.Host.Messages.Last(m => m.Kind == StarMapDirectoryKind.Subscribe);
+            var previousPage = room.Guest.Messages.Last(m => m.Kind == StarMapDirectoryKind.State);
+            int samples = room.Host.Captures;
+            room.Host.Admission = id => id == guest ? 2 : 1;
+            room.Guest.Session.SendApplication(StarMapDirectoryWire.Encode(previous));
+            room.Advance(3);
+            check(room.Host.Captures == samples, "a replacement admission cannot renew an old chart observer");
+
+            room.Guest.Admission = _ => 2;
+            room.Host.Source[0].Name = "Revalidated";
+            room.Host.Session.SendApplicationTo(guest, StarMapDirectoryWire.Encode(previousPage));
+            room.Step();
+            check(room.Guest.Directory.Stale && room.Guest.Directory.Entries.Length == 0,
+                "a live generation change clears cached labels before receiving another page");
+            room.Until(() => !room.Guest.Directory.Stale, "new admission renews an open map");
+            check(room.Guest.Directory.Entries[0].Name == "Revalidated" &&
+                room.Host.Messages.Last(m => m.Kind == StarMapDirectoryKind.Subscribe).Nonce != previous.Nonce,
+                "a new chart request has a fresh identity and samples the current world");
+
+            room.Guest.CanUsePeer = id => id != host;
+            room.Host.CanUsePeer = id => id != guest;
+            samples = room.Host.Captures;
+            int requests = room.Host.Messages.Count;
+            room.Advance(4);
+            check(room.Host.Captures == samples && room.Host.Messages.Count == requests &&
+                room.Guest.Directory.Stale && room.Guest.Directory.Entries.Length == 0,
+                "revocation suppresses publication, client requests and previously visible labels while still joined");
+            room.Guest.Directory.Stop();
+            room.Host.CanUsePeer = room.Guest.CanUsePeer = _ => true;
+            room.Advance(3);
+            check(room.Host.Captures == samples && room.Guest.Directory.Stale,
+                "closing a revoked chart prevents automatic resubscription on readmission");
+        }
     }
 
     private static void FairDeliveryDuringStalls(Action<bool, string> check)

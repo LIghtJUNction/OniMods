@@ -119,10 +119,16 @@ namespace OniOnline.Sdk
         }
         public ModStateSubscription Subscribe(string modId, string channel, string authorityId, string epoch, int schema, IModStateReducer reducer)
         { return Subscribe(new ModStateBinding(room.RoomId, modId, channel, authorityId, epoch, Guid.NewGuid().ToString("N"), schema), reducer); }
+        // Chat-only rooms have no byte streams. Keep the clock current but
+        // skip roster scans and snapshot allocation until a stream is used.
+        private bool Idle => subscriptions.Count == 0 && publishers.Count == 0 && leases.Count == 0 &&
+            assemblies.Count == 0 && requests.Count == 0 && rates.Count == 0 &&
+            relayRoutes.Count == 0 && retiredRelayRequests.Count == 0;
+
         public void Pump(double seconds)
         {
             if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < now) throw new ArgumentOutOfRangeException(nameof(seconds));
-            now = seconds; if (disposed) return; Lifecycle();
+            now = seconds; if (disposed || Idle) return; Lifecycle();
             foreach (var pair in assemblies.Where(p => p.Value.Expires <= now || p.Value.HardDeadline <= now).ToArray())
             { pair.Value.Subscription.ForceSnapshot = true; pair.Value.Subscription.NextRequest = now; assemblies.Remove(pair.Key); }
             if (!Ready) return;
@@ -173,7 +179,8 @@ namespace OniOnline.Sdk
                 lease.Digest = ModSyncValidation.Digest(lease.Sending); lease.Transfer = Guid.NewGuid().ToString("N"); lease.NextChunk = 0; lease.SendingRevision = frame.Revision;
             }
             int offset = lease.NextChunk * ModStateSessionWire.ChunkBytes;
-            byte[] chunk = lease.Sending.Skip(offset).Take(ModStateSessionWire.ChunkBytes).ToArray();
+            var chunk = new byte[Math.Min(ModStateSessionWire.ChunkBytes, lease.Sending.Length - offset)];
+            Buffer.BlockCopy(lease.Sending, offset, chunk, 0, chunk.Length);
             var message = new ModStateSessionMessage { Kind = ModStateSessionKind.Chunk, Target = lease.Observer, Binding = lease.Binding, Request = lease.Request,
                 Transfer = lease.Transfer, Digest = lease.Digest, Total = lease.Sending.Length, Index = lease.NextChunk,
                 Count = (lease.Sending.Length + ModStateSessionWire.ChunkBytes - 1) / ModStateSessionWire.ChunkBytes, Payload = chunk };
@@ -311,10 +318,10 @@ namespace OniOnline.Sdk
         { if (player == null) return false; try { return canUsePeer(player); } catch (Exception) { return false; } }
         private bool Connected(string player)
         { return Generation(player) > 0; }
-        private string HostId { get { return room.Players.FirstOrDefault()?.Id; } }
+        private string HostId { get { return room.HostPlayerId; } }
         private long Generation(string player)
         {
-            if (!Allowed(player) || !room.Players.Any(p => p.Id == player && p.Connected)) return 0;
+            if (!Allowed(player) || !room.IsPlayerConnected(player)) return 0;
             try { long value = admissionGeneration == null ? 1 : admissionGeneration(player); return value > 0 ? value : 0; }
             catch (Exception) { return 0; }
         }
@@ -329,7 +336,7 @@ namespace OniOnline.Sdk
         }
         private void Lifecycle()
         {
-            if (disposed || refreshing) return;
+            if (disposed || refreshing || Idle) return;
             refreshing = true;
             try
             {
@@ -358,10 +365,13 @@ namespace OniOnline.Sdk
                     if (!ready || route.LocalAdmission != local || route.ObserverAdmission != Generation(route.Observer) || route.AuthorityAdmission != Generation(route.Authority)) route.Cancelled = true;
                 foreach (var key in assemblies.Where(p => !p.Value.Subscription.Active).Select(p => p.Key).ToArray()) assemblies.Remove(key);
                 foreach (var peer in rates.Keys.Where(p => !Connected(p)).ToArray()) rates.Remove(peer);
-                var present = new HashSet<string>(room.Players.Select(p => p.Id), StringComparer.Ordinal);
-                foreach (var key in requests.Keys.Where(k => !present.Contains(k.Substring(0, 32))).ToArray()) requests.Remove(key);
-                foreach (var key in relayRoutes.Where(p => !present.Contains(p.Value.Observer) || !present.Contains(p.Value.Authority)).Select(p => p.Key).ToArray()) relayRoutes.Remove(key);
-                foreach (var peer in retiredRelayRequests.Keys.Where(p => !present.Contains(p)).ToArray()) retiredRelayRequests.Remove(peer);
+                if (requests.Count != 0 || relayRoutes.Count != 0 || retiredRelayRequests.Count != 0)
+                {
+                    var present = new HashSet<string>(room.PlayerIds, StringComparer.Ordinal);
+                    foreach (var key in requests.Keys.Where(k => !present.Contains(k.Substring(0, 32))).ToArray()) requests.Remove(key);
+                    foreach (var key in relayRoutes.Where(p => !present.Contains(p.Value.Observer) || !present.Contains(p.Value.Authority)).Select(p => p.Key).ToArray()) relayRoutes.Remove(key);
+                    foreach (var peer in retiredRelayRequests.Keys.Where(p => !present.Contains(p)).ToArray()) retiredRelayRequests.Remove(peer);
+                }
                 foreach (var subscription in retired) subscription.Notify();
             }
             finally { refreshing = false; }

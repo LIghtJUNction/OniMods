@@ -342,6 +342,26 @@ namespace OniOnline.Runtime
             Revision++;
         }
 
+        internal string GameplayLabel
+        {
+            get
+            {
+                string id = GameplayFramework.SelectedId;
+                return id == GameplayFramework.BuiltInId ? OnlineText.Get("options.gameplay_chat") : id;
+            }
+        }
+
+        internal void NextGameplay()
+        {
+            if (Session != null || Busy) return;
+            var modes = GameplayFramework.EnabledIds;
+            if (modes.Length < 2) return;
+            int next = (Array.IndexOf(modes, GameplayFramework.SelectedId) + 1) % modes.Length;
+            GameplayFramework.Select(modes[next]);
+            Error = ErrorDetail = null;
+            Revision++;
+        }
+
         internal void SelectTransport(bool steam)
         {
             if (Session != null || Busy) return;
@@ -358,22 +378,13 @@ namespace OniOnline.Runtime
             if (!Enabled) throw new InvalidOperationException("online_disabled");
             if (DependencyError != null) throw new InvalidOperationException(DependencyError);
             if (!Protocol.ValidText(Nickname, 32)) throw new ArgumentException("invalid_name");
-            if (!GameplayFramework.IsEnabled(GameplayFramework.SelectedId))
-                throw new InvalidOperationException("gameplay_disabled");
-            var gameplayCapabilities = GameplayFramework.SelectedCapabilities;
-            var gameplayRequirements = GameplayFramework.SelectedRequiredCapabilities;
-            return new SessionProfile { Name = Nickname, GameVersion = GameVersion,
-                CycleTrimVersion = CycleTrimVersion, SpacedOut = DlcManager.IsExpansion1Active(),
-                Capabilities = SessionCapabilities.ForNativeAdapter(GameVersion, DlcManager.IsExpansion1Active())
-                    .Concat(new[] { SessionCapabilities.ModSynchronizationV1 })
-                    .Concat(gameplayCapabilities).Distinct(StringComparer.Ordinal).ToArray(),
-                RequiredCapabilities = SessionCapabilities.Core.Concat(new[] { SessionCapabilities.ModSynchronizationV1 })
-                    .Concat(gameplayRequirements).Distinct(StringComparer.Ordinal).ToArray(),
-                GameplayId = GameplayFramework.SelectedId, GameplayVersion = GameplayFramework.SelectedVersion };
+            return GameplayFramework.CreateNativeProfile(Nickname, GameVersion, CycleTrimVersion, DlcManager.IsExpansion1Active());
         }
 
         internal void Host()
-        { Host(null); }
+        {
+            Host(GameplayFramework.UsesWorlds(GameplayFramework.SelectedCapabilities) ? OnlineColonyState.Current : null);
+        }
 
         private void Host(OnlineColonyState startColony)
         {
@@ -460,9 +471,8 @@ namespace OniOnline.Runtime
                 if (boundColony != null) BindModeration(next, boundColony, false);
                 var candidateSync = modSync;
                 bool worldsRequested = GameplayFramework.UsesWorlds(profile.Capabilities);
-                if (worldsRequested && NativeAdapterAvailability.Supports(SessionCapabilities.NativeObservationV1))
-                    worlds = new WorldCoordinator(next, peer => candidateSync.IsReady(peer) &&
-                        candidateSync.SupportsNativeCapability(peer, SessionCapabilities.NativePlanetV1),
+                if (worldsRequested)
+                    worlds = new WorldCoordinator(next, candidateSync.CanUseWorldServices,
                         candidateSync.AdmissionGenerationFor);
             }
             catch
@@ -493,7 +503,8 @@ namespace OniOnline.Runtime
                     var chart = LocalNativeStarMap.Capture(Multiplayer?.StarSystem.State, Session?.LocalPlayerId);
                     return chart.Entries.Where(e => e.Discovered).Select(e => new StarMapEntry { Q = e.Q, R = e.R,
                         Name = e.Name, Discovered = e.Discovered }).ToArray();
-                });
+                }, peer => modSync.SupportsNativeCapability(peer, SessionCapabilities.NativeStarMapV1),
+                    modSync.AdmissionGenerationFor);
                 StarMapDirectory.Changed += () => Revision++;
             }
             if (Multiplayer != null) Multiplayer.Changed += () => { Revision++; GameplayFramework.Current?.Notify(); };
@@ -1005,8 +1016,15 @@ namespace OniOnline.Runtime
                 return;
             }
             long admission = ModSynchronization.AdmissionGenerationFor(connection.LocalPlayerId);
-            if (awaitingSystemPreview && system.State != null && (Game.Instance == null || NativeGameplayUi.Ready))
-            { awaitingSystemPreview = false; ShowPlanetEntry(); }
+            if (awaitingSystemPreview && system.PreviewReady)
+            {
+                // The join window itself is modal. Dismiss it before testing the
+                // remaining native modal stack, which may still block this frame.
+                if (browser != null || window != null) HideWindow();
+                if (Game.Instance != null && !NativeGameplayUi.Ready) return;
+                awaitingSystemPreview = false;
+                ShowPlanetEntry();
+            }
             var purpose = colonyEntry.Purpose;
             if (purpose == ColonyEntryPurpose.JoinExisting || purpose == ColonyEntryPurpose.JoinNew || purpose == ColonyEntryPurpose.JoinLoad)
             {

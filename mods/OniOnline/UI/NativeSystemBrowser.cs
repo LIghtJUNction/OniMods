@@ -16,6 +16,7 @@ namespace OniOnline.UI
         private Transform entries;
         private GameObject entryTemplate;
         private ScrollRect scroll;
+        private KButton gameplay;
         private KButton refresh, joinByCode, codeToggle, createLobby, close, steam, lan;
         private KInputTextField code, nickname, password, pendingFocus;
         private LocText status, title, description, emptyTitle, emptyHint;
@@ -141,6 +142,12 @@ namespace OniOnline.UI
             filters.GetComponent<HorizontalLayoutGroup>().spacing = 10;
             steam = Filter(filters, "Steam", true);
             lan = Filter(filters, T("settings.lan"), false);
+            if (Sdk.GameplayFramework.RegisteredIds.Length > 1)
+            {
+                gameplay = NativeUiTemplates.Button(filters, runtime.GameplayLabel, runtime.NextGameplay, 210);
+                gameplay.gameObject.name = "GameplaySelector";
+                StyleButton(gameplay, 210, 44);
+            }
             var filterSpace = NativeUiTemplates.Rect("FilterSpacing", filters);
             NativeUiTemplates.Size(filterSpace.gameObject, 0, 0, 1);
             refresh.transform.SetParent(filters, false);
@@ -437,6 +444,11 @@ namespace OniOnline.UI
             if (nickname != null) nickname.interactable = !waitingForJoin;
             if (password != null) password.interactable = !waitingForJoin;
             bool filtersEnabled = runtime.Session == null && !runtime.Busy;
+            if (gameplay != null)
+            {
+                gameplay.isInteractable = filtersEnabled && Sdk.GameplayFramework.EnabledIds.Length > 1;
+                NativeUiTemplates.Text(gameplay.GetComponentInChildren<LocText>(true), runtime.GameplayLabel);
+            }
             RefreshFilter(steam, runtime.UseSteam, filtersEnabled, "Steam");
             RefreshFilter(lan, !runtime.UseSteam, filtersEnabled, T("settings.lan"));
         }

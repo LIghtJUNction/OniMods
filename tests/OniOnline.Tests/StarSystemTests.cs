@@ -85,6 +85,7 @@ internal static class StarSystemTests
     {
         check = assertion;
         OnePlanetPerPlayer.RegisterIfMissing();
+        PreviewReconnect();
         ReservationAndInitialization();
         PositionRaceAndDuplicateBranch();
         PersistentOwnerAdmission();
@@ -200,6 +201,26 @@ internal static class StarSystemTests
             room.Arrive(first, 1, 0); room.Arrive(second, 2, 0);
             check(room.Host.System.State.Members.Count(m => m.Planet != null) == 3,
                 "generic session and coordinator do not impose built-in owner/account restrictions on another gameplay");
+        }
+    }
+
+    private static void PreviewReconnect()
+    {
+        using (var room = new Room())
+        {
+            var guest = room.Join();
+            room.Until(() => guest.System.State != null, "preview received before transport interruption");
+            long revision = guest.System.State.Revision;
+            room.Network.CutAll();
+            room.Step();
+            check(!guest.System.ChooseLanding(1, 0), "a disconnected preview cannot reserve a position");
+            room.Until(() => guest.Session.Joined && !guest.Session.Reconnecting, "preview guest reconnects");
+            room.Until(() => guest.System.ChooseLanding(1, 0),
+                "a fresh publication of the unchanged system restores landing", 22);
+            check(guest.System.State.Revision == revision && !guest.System.Admitted,
+                "preview recovery neither changes the roster nor grants planet authority");
+            room.Until(() => guest.System.ConfirmTravel(), "new reservation accepted after preview reconnect");
+            room.Until(() => guest.System.Admitted, "visitor joins after preview reconnect");
         }
     }
 

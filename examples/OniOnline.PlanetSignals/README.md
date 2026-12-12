@@ -27,10 +27,13 @@ dotnet build examples/OniOnline.PlanetSignals -c Release \
   -p:OniManagedPath="/path/to/OxygenNotIncluded_Data/Managed"
 ```
 
-输出为 `bin/Release/net48/OniOnline.PlanetSignals.dll`。示例程序集由 ModInfo
-在启动时注册并选择 `example.planet-signals` 玩法；所有参与者都需要安装相同
-玩法版本，并在进入星系前完成模组对齐。安装和实机验收应使用项目正常的模组
-部署流程，本示例构建不会执行这些操作。
+## 安装和选择玩法
+
+本示例依赖 main 分支的 `GameplaySession.Heartbeat`。请同时构建同一提交的 OniOnline 和示例。已发布的 0.5.4 缺少这个接口。
+
+1. 将 `bin/Release/net48/` 中的 `OniOnline.PlanetSignals.dll`、`mod.yaml` 和 `mod_info.yaml` 放在同一个独立本地模组目录中。由 OniOnline 提供框架 DLL，示例目录中只需上述三个文件。
+2. 每位玩家按 Jlib、OniOnline、Planet Signals 的顺序启用模组并重启。示例注册 `example.planet-signals`，只有该玩法已启用时才会选择它。
+3. 在浏览大厅或网络设置中检查当前玩法。房主和客机选择同一玩法，完成模组核验、落点选择和行星登记。示例不创建信号按钮，调用方式见下节。
 
 ## 接入自己的界面或操作
 
@@ -71,7 +74,7 @@ string hostBuild = host?.GameVersion ?? "";
 
 1. 框架提供 `GameplaySession` 后，`StateExample` 注册三个认证消息频道。
    等待 `Ready` 后，房主创建计数器 publisher，并明确允许当前已准入参与者
-   观察；普通参与者发送带随机请求 nonce 的描述信息请求。
+   观察；普通参与者发送带随机请求 nonce 的描述信息请求。查询或回复丢失时，客机通过 `Heartbeat` 复用原 nonce 重试。收到有效回复后停止查询。
 2. 房主通过 `SendToPlayer` 返回会话 ID、真实权威玩家 ID、publisher epoch
    和 schema。接收端校验认证消息发送者确实是 roster 中的房主、authority
    等于该发送者、会话与请求 nonce 均匹配，然后才调用 `ModStates.Subscribe`。
@@ -82,7 +85,7 @@ string hostBuild = host?.GameVersion ?? "";
 4. `ModStates` 负责快照、增量、重复、缺口恢复和分片。纯 `CounterReducer`
    只验证/计算八字节计数快照和单字节增量，不调用游戏 API。
 5. `Ready` 失效时销毁旧 publisher registration 和 watch；重新就绪后重新
-   获取认证描述信息，并由 SDK 创建新 generation。框架不会自动重放信号操作。
+   获取认证描述信息，并由 SDK 创建新 generation。订阅过期但房间仍在线时，客机也会重新查询。框架不会自动重放信号操作。
 
 `StateExample.Dispose()` 解除所有消息订阅、会话回调、publisher 和 watch。
 `ModInfo` 在 `GameplayFramework.SessionChanged` 时先释放旧实例再连接新实例；

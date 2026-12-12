@@ -51,15 +51,15 @@
 
 ## 当前原生适配器
 
-原生能力表只登记游戏构建 **744825**。能力 ID 描述功能合同，不包含游戏构建号；将来经过适配的多个构建可以实现同一合同。
+main 分支登记游戏构建 **744825** 和 **763796（U60）**。两个构建按同一组能力 ID 协商。已核对 U60 的游戏程序集并完成引用编译，双客户端实机验证待完成。
 
-| 能力 | 744825 本体 | 744825 Spaced Out! | 当前用途 |
+| 能力 | 两个构建的本体 | 两个构建的 Spaced Out! | 当前用途 |
 | --- | --- | --- | --- |
 | `NativePlanetV1` | 支持 | 支持 | `WorldContainer` 星球清单、身份与尺寸采集 |
 | `NativeObservationV1` | 支持 | 支持 | 本地世界快照与经过授权的视口观察采样 |
 | `NativeStarMapV1` | 不支持 | 支持 | DLC 原生星图读取 |
 
-本体的星球与观察适配不依赖 DLC 探测。原生星图在读取之前检查 Spaced Out!。这些合同没有授予第三方任意调用原生方法、跨进程创建世界或修改其他玩家星球的能力。
+选择 `onionline.worlds.v1` 后，房主和客机必须同时提供行星与观察能力。本体可以加入世界房间。订阅原生星图目录还需要双方都支持 Spaced Out! 星图。连接或准入代次变化后，旧分页和订阅失效。这些合同没有授予第三方任意调用原生方法、跨进程创建世界或修改其他玩家星球的能力。
 
 `SessionCapabilities.ForNativeAdapter / SupportsNativeAdapter` 提供能力表，`NativeAdapterGuard.Require / Read` 在执行原生读取前检查本机适配情况。`NativeAdapterUnavailableException` 的错误键为 `native_adapter_unavailable`，`Capability` 指出被拒绝的合同。普通网络或第三方插件能力不能用于通过这个原生检查。
 

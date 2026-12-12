@@ -137,9 +137,11 @@ namespace OniOnline.Multiplayer
             internal double Expires;
             internal int Offset;
         }
-        private sealed class Stamp { internal string Nonce; internal long Request; internal bool Stopped; }
+        private sealed class Stamp { internal string Nonce; internal long Request, Admission; internal bool Stopped; }
         private readonly RoomSession session;
         private readonly Func<StarMapEntry[]> capture;
+        private readonly Func<string, bool> canUsePeer;
+        private readonly Func<string, long> admissionGeneration;
         private readonly Dictionary<string, Observer> observers = new Dictionary<string, Observer>();
         private readonly Dictionary<string, Stamp> highwater = new Dictionary<string, Stamp>();
         private readonly PagedCollection<StarMapEntry> assembly = new PagedCollection<StarMapEntry>();
@@ -149,39 +151,75 @@ namespace OniOnline.Multiplayer
         private string lastServedObserver;
         private long request, receivedSequence, sequence;
         private double now, nextRequest, nextCapture;
-        private bool requested, ready, disposed, sourceKnown;
+        private bool requested, disposed, sourceKnown;
+        private long localAdmission, hostAdmission;
         internal bool Stale { get; private set; } = true;
         internal string LastError { get; private set; }
         internal StarMapEntry[] Entries { get { return Array.ConvertAll(current, e => e.Copy()); } }
         internal event System.Action Changed;
 
-        internal StarMapDirectorySession(RoomSession session, Func<StarMapEntry[]> capture)
+        internal StarMapDirectorySession(RoomSession session, Func<StarMapEntry[]> capture,
+            Func<string, bool> canUsePeer = null, Func<string, long> admissionGeneration = null)
         {
             this.session = session ?? throw new ArgumentNullException(nameof(session));
             this.capture = capture ?? throw new ArgumentNullException(nameof(capture));
+            this.canUsePeer = canUsePeer;
+            this.admissionGeneration = admissionGeneration ?? session.ConnectionGenerationFor;
             session.ApplicationMessageReceived += Receive;
         }
 
         internal void Start()
         {
             if (disposed || session.IsHost || requested) return;
-            requested = true; BeginRequest();
+            requested = true;
+            if (RefreshAdmission() && nonce == null) BeginRequest();
         }
 
         internal void Stop()
         {
             if (disposed || !requested) return;
             requested = false;
-            if (Ready() && nonce != null)
+            if (RefreshAdmission() && nonce != null)
             {
                 pendingStop = StarMapDirectoryWire.Encode(Message(StarMapDirectoryKind.Stop));
                 if (session.SendApplication(pendingStop)) pendingStop = null;
             }
+            nonce = null;
             ClearClient();
         }
 
-        private bool Ready()
-        { return session.Joined && !session.Reconnecting && !session.Leaving && !session.Closed; }
+        private long Generation(string peer)
+        {
+            if (session.ConnectionGenerationFor(peer) == 0 || !PeerAdmission.Allows(canUsePeer, peer)) return 0;
+            return PeerAdmission.Generation(admissionGeneration, peer);
+        }
+
+        private bool RefreshAdmission()
+        {
+            long local = Generation(session.LocalPlayerId);
+            long host = session.IsHost ? local : Generation(session.HostPlayerId);
+            bool ready = local > 0 && host > 0;
+            if (local == localAdmission && host == hostAdmission) return ready;
+            localAdmission = local;
+            hostAdmission = host;
+            // A replacement connection can keep its seat without an observable
+            // disconnect. Never combine pages or renew leases across admissions.
+            if (session.IsHost)
+            {
+                observers.Clear();
+                foreach (var stamp in highwater.Values) stamp.Stopped = true;
+                hostSnapshot = null;
+                sourceKnown = false;
+            }
+            else
+            {
+                pendingStop = null;
+                nonce = null;
+                if (requested && ready) BeginRequest();
+                else if (requested) ClearClient();
+            }
+            return ready;
+        }
 
         private void BeginRequest()
         {
@@ -199,21 +237,8 @@ namespace OniOnline.Multiplayer
         {
             if (disposed) return;
             now = seconds;
-            bool connected = Ready();
-            if (!connected)
-            {
-                if (ready)
-                {
-                    ready = false; observers.Clear(); highwater.Clear(); pendingStop = null;
-                    nonce = null; ClearClient();
-                }
-                return;
-            }
-            if (!ready)
-            {
-                ready = true;
-                if (requested) BeginRequest();
-            }
+            if (session.IsHost ? highwater.Count == 0 : !requested && pendingStop == null) return;
+            if (!RefreshAdmission()) return;
             if (!session.IsHost)
             {
                 if (pendingStop != null && session.SendApplication(pendingStop)) pendingStop = null;
@@ -225,9 +250,17 @@ namespace OniOnline.Multiplayer
                 return;
             }
             foreach (var peer in observers.Keys.ToArray())
-                if (observers[peer].Expires <= now || !Connected(peer)) observers.Remove(peer);
-            foreach (var peer in highwater.Keys.ToArray())
-                if (!session.Players.Any(p => p.Id == peer)) highwater.Remove(peer);
+            {
+                var stamp = highwater[peer];
+                if (stamp.Admission != Generation(peer)) stamp.Stopped = true;
+                if (stamp.Stopped || observers[peer].Expires <= now) observers.Remove(peer);
+            }
+            if (highwater.Count != 0)
+            {
+                var players = session.Players;
+                foreach (var peer in highwater.Keys.ToArray())
+                    if (!players.Any(p => p.Id == peer)) highwater.Remove(peer);
+            }
             if (observers.Count == 0) return;
             if (now >= nextCapture)
             {
@@ -280,12 +313,9 @@ namespace OniOnline.Multiplayer
         { return new StarMapDirectoryMessage { Kind = kind, Room = session.RoomId, Nonce = nonce,
             Request = request, Sequence = receivedSequence }; }
 
-        private bool Connected(string peer)
-        { return session.Players.Any(p => p.Id == peer && p.Connected); }
-
         private void Receive(string sender, byte[] data)
         {
-            if (disposed || !Ready() || !StarMapDirectoryWire.IsMessage(data)) return;
+            if (disposed || !StarMapDirectoryWire.IsMessage(data) || !RefreshAdmission()) return;
             StarMapDirectoryMessage message;
             try { message = StarMapDirectoryWire.Decode(data); }
             catch (Exception error) when (error is InvalidDataException || error is ArgumentException ||
@@ -293,13 +323,14 @@ namespace OniOnline.Multiplayer
             if (message.Room != session.RoomId) return;
             if (session.IsHost)
             {
-                if (!Connected(sender) || sender == session.LocalPlayerId ||
+                long admission = Generation(sender);
+                if (admission == 0 || sender == session.LocalPlayerId ||
                     message.Kind != StarMapDirectoryKind.Subscribe && message.Kind != StarMapDirectoryKind.Stop) return;
                 Stamp stamp;
                 if (highwater.TryGetValue(sender, out stamp) && (message.Request < stamp.Request ||
-                    message.Request == stamp.Request && (message.Nonce != stamp.Nonce || stamp.Stopped))) return;
+                    message.Request == stamp.Request && (message.Nonce != stamp.Nonce || stamp.Stopped || stamp.Admission != admission))) return;
                 bool fresh = stamp == null || message.Request > stamp.Request;
-                highwater[sender] = new Stamp { Request = message.Request, Nonce = message.Nonce,
+                highwater[sender] = new Stamp { Request = message.Request, Nonce = message.Nonce, Admission = admission,
                     Stopped = message.Kind == StarMapDirectoryKind.Stop };
                 if (message.Kind == StarMapDirectoryKind.Stop) { observers.Remove(sender); return; }
                 Observer observer;
@@ -315,8 +346,7 @@ namespace OniOnline.Multiplayer
             }
             else
             {
-                var host = session.Players.FirstOrDefault();
-                if (!requested || host == null || sender != host.Id || !host.Connected || message.Nonce != nonce ||
+                if (!requested || sender != session.HostPlayerId || message.Nonce != nonce ||
                     message.Request != request || message.Sequence < receivedSequence) return;
                 if (message.Kind == StarMapDirectoryKind.Unavailable)
                 {

@@ -37,7 +37,7 @@ namespace OniOnline.Network
         public static string[] ForNativeAdapter(string gameVersion, bool spacedOut)
         {
             var supported = new List<string>(Core);
-            if (gameVersion == "744825")
+            if (HasWorldAdapter(gameVersion))
             {
                 supported.Add(NativePlanetV1);
                 supported.Add(NativeObservationV1);
@@ -79,10 +79,17 @@ namespace OniOnline.Network
         public static bool UsesResearchSync(System.Collections.Generic.IEnumerable<string> capabilities)
         { return Negotiated(capabilities, ResearchSyncV1); }
 
+        private static bool HasWorldAdapter(string gameVersion)
+        { return gameVersion == "744825" || gameVersion == "763796"; }
+
+        internal static bool IsNative(string capability)
+        { return capability == NativePlanetV1 || capability == NativeObservationV1 || capability == NativeStarMapV1; }
+
         public static bool SupportsNativeAdapter(string gameVersion, bool spacedOut, string capability)
         {
-            return (capability == NativePlanetV1 || capability == NativeObservationV1 || capability == NativeStarMapV1) &&
-                ForNativeAdapter(gameVersion, spacedOut).Contains(capability, StringComparer.Ordinal);
+            // Called on every world sample. Keep the normalized handshake array off this path.
+            return HasWorldAdapter(gameVersion) && IsNative(capability) &&
+                (capability != NativeStarMapV1 || spacedOut);
         }
     }
 

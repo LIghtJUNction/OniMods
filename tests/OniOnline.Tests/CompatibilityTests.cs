@@ -103,6 +103,12 @@ internal static class CompatibilityTests
             check(fixture.Peer.Joined && fixture.Peer.CanUseCapabilityWith(fixture.Host.LocalPlayerId, SessionCapabilities.SessionV1),
                 "session construction freezes caller-owned capability lists before the handshake");
 
+        var u60 = SessionCapabilities.ForNativeAdapter("763796", false);
+        check(u60.Contains(SessionCapabilities.NativePlanetV1) && u60.Contains(SessionCapabilities.NativeObservationV1),
+            "U60 base game provides planet and explored-world adapters");
+        check(!u60.Contains(SessionCapabilities.NativeStarMapV1) &&
+            SessionCapabilities.SupportsNativeAdapter("763796", true, SessionCapabilities.NativeStarMapV1),
+            "U60 native star map remains specific to Spaced Out");
         var baseCapabilities = SessionCapabilities.ForNativeAdapter("744825", false);
         var dlcCapabilities = SessionCapabilities.ForNativeAdapter("744825", true);
         check(baseCapabilities.Contains(SessionCapabilities.NativePlanetV1) && baseCapabilities.Contains(SessionCapabilities.NativeObservationV1),

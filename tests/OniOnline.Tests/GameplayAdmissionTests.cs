@@ -1,3 +1,4 @@
+using PlanetSignals;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -104,6 +105,7 @@ internal static class GameplayAdmissionTests
     internal static void Run(Action<bool, string> check)
     {
         OnePlanetPerPlayer.RegisterIfMissing();
+        NativeRoom(check);
         SdkBarrier(check);
         PendingAdmission(check);
         ExistingPlanet(check);
@@ -112,6 +114,164 @@ internal static class GameplayAdmissionTests
         NativeFailure(check);
         Console.WriteLine("Admission: actual authenticated RoomSession routing, local and remote barriers, revocable reservations, retained planet identity and native adapter failure isolation.");
     }
+    // Exercise the same profile, mod checks, peer capability lookup and planet
+    // registration as the adapter. Only the transport clock and native worlds are fixtures.
+    private static void NativeRoom(Action<bool, string> check)
+    {
+        string previous = GameplayFramework.SelectedId;
+        if (!GameplayFramework.RegisteredIds.Contains(SignalRules.GameplayId))
+            GameplayFramework.Register(new SignalRules());
+        using (var network = new DeterministicRoomNetwork(6348))
+        {
+            var rooms = new RoomSession[3];
+            var sync = new ModSyncSession[3];
+            var systems = new StarSystemCoordinator[3];
+            var sdk = new GameplaySession[3];
+            var signals = new StateExample[3];
+            int handlerFailures = 0, operations = 0, requests = 0;
+            bool droppedDescriptor = false, droppedRequest = false, stallState = false;
+            var requestIds = new HashSet<Guid>();
+            network.Settings.DropBeforeDelivery = (host, frame) =>
+            {
+                var packet = Protocol.Decode(frame);
+                if (packet.Kind != PacketKind.Application || packet.Payload.Length < 5) return false;
+                if (host && stallState && ModStateSessionWire.IsMessage(packet.Payload)) return true;
+                if (BitConverter.ToInt32(packet.Payload, 0) != 0x4b44534f) return false;
+                using (var reader = new BinaryReader(new MemoryStream(packet.Payload, false)))
+                {
+                    reader.ReadInt32(); reader.ReadByte(); reader.ReadString();
+                    string channel = reader.ReadString();
+                    if (host && channel == "example.state-descriptor" && !droppedDescriptor)
+                    {
+                        droppedDescriptor = true;
+                        return true;
+                    }
+                    if (channel == "example.signal") operations++;
+                    if (!host && channel == "example.state-request")
+                    {
+                        requests++;
+                        int length = reader.ReadInt32();
+                        requestIds.Add(new Guid(reader.ReadBytes(length)));
+                        if (!droppedRequest)
+                        {
+                            droppedRequest = true;
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+            };
+            var sources = new[] { new Source(), new Source(), new Source() };
+            try
+            {
+                GameplayFramework.Select(GameplayFramework.BuiltInId);
+                var chat = GameplayFramework.CreateNativeProfile("Chat", "unknown", "", false);
+                check(!GameplayFramework.UsesWorlds(chat.Capabilities) &&
+                    !chat.RequiredCapabilities.Contains(SessionCapabilities.NativePlanetV1),
+                    "chat on an unknown build has no native dependency");
+                GameplayFramework.Select(SignalRules.GameplayId);
+                bool refused = false;
+                try { GameplayFramework.CreateNativeProfile("Unknown", "763797", "", true); }
+                catch (NativeAdapterUnavailableException) { refused = true; }
+                check(refused, "world mode rejects an unreviewed build before connecting");
+                var manifest = new ModManifest(Array.Empty<ModManifestEntry>());
+                for (int i = 0; i < rooms.Length; i++)
+                {
+                    var profile = GameplayFramework.CreateNativeProfile("Player" + i, "763796", "", i != 1);
+                    check(profile.RequiredCapabilities.Contains(SessionCapabilities.NativePlanetV1) &&
+                        profile.RequiredCapabilities.Contains(SessionCapabilities.NativeObservationV1) &&
+                        !profile.RequiredCapabilities.Contains(SessionCapabilities.NativeStarMapV1),
+                        "world profile requires both common adapters but not the DLC");
+                    rooms[i] = new RoomSession(i == 0 ? network.Host : network.Connect(), profile, "", "U60",
+                        reconnect: i == 0 ? null : () => network.Connect(), options: new SessionOptions { RetryJitter = () => .5 });
+                    sync[i] = new ModSyncSession(rooms[i], manifest);
+                    systems[i] = new StarSystemCoordinator(rooms[i], sources[i],
+                        sync[i].CanUseWorldServices, sync[i].AdmissionGenerationFor);
+                    int index = i;
+                    sdk[i] = new GameplaySession(rooms[i], () => systems[index].State, () => null,
+                        sync[i].IsReady, sync[i].AdmissionGenerationFor);
+                    sync[i].Changed += sdk[i].Notify;
+                    sdk[i].HandlerFailed += error => handlerFailures++;
+                    signals[i] = new StateExample(sdk[i]);
+                }
+                void Step()
+                {
+                    network.Advance(.05);
+                    for (int i = 0; i < rooms.Length; i++)
+                    {
+                        sync[i].Pump(network.Now);
+                        sdk[i].Pump(network.Now);
+                        rooms[i].Pump(network.Now);
+                        sync[i].Pump(network.Now);
+                        systems[i].Pump(network.Now);
+                    }
+                }
+                void WaitFor(Func<bool> ready, string description)
+                {
+                    double deadline = network.Now + 35;
+                    while (!ready() && network.Now < deadline) Step();
+                    check(ready(), description);
+                }
+                WaitFor(() => systems.All(s => s.PreviewReady), "mixed DLC clients receive a U60 preview after manifest sync");
+                check(!sync[1].SupportsNativeCapability(rooms[2].LocalPlayerId, SessionCapabilities.NativeStarMapV1) &&
+                    sync[1].CanUseWorldServices(rooms[2].LocalPlayerId), "base game still receives cross-guest world capability");
+                GameplayFramework.SetEnabled(SignalRules.GameplayId, false);
+                for (int i = 1; i < rooms.Length; i++)
+                {
+                    check(systems[i].ChooseLanding(i, 0), "each guest requests its own map position");
+                    WaitFor(() => systems[i].State.Members.Any(m => m.PeerId == rooms[i].LocalPlayerId),
+                        "host confirms a landing slot even if the next room will use different rules");
+                    check(systems[i].ConfirmTravel(), "travel uses this admission's reservation");
+                    WaitFor(() => systems[i].Admitted, "host accepts the native manifest");
+                }
+                bool AllAdmitted() => systems.All(s => rooms.All(r => s.IsPeerAdmitted(r.LocalPlayerId)));
+                WaitFor(AllAdmitted, "all three peers observe each other after admission");
+                WaitFor(() => signals.All(s => s.HasCurrentState), "three real SDK consumers receive the initial snapshot");
+                check(droppedRequest && droppedDescriptor && requests == 4 && requestIds.Count == 2,
+                    "both guests recover lost discovery frames with the original request IDs");
+                check(signals[1].SendSignal(), "guest submits one signal to the host");
+                WaitFor(() => signals.All(s => s.Count == 1), "other guest observes the host-authorized delta");
+                long generation = sync[0].AdmissionGenerationFor(rooms[1].LocalPlayerId);
+                network.CutAll();
+                Step();
+                check(!AllAdmitted(), "lost transports immediately suspend world services");
+                WaitFor(AllAdmitted, "reconnection repeats mod sync and restores the original three planets");
+                WaitFor(() => signals.All(s => s.HasCurrentState && s.Count == 1),
+                    "reconnect rebuilds subscriptions without resending the signal");
+                check(signals[2].SendSignal(), "reconnected second visitor may submit a new event");
+                WaitFor(() => signals.All(s => s.Count == 2), "subsequent deltas converge after reconnect");
+                check(sync[0].AdmissionGenerationFor(rooms[1].LocalPlayerId) != generation &&
+                    systems[2].State.Members.Single(m => m.PeerId == rooms[1].LocalPlayerId).Planet.SameAs(sources[1].Planet),
+                    "new connection generation preserves the peer planet");
+                int settled = requests;
+                for (int i = 0; i < 100; i++) Step();
+                check(operations == 2 && requests == settled && requestIds.Count == 4,
+                    "idle subscriptions stop querying and never replay player operations");
+                stallState = true;
+                WaitFor(() => !signals[1].HasCurrentState && !signals[2].HasCurrentState,
+                    "lost state renewals expire subscriptions without disconnecting the room");
+                stallState = false;
+                WaitFor(() => signals.All(s => s.HasCurrentState && s.Count == 2),
+                    "expired subscriptions discover and resubscribe without a transport reconnect");
+                check(operations == 2 && AllAdmitted(), "lease recovery preserves planets and never resends actions");
+                check(handlerFailures == 0, "no SDK handlers failed during admission or reconnect");
+            }
+            finally
+            {
+                for (int i = rooms.Length - 1; i >= 0; i--)
+                {
+                    signals[i]?.Dispose();
+                    sdk[i]?.Dispose();
+                    systems[i]?.Dispose();
+                    sync[i]?.Dispose();
+                    rooms[i]?.Dispose();
+                }
+                GameplayFramework.SetEnabled(SignalRules.GameplayId, true);
+                GameplayFramework.Select(previous);
+            }
+        }
+    }
+
     private static byte[] SdkMessage(string gameplayId)
     {
         using (var stream = new MemoryStream()) using (var writer = new BinaryWriter(stream, Encoding.UTF8))

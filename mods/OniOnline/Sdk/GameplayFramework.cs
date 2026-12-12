@@ -121,6 +121,39 @@ namespace OniOnline.Sdk
             selected = gameplayId;
         }
 
+        // Both endpoints need the same native services before opening a world
+        // room. A gameplay declaration alone cannot supply an ONI adapter.
+        internal static SessionProfile CreateNativeProfile(string name, string gameVersion, string cycleTrimVersion, bool spacedOut)
+        {
+            if (!IsEnabled(selected)) throw new InvalidOperationException("gameplay_disabled");
+            var contract = Contract(selected);
+            var capabilities = new HashSet<string>(SessionCapabilities.ForNativeAdapter(gameVersion, spacedOut), StringComparer.Ordinal);
+            var required = new HashSet<string>(SessionCapabilities.Core, StringComparer.Ordinal);
+            capabilities.Add(SessionCapabilities.ModSynchronizationV1);
+            required.Add(SessionCapabilities.ModSynchronizationV1);
+            foreach (string id in contract.Capabilities)
+            {
+                if (SessionCapabilities.IsNative(id) && !capabilities.Contains(id))
+                    throw new NativeAdapterUnavailableException(id);
+                capabilities.Add(id);
+            }
+            required.UnionWith(contract.RequiredCapabilities);
+            if (UsesWorlds(capabilities))
+            {
+                foreach (string id in new[] { WorldsCapability, SessionCapabilities.NativePlanetV1, SessionCapabilities.NativeObservationV1 })
+                {
+                    if (!capabilities.Contains(id)) throw new NativeAdapterUnavailableException(id);
+                    required.Add(id);
+                }
+            }
+            return new SessionProfile {
+                Name = name, GameVersion = gameVersion, CycleTrimVersion = cycleTrimVersion, SpacedOut = spacedOut,
+                GameplayId = SelectedId, GameplayVersion = SelectedVersion,
+                Capabilities = SessionCompatibility.Normalize(capabilities),
+                RequiredCapabilities = SessionCompatibility.Normalize(required)
+            };
+        }
+
         internal static bool Available(string id, string version)
         { return id != null && IsEnabled(id) && rules.TryGetValue(id, out var value) && value.Version == version; }
 
@@ -144,10 +177,13 @@ namespace OniOnline.Sdk
 
         internal static string Validate(string id, string version, PlanetClaim candidate, PlanetClaim[] current)
         {
-            if (!Available(id, version)) return "gameplay_mismatch";
+            // Disabling a mode only affects future rooms. The running room
+            // retains the registered rules it negotiated at construction.
+            if (id == null || !rules.TryGetValue(id, out var gameplay) || gameplay.Version != version)
+                return "gameplay_mismatch";
             try
             {
-                string error = rules[id].ValidatePlanetAdmission(candidate, Array.AsReadOnly(current));
+                string error = gameplay.ValidatePlanetAdmission(candidate, Array.AsReadOnly(current));
                 return error == null || ValidName(error) ? error : "gameplay_rule_failed";
             }
             catch (Exception) { return "gameplay_rule_failed"; }

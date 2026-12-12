@@ -270,7 +270,7 @@ namespace OniOnline.Multiplayer
         private bool PeerReady(string peer)
         {
             if (string.IsNullOrEmpty(peer) || !room.Joined || room.Reconnecting || room.Leaving || room.Closed ||
-                !room.Players.Any(player => player.Id == peer && player.Connected)) return false;
+                !room.IsPlayerConnected(peer)) return false;
             return PeerAdmission.Allows(canUsePeer, peer) && PeerAdmission.Generation(admissionGeneration, peer) != 0;
         }
         private string OwnerOfPlanet(string planetId)

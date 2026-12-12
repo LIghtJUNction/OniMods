@@ -75,6 +75,11 @@ internal static class OnlineOptionsTests
         if (!GameplayFramework.RegisteredIds.Contains("test.options-toggle"))
             GameplayFramework.Register(new ToggleRules());
         var options = new OnlineOptions().Normalize();
+        GameplayFramework.Select("test.options-toggle");
+        new OnlineOptions { DisabledGameplays = "test.options-toggle" }.CreateSessionOptions();
+        check(GameplayFramework.SelectedId == "test.options-toggle" && GameplayFramework.IsEnabled("test.options-toggle"),
+            "reading transport limits preserves the gameplay captured for an in-progress join");
+        GameplayFramework.Select(GameplayFramework.BuiltInId);
         var entries = options.CreateOptions().OfType<GameplayToggleEntry>().ToArray();
         var chat = entries.First(entry => entry.GameplayId == GameplayFramework.BuiltInId);
         var extra = entries.First(entry => entry.GameplayId == "test.options-toggle");

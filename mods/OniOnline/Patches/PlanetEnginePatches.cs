@@ -1,4 +1,5 @@
 using HarmonyLib;
+using OniOnline.Network;
 using OniOnline.Runtime;
 using OniOnline.Sdk;
 using OniOnline.UI;
@@ -12,6 +13,7 @@ namespace OniOnline.Patches
         private static void Postfix(ClusterMapScreen __instance, bool show)
         {
             if (OnlineRuntime.Instance == null || !GameplayFramework.UsesWorlds(GameplayFramework.SelectedCapabilities)) return;
+            if (!NativeAdapterAvailability.Supports(SessionCapabilities.NativeStarMapV1)) return;
             if (show) StarSystemPanel.Attach(__instance);
             else __instance.GetComponent<StarSystemPanel>()?.CloseOnlineView();
         }
@@ -29,6 +31,9 @@ namespace OniOnline.Patches
                 var runtime = OnlineRuntime.Instance;
                 if (runtime == null || Game.Instance == null || Game.Instance.userMenu == null ||
                     !GameplayFramework.UsesWorlds(GameplayFramework.SelectedCapabilities)) return;
+                Game.Instance.userMenu.AddButton(__instance.gameObject,
+                    new KIconButtonMenu.ButtonInfo("action_research", OnlineText.Get("ui.room_settings"),
+                        runtime.ShowWindow), 29);
                 Game.Instance.userMenu.AddButton(__instance.gameObject,
                     new KIconButtonMenu.ButtonInfo("action_research", OnlineText.Get("engine.title"),
                         () => runtime.OpenStarMap(true), tooltipText: OnlineText.Get("engine.tooltip")), 30);

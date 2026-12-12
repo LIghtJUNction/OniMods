@@ -81,12 +81,14 @@ internal static class ModSyncSessionTests
     internal static void Run(Action<bool, string> check)
     {
         Alignment(check);
+        AdmissionConfirmation(check);
         PagingAndAcknowledgements(check);
         ReplayAndMalformedFrames(check);
         Reconnect(check);
         OnlineConnectionReplacement(check);
         CapabilityGate(check);
         CrossGuestAdmission(check);
+        RosterAfterAdmission(check);
         SameConnectionReadmission(check);
         NativeCapabilityAnnouncements(check);
         AssemblyBudgets(check);
@@ -123,12 +125,36 @@ internal static class ModSyncSessionTests
             room.Until(() => room.Ready);
             check(room.Sync[1].PendingPlan.CanJoin, "declared client-only additions do not block the authority requirements");
         }
-        using (var room = new Fixture(Manifest(), Manifest(), Manifest()))
+        using (var room = new Fixture(Manifest(), Manifest(), Manifest(version: "2")))
         {
-            room.Until(() => room.Ready);
-            check(!room.Sync[1].IsReady(room.Rooms[2].LocalPlayerId), "guests do not infer another guest's admission from roster membership");
+            room.Until(() => room.Sync[1].LocalReady && room.Sync[2].PendingPlan != null);
+            check(room.Rooms[1].IsPlayerConnected(room.Rooms[2].LocalPlayerId) &&
+                !room.Sync[1].IsReady(room.Rooms[2].LocalPlayerId), "guests do not infer another guest's admission from roster membership");
             room.Sync[1].Dispose();
             check(!room.Sync[1].LocalReady && !room.Sync[1].IsReady(room.Rooms[1].LocalPlayerId), "disposed barrier cannot authorize a later session");
+        }
+    }
+    private static void AdmissionConfirmation(Action<bool, string> check)
+    {
+        using (var room = new Fixture(Manifest(), Manifest()))
+        {
+            bool dropped = false;
+            room.Network.Settings.DropBeforeDelivery = (host, frame) =>
+            {
+                if (!host || !Kind(frame, 4) || dropped) return false;
+                dropped = true;
+                return true;
+            };
+            string local = room.Rooms[1].LocalPlayerId;
+            string hostId = room.Rooms[0].LocalPlayerId;
+            room.Until(() => dropped && room.Sync[0].IsReady(local));
+            for (int i = 0; i < 100; i++) room.Step();
+            check(room.Sync[1].PendingPlan.CanJoin && !room.Sync[1].LocalReady &&
+                room.Sync[1].AdmissionGenerationFor(hostId) == 0 && !room.Sync[1].IsReady(local),
+                "a guest waits for host admission before firing one-shot gameplay requests");
+            room.Until(() => room.Ready);
+            check(room.Sync[1].AdmissionGenerationFor(hostId) > 0,
+                "the next full admission roster releases the guest after the first is lost");
         }
     }
     private static void PagingAndAcknowledgements(Action<bool, string> check)
@@ -302,14 +328,54 @@ internal static class ModSyncSessionTests
             room.Transports[1].Disconnect("host"); room.Step();
             check(!room.Sync[1].LocalReady && room.Sync[1].AdmissionGenerationFor(b) == 0,
                 "observer disconnect clears every cross-guest admission immediately");
-            room.Until(() => room.Sync[1].LocalReady);
+            room.Until(() => room.Sync[0].IsReady(a) && room.Sync[1].PendingPlan?.CanJoin == true);
             room.Network.InjectHostFrame(room.Transports[1], Protocol.Encode(new Packet { Kind = PacketKind.Application,
                 PlayerId = room.Rooms[0].LocalPlayerId, Payload = oldAnnouncement }), 0); room.Step();
-            check(!room.Sync[1].IsReady(b), "prior-observer nonce announcement cannot authorize a resumed connection");
+            check(!room.Sync[1].LocalReady && !room.Sync[1].IsReady(b), "prior-observer nonce announcement cannot authorize a resumed connection");
             room.Network.Settings.DropBeforeDelivery = null;
             room.Until(() => room.Sync[1].IsReady(b));
             check(room.Sync[1].AdmissionGenerationFor(b) == room.Sync[0].AdmissionGenerationFor(b),
                 "periodic host announcement retransmission recovers lost admission pages");
+        }
+    }
+    private static void RosterAfterAdmission(Action<bool, string> check)
+    {
+        using (var room = new Fixture(Manifest(), Manifest(), Manifest()))
+        {
+            string player = room.Rooms[2].LocalPlayerId;
+            var observer = room.Sync[1];
+            room.Until(() => room.Ready && observer.IsReady(player));
+            long original = observer.AdmissionGenerationFor(player);
+            room.Transports[2].Disconnect("host");
+            room.Until(() => !room.Rooms[1].IsPlayerConnected(player));
+            check(!observer.IsReady(player), "a disconnected roster entry immediately loses its admission");
+
+            byte[] delayedRoster = null;
+            room.Network.Settings.DropBeforeDelivery = (fromHost, frame) => {
+                if (!fromHost) return false;
+                var packet = Protocol.Decode(frame);
+                if (packet.Kind != PacketKind.RosterPart || !packet.Players.Any(p => p.Id == player && p.Connected)) return false;
+                delayedRoster = (byte[])frame.Clone();
+                return true;
+            };
+            room.Until(() => delayedRoster != null && room.Ready);
+            // Let the entire admission revision reach the observer first.
+            for (int i = 0; i < 50; i++) room.Step();
+            long fresh = room.Sync[0].AdmissionGenerationFor(player);
+            check(fresh > original && !observer.IsReady(player), "a new admission alone cannot override the disconnected roster");
+            room.Network.Settings.DropBeforeDelivery = (fromHost, frame) => fromHost && Kind(frame, 4);
+            room.Network.InjectHostFrame(room.Transports[1], delayedRoster, 0);
+            room.Step();
+            check(observer.AdmissionGenerationFor(player) == fresh,
+                "a late roster activates a complete announcement without a further host admission revision");
+
+            room.Transports[2].Disconnect("host");
+            room.Until(() => !room.Rooms[1].IsPlayerConnected(player));
+            room.Until(() => room.Sync[0].IsReady(player) && room.Rooms[1].IsPlayerConnected(player));
+            check(!observer.IsReady(player), "roster-only reconnect cannot replay the previously consumed admission");
+            room.Network.Settings.DropBeforeDelivery = null;
+            room.Until(() => observer.IsReady(player));
+            check(observer.AdmissionGenerationFor(player) > fresh, "a fresh announcement completes the next reconnect");
         }
     }
     private static void SameConnectionReadmission(Action<bool, string> check)

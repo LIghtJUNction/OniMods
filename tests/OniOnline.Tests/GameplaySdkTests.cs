@@ -82,6 +82,7 @@ internal static class GameplaySdkTests
         check(GameplayFramework.SelectedCapabilities.Length == 0 && GameplayFramework.SelectedRequiredCapabilities.Length == 0,
             "built-in chat adds no extra capability contract");
         Lifecycle(check);
+        IdleSession(check);
         using (var fixture = new Fixture(2, true))
             check(fixture.Rooms[1].LastError == "gameplay_mismatch" && fixture.Rooms[0].Players.Length == 1,
                 "a peer running different gameplay cannot obtain a seat");
@@ -126,6 +127,10 @@ internal static class GameplaySdkTests
             check(blockedRead && fixture.Saves[1].Capture() == "opaque future state",
                 "SDK refuses to present unknown save versions as a fresh empty state");
             fixture.Sdk[1].Dispose();
+            fixture.Saves[1] = GameplayStateStore.Load(0, null);
+            bool disposedRead = false;
+            try { fixture.Sdk[1].ReadLocalState(); } catch (ObjectDisposedException) { disposedRead = true; }
+            check(disposedRead && fixture.Sdk[1].System == null, "old sessions cannot inspect a replacement colony or system");
             check(!fixture.Sdk[1].Ready && !fixture.Sdk[1].SendToHost("test.command", new byte[0]), "disposed session cannot send into a later room");
         }
         byte[] oldFrame = Protocol.Encode(new Packet { Kind = PacketKind.Ping }); oldFrame[4] = 9;
@@ -134,6 +139,32 @@ internal static class GameplaySdkTests
         Saves(check);
         Rules(check);
         Console.WriteLine("SDK: authenticated production sessions, plugin fault isolation, bounded messages, native-save containers and bundled admission rules. No Unity/native migration claim.");
+    }
+    private static void IdleSession(Action<bool, string> check)
+    {
+        using (var fixture = new Fixture(2))
+        {
+            var guest = fixture.Sdk[1];
+            double start = fixture.Network.Now;
+            guest.Pump(start);
+            for (int i = 0; i < 64; i++) guest.Pump(start);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 1; i <= 1000; i++) guest.Pump(start + i * .001);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            check(allocated == 0, "idle SDK allocated " + allocated + " bytes for 1000 pumps");
+            int calls = 0, faults = 0;
+            guest.Heartbeat += () => throw new InvalidOperationException("fixture");
+            guest.Heartbeat += () => calls++;
+            guest.HandlerFailed += source => { if (source == "heartbeat") faults++; };
+            guest.Pump(start + 1.5);
+            check(calls == 0, "new admission waits for its first heartbeat");
+            guest.Pump(start + 8);
+            guest.Pump(start + 8.1);
+            check(calls == 1 && faults == 1, "a late tick skips missed intervals and isolates failed handlers");
+            guest.Dispose();
+            guest.Pump(start + 12);
+            check(calls == 1, "disposed sessions stop delivering heartbeats");
+        }
     }
     private static void Lifecycle(Action<bool, string> check)
     {

@@ -54,6 +54,17 @@ format. It rejects duplicate IDs, future wire versions, malformed UTF-8,
 truncation, and trailing data. Its whole-manifest limit is 256 KiB; room admission
 must use its bounded fragmentation service rather than one application packet.
 
+A matching manifest is only the first step. On a guest, `LocalReady` becomes
+true when a complete admission roster for this connection includes both the host
+and the guest. Wait for `GameplaySession.Ready` before requesting initial state.
+A new connection invalidates the previous admission, including remote observers.
+
+The main branch exposes a local `GameplaySession.Heartbeat` callback about every
+two seconds while ready. [Planet Signals](../../../examples/OniOnline.PlanetSignals/StateExample.cs)
+uses it to retry a read-only descriptor query with the same request ID. The
+callback stops when the session ends. Unsubscribe once the reply arrives and
+never use this retry loop to repeat a player action.
+
 ## Register a state stream
 
 State synchronization is opt-in per mod/channel. A mod must implement

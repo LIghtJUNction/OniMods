@@ -7,10 +7,20 @@ namespace OniOnline.Runtime
     // negotiation with a peer cannot authorize this process's local game APIs.
     internal static class NativeAdapterAvailability
     {
+        private static string version;
+        private static NativeAdapterGuard guard;
         private static NativeAdapterGuard Current
         {
-            get { return new NativeAdapterGuard(OnlineRuntime.Instance?.GameVersion,
-                () => DlcManager.IsExpansion1Active()); }
+            get
+            {
+                string current = OnlineRuntime.Instance?.GameVersion;
+                if (guard == null || version != current)
+                {
+                    version = current;
+                    guard = new NativeAdapterGuard(current, () => DlcManager.IsExpansion1Active());
+                }
+                return guard;
+            }
         }
 
         internal static bool Supports(string capability) { return Current.Supports(capability); }

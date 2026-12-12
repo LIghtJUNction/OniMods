@@ -8,7 +8,7 @@
 
 通过 Steam 安装并正常启动一次《缺氧》。后续游戏启动也使用 Steam。游戏中需要安装并启用独立的 [Jlib](../../Jlib/README.md) 前置，将其排在 OniOnline 之前；PLib 兼容 API 由 Jlib 提供。CycleTrim、Spaced Out!、OniMcp 和 OniHarness 按需使用。
 
-当前原生适配器登记游戏构建 **744825**：本体提供星球身份和观察采样适配，Spaced Out! 另提供原生星图。未知构建的原生功能关闭，不能把基础协议连接成功理解成任意游戏版本兼容。最低构建要求和细节见 [兼容边界](FRAMEWORK-COMPATIBILITY.md)。
+main 分支原生适配器登记游戏构建 **744825** 和 **763796（U60）**。本体提供星球身份和观察采样，Spaced Out! 另提供原生星图。验证这些路径时，两端可安装同一源码版本的 [Planet Signals](../../../examples/OniOnline.PlanetSignals/README.md)。未知构建的原生功能关闭，不能把基础协议连接成功理解成任意游戏版本兼容。最低构建要求和细节见 [兼容边界](FRAMEWORK-COMPATIBILITY.md)。
 
 源码构建需要 Git、Rust stable/Cargo 和 .NET 10 SDK。Linux 另需 `unzip`、`tar`；Windows 的构建工具说明见 [WINDOWS_DEV.md](../../../docs/WINDOWS_DEV.md)。所有游戏程序集来自自己的合法安装，不分发游戏 DLL。
 

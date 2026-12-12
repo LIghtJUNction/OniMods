@@ -32,6 +32,7 @@ namespace OniOnline.UI
         private OnlineChatTranscript chatTranscript;
         private Button latestChat;
         private Button networkSettingsButton;
+        private Button gameplay;
         private GameObject networkSettings;
         private bool showNetworkSettings;
         private Button start;
@@ -259,6 +260,14 @@ namespace OniOnline.UI
             Ellipsis(enableLabel);
             enabledButton = OnlineWidgets.Button(enableRow, "", () => runtime.SetEnabled(!runtime.Enabled), 94);
             CompactButton(enabledButton);
+            if (Sdk.GameplayFramework.RegisteredIds.Length > 1)
+            {
+                Caption(settingsContent, T("options.category_gameplay"), 16, 24).color = OnlineWidgets.MutedColor;
+                gameplay = OnlineWidgets.Button(settingsContent, runtime.GameplayLabel, runtime.NextGameplay, -1);
+                gameplay.name = "GameplaySelector";
+                CompactButton(gameplay);
+                Ellipsis(gameplay.GetComponentInChildren<TextMeshProUGUI>());
+            }
             Caption(settingsContent, T("ui.connection"), 16, 24).color = OnlineWidgets.MutedColor;
             var transport = OnlineWidgets.Row(settingsContent, 40);
             lan = OnlineWidgets.Button(transport, T("settings.lan"), () => runtime.SelectTransport(false), -1);
@@ -499,6 +508,11 @@ namespace OniOnline.UI
             bool inRoom = session != null && !runtime.BrowsingSystems;
             lobbyView.SetActive(!inRoom); roomView.SetActive(inRoom);
             foreach (var control in connectionControls) control.interactable = session == null && !runtime.Busy;
+            if (gameplay != null)
+            {
+                gameplay.interactable = session == null && !runtime.Busy && Sdk.GameplayFramework.EnabledIds.Length > 1;
+                gameplay.GetComponentInChildren<TextMeshProUGUI>().text = runtime.GameplayLabel;
+            }
             refresh.GetComponentInChildren<TextMeshProUGUI>().text = T(runtime.Busy ? "ui.cancel" : "ui.refresh");
             portInput.interactable = !inRoom && !runtime.Busy && !runtime.UseSteam;
             message.interactable = send.interactable = session != null &&

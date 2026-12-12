@@ -217,6 +217,10 @@ namespace OniOnline.Network
                 Name = line.Name, Text = line.Text, MessageId = line.MessageId }).ToArray(); }
         }
         internal string HostPlayerId { get { return players.Length == 0 ? null : players[0].Id; } }
+        internal IEnumerable<string> PlayerIds
+        {
+            get { foreach (var player in players) yield return player.Id; }
+        }
         internal IEnumerable<string> ConnectedPlayerIds
         {
             get { foreach (var player in players) if (player.Connected) yield return player.Id; }
@@ -286,17 +290,19 @@ namespace OniOnline.Network
         // Capabilities negotiated with an authenticated endpoint. Other guests'
         // optional features are deliberately not inferred from the roster.
         public string[] CapabilitiesFor(string playerId)
+        { return (string[])NegotiatedFor(playerId).Clone(); }
+
+        private string[] NegotiatedFor(string playerId)
         {
-            if (!Joined || Closed || Reconnecting || Leaving || playerId == null) return new string[0];
-            if (playerId == localId) return (string[])profile.Capabilities.Clone();
-            if (!IsHost) return players.Length > 0 && playerId == players[0].Id ? (string[])negotiatedWithHost.Clone() : new string[0];
-            Seat seat;
-            return seats.TryGetValue(playerId, out seat) && seat.Connection != null
-                ? (string[])seat.NegotiatedCapabilities.Clone() : new string[0];
+            if (!Joined || Closed || Reconnecting || Leaving || playerId == null) return Array.Empty<string>();
+            if (playerId == localId) return profile.Capabilities;
+            if (!IsHost) return playerId == HostPlayerId ? negotiatedWithHost : Array.Empty<string>();
+            return seats.TryGetValue(playerId, out var seat) && seat.Connection != null
+                ? seat.NegotiatedCapabilities : Array.Empty<string>();
         }
 
         public bool CanUseCapabilityWith(string playerId, string capability)
-        { return CapabilitiesFor(playerId).Contains(capability, StringComparer.Ordinal); }
+        { return Array.IndexOf(NegotiatedFor(playerId), capability) >= 0; }
 
         // Returns a defensive description only for this endpoint or an
         // authenticated peer. Guests cannot infer another guest's environment

@@ -1,0 +1,3 @@
+title: "Planet Signals"
+description: "OniOnline example with one planet per player and a host-owned signal counter. Enable Jlib and OniOnline first."
+staticID: "example.planet-signals"

@@ -43,17 +43,23 @@ namespace OniOnline.Sdk
             internal byte NativeCapabilities;
         }
         private readonly Dictionary<string, AdmissionEntry> announced = new Dictionary<string, AdmissionEntry>(StringComparer.Ordinal);
+        // Roster pages and admission pages travel independently. Keep entries
+        // that arrive first only until this revision is superseded or admitted.
+        private readonly Dictionary<string, AdmissionEntry> awaitingRoster = new Dictionary<string, AdmissionEntry>(StringComparer.Ordinal);
         private AdmissionEntry[] admissionSnapshot = new AdmissionEntry[0], admissionAssembly;
         private bool[] admissionPages;
         private int admissionReceived;
         private long admissionRevision, receivedAdmissionRevision;
-        private string admissionIdentity;
         private readonly long localAdmissionGeneration;
         private readonly RoomSession room;
         private readonly ModManifest local;
         private readonly byte[] encoded;
         private readonly Dictionary<string, Peer> peers = new Dictionary<string, Peer>(StringComparer.Ordinal);
         private string lastTarget;
+        // Accepted only proves that the host compared our manifest. Wait for
+        // its roster to confirm our acknowledgement arrived before sending
+        // one-shot gameplay requests. New roster pages keep this admission.
+        private bool localAdmissionConfirmed;
         private bool disposed, wasReady;
         private double now;
         public ModSyncPlan PendingPlan { get; private set; }
@@ -64,11 +70,11 @@ namespace OniOnline.Sdk
                 if (!Active) return false;
                 if (room.IsHost) return true;
                 string host = HostId;
-                return host != null && PeerReady(host);
+                return localAdmissionConfirmed && host != null && PeerReady(host);
             }
         }
         private bool Active { get { return !disposed && room.Joined && !room.Closed && !room.Reconnecting && !room.Leaving; } }
-        private string HostId { get { var players = room.Players; return players.Length == 0 ? null : players[0].Id; } }
+        private string HostId { get { return room.HostPlayerId; } }
         public event System.Action Changed;
 
         public ModSyncSession(RoomSession room, ModManifest manifest)
@@ -85,7 +91,7 @@ namespace OniOnline.Sdk
             if (!LocalReady) return false;
             if (playerId == room.LocalPlayerId || PeerReady(playerId)) return true;
             return !room.IsHost && playerId != null && announced.ContainsKey(playerId) &&
-                room.Players.Any(p => p.Id == playerId && p.Connected);
+                room.IsPlayerConnected(playerId);
         }
         /// <summary>
         /// Returns a local invalidation token for an admitted player, or zero.
@@ -100,13 +106,19 @@ namespace OniOnline.Sdk
             if (playerId == room.LocalPlayerId || playerId == HostId) return peers[HostId].AdmissionGeneration;
             return announced.TryGetValue(playerId, out var entry) ? entry.Generation : 0;
         }
+        internal bool CanUseWorldServices(string playerId)
+        {
+            return SupportsNativeCapability(playerId, SessionCapabilities.NativePlanetV1) &&
+                SupportsNativeCapability(playerId, SessionCapabilities.NativeObservationV1);
+        }
+
         public bool SupportsNativeCapability(string playerId, string capability)
         {
             byte bit = NativeCapabilityBit(capability);
-            if (bit == 0 || !IsReady(playerId) || !room.CapabilitiesFor(room.LocalPlayerId).Contains(capability, StringComparer.Ordinal)) return false;
+            if (bit == 0 || !IsReady(playerId) || !room.CanUseCapabilityWith(room.LocalPlayerId, capability)) return false;
             if (playerId == room.LocalPlayerId) return true;
             if (room.IsHost || playerId == HostId)
-                return room.PeerCapabilitiesFor(playerId).Contains(capability, StringComparer.Ordinal);
+                return room.CanUseCapabilityWith(playerId, capability);
             return announced.TryGetValue(playerId, out var entry) && (entry.NativeCapabilities & bit) != 0;
         }
         private static byte NativeCapabilityBit(string capability)
@@ -138,22 +150,34 @@ namespace OniOnline.Sdk
         private bool IsTarget(string playerId)
         {
             return playerId != null && playerId != room.LocalPlayerId &&
-                (room.IsHost || playerId == HostId) && room.Players.Any(p => p.Id == playerId && p.Connected) &&
+                (room.IsHost || playerId == HostId) && room.IsPlayerConnected(playerId) &&
                 room.CanUseCapabilityWith(playerId, SessionCapabilities.ModSynchronizationV1);
         }
         private void ConnectionsChanged()
         {
             if (disposed) return;
-            bool removed = false;
+            bool changed = false;
             foreach (string id in peers.Keys.Where(id => !Active || !IsTarget(id) || peers[id].ConnectionGeneration != room.ConnectionGenerationFor(id)).ToArray())
-            { peers.Remove(id); removed = true; }
+            { peers.Remove(id); changed = true; }
             if (!Active || !room.IsHost && !peers.ContainsKey(HostId ?? ""))
             { PendingPlan = null; ClearAnnouncements(); }
             if (!room.IsHost)
-                foreach (string id in announced.Keys.Where(id => !room.Players.Any(p => p.Id == id && p.Connected)).ToArray())
-                { announced.Remove(id); removed = true; }
-            RefreshAdmissionSnapshot();
-            if (removed) Notify();
+            {
+                // A disconnected seat must never regain its old admission just
+                // because it reappears on the roster. Only promote unseen entries.
+                foreach (string id in announced.Keys.Where(id => !room.IsPlayerConnected(id)).ToArray())
+                { announced.Remove(id); changed = true; }
+                if (awaitingRoster.Count != 0)
+                    foreach (string id in awaitingRoster.Keys.Where(room.IsPlayerConnected).ToArray())
+                    {
+                        announced.Add(id, awaitingRoster[id]);
+                        awaitingRoster.Remove(id);
+                        changed = true;
+                    }
+            }
+            // Every admission transition calls Notify. Chat, latency and
+            // unchanged frames need no roster serialization.
+            if (changed) Notify();
             NotifyIfChanged();
         }
         public void Pump(double seconds)
@@ -163,7 +187,7 @@ namespace OniOnline.Sdk
             now = seconds;
             ConnectionsChanged();
             if (!Active) return;
-            var targets = room.Players.Where(p => IsTarget(p.Id)).Select(p => p.Id).ToArray();
+            var targets = room.ConnectedPlayerIds.Where(IsTarget).ToArray();
             int previous = Array.IndexOf(targets, lastTarget), budget = 4;
             for (int index = 0; index < targets.Length && budget > 0; index++)
             {
@@ -309,12 +333,18 @@ namespace OniOnline.Sdk
         private void RefreshAdmissionSnapshot()
         {
             if (!room.IsHost || !Active) return;
-            var entries = room.Players.Where(p => p.Connected && (p.Id == room.LocalPlayerId || PeerReady(p.Id)))
-                .Select(p => new AdmissionEntry { Id = p.Id, Generation = AdmissionGenerationFor(p.Id), NativeCapabilities = NativeCapabilityBits(p.Id) })
+            var entries = room.ConnectedPlayerIds.Where(id => id == room.LocalPlayerId || PeerReady(id))
+                .Select(id => new AdmissionEntry { Id = id, Generation = AdmissionGenerationFor(id), NativeCapabilities = NativeCapabilityBits(id) })
                 .OrderBy(p => p.Id, StringComparer.Ordinal).ToArray();
-            string identity = string.Join(";", entries.Select(p => p.Id + ":" + p.Generation.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + p.NativeCapabilities.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            if (identity == admissionIdentity) return;
-            admissionIdentity = identity; admissionSnapshot = entries;
+            if (entries.Length == admissionSnapshot.Length)
+            {
+                int i = 0;
+                while (i < entries.Length && entries[i].Id == admissionSnapshot[i].Id &&
+                    entries[i].Generation == admissionSnapshot[i].Generation &&
+                    entries[i].NativeCapabilities == admissionSnapshot[i].NativeCapabilities) i++;
+                if (i == entries.Length) return;
+            }
+            admissionSnapshot = entries;
             admissionRevision = checked(admissionRevision + 1);
         }
         private bool SendAdmission(string target, Peer peer)
@@ -356,7 +386,7 @@ namespace OniOnline.Sdk
             {
                 receivedAdmissionRevision = revision; admissionAssembly = new AdmissionEntry[total];
                 admissionPages = new bool[(total + AdmissionPageEntries - 1) / AdmissionPageEntries]; admissionReceived = 0;
-                announced.Clear(); Notify();
+                announced.Clear(); awaitingRoster.Clear(); Notify();
             }
             if (admissionAssembly == null || admissionAssembly.Length != total || admissionPages[offset / AdmissionPageEntries]) return;
             Array.Copy(page, 0, admissionAssembly, offset, count); admissionPages[offset / AdmissionPageEntries] = true; admissionReceived += count;
@@ -364,13 +394,18 @@ namespace OniOnline.Sdk
             var complete = admissionAssembly; admissionAssembly = null; admissionPages = null;
             ids.Clear();
             if (complete.Any(p => !ids.Add(p.Id)) || !ids.Contains(HostId) || !ids.Contains(room.LocalPlayerId)) return;
+            localAdmissionConfirmed = true;
             foreach (var entry in complete)
-                if (room.Players.Any(p => p.Id == entry.Id && p.Connected)) announced[entry.Id] = entry;
+            {
+                if (room.IsPlayerConnected(entry.Id)) announced[entry.Id] = entry;
+                else awaitingRoster[entry.Id] = entry;
+            }
             Notify();
         }
         private void ClearAnnouncements()
         {
-            announced.Clear(); admissionAssembly = null; admissionPages = null; admissionReceived = 0; receivedAdmissionRevision = 0;
+            localAdmissionConfirmed = false;
+            announced.Clear(); awaitingRoster.Clear(); admissionAssembly = null; admissionPages = null; admissionReceived = 0; receivedAdmissionRevision = 0;
         }
         private void NotifyIfChanged()
         { bool ready = LocalReady; if (ready != wasReady) { wasReady = ready; Notify(); } }

@@ -35,7 +35,7 @@ namespace OniOnline.Sdk
         private bool disposed;
         private bool wasReady;
         private long lastAdmissionGeneration;
-        private double now;
+        private double now, nextHeartbeat, nextBudgetSweep;
         public string GameplayId { get { return room.GameplayId; } }
         public string GameplayVersion { get { return room.GameplayVersion; } }
         public string SessionId { get { return room.RoomId; } }
@@ -55,9 +55,14 @@ namespace OniOnline.Sdk
         public ModStateSession ModStates { get; }
         public bool Ready { get { return !disposed && room.Joined && !room.Closed && !room.Leaving && !room.Reconnecting &&
             CanUsePeer(LocalPlayerId) && (IsHost || CanUsePeer(room.HostPlayerId)); } }
-        public StarSystemState System { get { return capture()?.Copy(); } }
+        public StarSystemState System { get { return disposed ? null : capture()?.Copy(); } }
         public PlayerInfo[] Players { get { return room.Players; } }
         public event System.Action Changed;
+        /// <summary>
+        /// A local callback every two seconds while ready, on the session thread.
+        /// Missed intervals are skipped. The framework sends no packets for it.
+        /// </summary>
+        public event System.Action Heartbeat;
         public event System.Action<string> HandlerFailed;
 
         public SessionEnvironment EnvironmentFor(string playerId)
@@ -110,6 +115,7 @@ namespace OniOnline.Sdk
         }
         public GameplayState ReadLocalState()
         {
+            if (disposed) throw new ObjectDisposedException(nameof(GameplaySession));
             var store = storage();
             if (store?.Blocked == true) throw new InvalidOperationException("gameplay_save_blocked");
             return store?.Read(GameplayId);
@@ -125,15 +131,26 @@ namespace OniOnline.Sdk
             if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < now) throw new ArgumentOutOfRangeException(nameof(seconds));
             now = seconds;
             ModStates.Pump(seconds);
-            if (budgets.Count != 0)
+            if (budgets.Count != 0 && seconds >= nextBudgetSweep)
             {
+                nextBudgetSweep = seconds + 1;
                 var connected = new HashSet<string>(room.ConnectedPlayerIds, StringComparer.Ordinal);
                 foreach (string peer in budgets.Keys.Where(p => !connected.Contains(p)).ToArray()) budgets.Remove(peer);
             }
             bool ready = Ready;
             long generation = AdmissionGeneration;
             if (wasReady != ready || lastAdmissionGeneration != generation)
-            { wasReady = ready; lastAdmissionGeneration = generation; Notify(); }
+            {
+                wasReady = ready;
+                lastAdmissionGeneration = generation;
+                nextHeartbeat = seconds + 2;
+                Notify();
+            }
+            else if (ready && seconds >= nextHeartbeat)
+            {
+                nextHeartbeat = seconds + 2;
+                Dispatch(Heartbeat, "heartbeat");
+            }
         }
         private bool CanUsePeer(string playerId)
         {
@@ -177,17 +194,22 @@ namespace OniOnline.Sdk
             var callbacks = HandlerFailed; if (callbacks == null) return;
             foreach (System.Action<string> callback in callbacks.GetInvocationList()) try { callback(channel); } catch (Exception) { }
         }
-        internal void Notify()
+        internal void Notify() { Dispatch(Changed, "lifecycle"); }
+        private void Dispatch(System.Action callbacks, string source)
         {
-            var callbacks = Changed; if (callbacks == null) return;
-            foreach (System.Action callback in callbacks.GetInvocationList()) try { callback(); } catch (Exception) { ReportFailure("lifecycle"); }
+            if (callbacks == null) return;
+            foreach (System.Action callback in callbacks.GetInvocationList())
+            {
+                if (disposed) return;
+                try { callback(); } catch (Exception) { ReportFailure(source); }
+            }
         }
         public void Dispose()
         {
             if (disposed) return;
             disposed = true; room.ApplicationMessageReceived -= Receive; room.Changed -= Notify;
             ModStates.Dispose();
-            handlers.Clear(); budgets.Clear(); Changed = null; HandlerFailed = null;
+            handlers.Clear(); budgets.Clear(); Changed = null; Heartbeat = null; HandlerFailed = null;
         }
     }
 }

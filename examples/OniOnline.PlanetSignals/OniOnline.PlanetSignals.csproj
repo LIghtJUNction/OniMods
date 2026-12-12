@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net48</TargetFramework><LangVersion>7.3</LangVersion><NuGetAudit>false</NuGetAudit></PropertyGroup>
   <ItemGroup>
+    <None Update="mod.yaml;mod_info.yaml" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="OniOnline.Framework" HintPath="../../sdk/OniOnline.Framework/bin/Release/netstandard2.0/OniOnline.Framework.dll" Private="false" />
     <Reference Include="Assembly-CSharp" HintPath="$(OniManagedPath)/Assembly-CSharp.dll" Private="false" />

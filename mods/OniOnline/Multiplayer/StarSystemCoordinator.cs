@@ -48,6 +48,8 @@ namespace OniOnline.Multiplayer
                 return copy;
             }
         }
+        internal bool PreviewReady { get { return state != null && CanParticipate && HasCurrentSnapshot; } }
+
         internal bool IsPeerAdmitted(string playerId)
         {
             return CanParticipate && HasCurrentSnapshot && state != null && MemberGenerationMatches(playerId) &&
@@ -71,7 +73,7 @@ namespace OniOnline.Multiplayer
 
         private bool CanUsePeer(string playerId)
         {
-            if (playerId == null || !session.Players.Any(p => p.Id == playerId && p.Connected)) return false;
+            if (!session.IsPlayerConnected(playerId)) return false;
             try { return canUsePeer == null || canUsePeer(playerId); }
             catch (Exception) { return false; }
         }
@@ -86,7 +88,7 @@ namespace OniOnline.Multiplayer
             long current = GenerationFor(playerId);
             return current > 0 && memberGenerations.TryGetValue(playerId, out var registered) && registered == current;
         }
-        private string HostId { get { return session.Players.FirstOrDefault()?.Id; } }
+        private string HostId { get { return session.HostPlayerId; } }
         private bool HasCurrentSnapshot
         {
             get { return session.IsHost || !awaitingFreshState && snapshotLocalGeneration > 0 &&
@@ -198,16 +200,24 @@ namespace OniOnline.Multiplayer
             }
             else
             {
-                var host = session.Players.FirstOrDefault();
-                if (host == null || sender != host.Id) return;
+                if (sender != HostId) return;
                 if (message.Kind == SystemMessageKind.Rejected)
                 { LastError = message.Reason; Notify(); }
                 else if (message.Kind == SystemMessageKind.State)
                 {
                     var incoming = message.State;
-                    if (incoming.RoomId != session.RoomId || (state != null &&
-                        (incoming.SystemId != state.SystemId || incoming.Revision <= state.Revision)) ||
-                        incoming.Members.Any(m => !session.Players.Any(p => p.Id == m.PeerId))) return;
+                    // A preview has no seat on the map. Reconnecting it does not
+                    // advance the host revision. A reserved or admitted seat must
+                    // still wait for the host to update its binding.
+                    if (incoming.RoomId != session.RoomId) return;
+                    if (state != null)
+                    {
+                        if (incoming.SystemId != state.SystemId || incoming.Revision < state.Revision) return;
+                        if (incoming.Revision == state.Revision && (!awaitingFreshState ||
+                            state.Members.Any(m => m.PeerId == session.LocalPlayerId))) return;
+                    }
+                    var roster = session.Players;
+                    if (incoming.Members.Any(m => !roster.Any(p => p.Id == m.PeerId))) return;
                     long localGeneration = GenerationFor(session.LocalPlayerId), hostGeneration = GenerationFor(sender);
                     if (localGeneration != assemblyLocalGeneration || hostGeneration != assemblyHostGeneration)
                     {
@@ -215,6 +225,8 @@ namespace OniOnline.Multiplayer
                     }
                     SystemMember[] complete;
                     if (!assembly.Accept(incoming.Revision, message.Total, message.Offset, incoming.Members, payload.Length, out complete)) return;
+                    if (state != null && incoming.Revision == state.Revision &&
+                        complete.Any(m => m.PeerId == session.LocalPlayerId)) return;
                     if (complete.Select(m => m.PeerId).Distinct().Count() != complete.Length ||
                         complete.Where(m => m.Planet != null).Select(m => m.Planet.PlanetId).Distinct().Count() != complete.Count(m => m.Planet != null) ||
                         complete.Where(m => m.Planet != null).Select(m => m.Planet.LineageId).Distinct().Count() != complete.Count(m => m.Planet != null) ||
@@ -359,7 +371,8 @@ namespace OniOnline.Multiplayer
         }
         private void Publish()
         {
-            state.Members = members.Values.OrderBy(m => Array.FindIndex(session.Players, p => p.Id == m.PeerId)).Select(m => {
+            var roster = session.Players;
+            state.Members = members.Values.OrderBy(m => Array.FindIndex(roster, p => p.Id == m.PeerId)).Select(m => {
                 var copy = m.Copy(); copy.Connected = copy.Connected && CanParticipate && MemberGenerationMatches(m.PeerId); return copy;
             }).ToArray();
             outbound.Clear();

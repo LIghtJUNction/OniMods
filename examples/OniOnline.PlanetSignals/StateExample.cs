@@ -9,7 +9,7 @@ namespace PlanetSignals
     // This class uses only the public Framework API. It owns no Unity/native state.
     public sealed class StateExample : IDisposable
     {
-        private const string ModId = "example.planet-signals", StateChannel = "signal-count";
+        private const string ModId = SignalRules.GameplayId, StateChannel = "signal-count";
         private const string SignalChannel = "example.signal", RequestChannel = "example.state-request", DescriptorChannel = "example.state-descriptor";
         private readonly GameplaySession session;
         private readonly IDisposable signalMessages, requests, descriptors;
@@ -42,7 +42,7 @@ namespace PlanetSignals
         {
             if (disposed) return;
             if (watch != null) { watch.Changed -= StateChanged; watch.Dispose(); watch = null; }
-            pendingDescriptor = Guid.Empty; Refresh();
+            StopDiscovery(); Refresh();
         }
         public void Refresh()
         {
@@ -63,10 +63,24 @@ namespace PlanetSignals
                 Notify(); return;
             }
             if (watch != null && watch.Status == ModStateSubscriptionStatus.Disconnected)
-            { watch.Dispose(); watch = null; pendingDescriptor = Guid.Empty; }
+            { watch.Changed -= StateChanged; watch.Dispose(); watch = null; }
             if (watch != null || pendingDescriptor != Guid.Empty) return;
             pendingDescriptor = Guid.NewGuid();
-            if (!session.SendToHost(RequestChannel, pendingDescriptor.ToByteArray())) pendingDescriptor = Guid.Empty;
+            session.Heartbeat += QueryDescriptor;
+            QueryDescriptor();
+        }
+        // Retry only the read-only query. Reuse the nonce so a late reply
+        // remains valid until discovery completes or this admission ends.
+        private void QueryDescriptor()
+        {
+            if (pendingDescriptor != Guid.Empty && session.AdmissionGeneration == admissionGeneration)
+                session.SendToHost(RequestChannel, pendingDescriptor.ToByteArray());
+        }
+        private void StopDiscovery()
+        {
+            if (pendingDescriptor == Guid.Empty) return;
+            session.Heartbeat -= QueryDescriptor;
+            pendingDescriptor = Guid.Empty;
         }
         private void ReceiveSignal(GameplayMessage message)
         {
@@ -107,19 +121,20 @@ namespace PlanetSignals
                 string room = new Guid(reader.ReadBytes(16)).ToString("N"), authority = new Guid(reader.ReadBytes(16)).ToString("N");
                 Guid epoch = new Guid(reader.ReadBytes(16)); int schema = reader.ReadInt32();
                 if (room != session.SessionId || authority != message.SenderId || epoch == Guid.Empty || schema != 1) return;
-                pendingDescriptor = Guid.Empty;
                 watch = session.ModStates.Subscribe(ModId, StateChannel, authority, epoch.ToString("N"), schema, new CounterReducer());
+                StopDiscovery();
                 watch.Changed += StateChanged;
             }
         }
         private void StateChanged()
         {
             if (watch?.Status == ModStateSubscriptionStatus.Active) Count = DecodeCount(watch.Replica.Current);
+            else if (watch?.Status == ModStateSubscriptionStatus.Disconnected && session.Ready) Refresh();
             Notify();
         }
         private void Reset()
         {
-            pendingDescriptor = Guid.Empty;
+            StopDiscovery();
             if (watch != null) { watch.Changed -= StateChanged; watch.Dispose(); watch = null; }
             registration?.Dispose(); registration = null; publisher = null;
         }

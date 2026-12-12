@@ -28,6 +28,8 @@
     <PackageReference Include="Lib.Harmony.Ref" Version="2.4.2" Aliases="HarmonyReference" />
     <PackageReference Include="LIghtJUNction.Jlib" Version="0.3.11" />
     <ProjectReference Include="../../sdk/OniOnline.Framework/OniOnline.Framework.csproj" />
+    <Compile Include="../../examples/OniOnline.PlanetSignals/SignalRules.cs;../../examples/OniOnline.PlanetSignals/StateExample.cs"
+             Link="PlanetSignals/%(Filename)%(Extension)" />
     <Compile Include="../../mods/OniOnline/Core/NativeSimSaveBlock.cs" Link="Core/NativeSimSaveBlock.cs" />
     <Compile Remove="obj/**/*.cs;bin/**/*.cs" />
     <Compile Remove="RuntimeProbe*.cs;Prototypes/**/*.cs" />
