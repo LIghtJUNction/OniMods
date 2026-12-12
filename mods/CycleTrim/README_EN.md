@@ -6,7 +6,7 @@
 
 An experimental simulation and performance mod. The goal is to improve underlying algorithms, choose CPU/GPU work from measured costs, and reduce repeated computation and synchronization. Correctness, compatibility and performance are checked separately. **Use disposable test-save copies only.**
 
-This README describes **CycleTrim 0.4.27**, which requires **Jlib 0.3.10**. This update reduces repeated pickup comparisons and clears stale highlights. Use Jlib 0.3.12 for the pickup fix when a rocket changes its parent world. OniSim combines CPU operators and GPU batches inside the native tick. The legacy Grid shows the dominant element; the publication API exposes the complete mixture. See the [implementation notes](OniSim/docs/multicomponent-publication.md), validation scope below and [CHANGELOG](CHANGELOG.md).
+**CycleTrim 0.4.28** requires **Jlib 0.3.10** or a compatible later version. We recommend **0.3.12**. CycleTrim skips sorting ordered pickup lists and reuses memory for resource highlights and liquid animations. Pipe materials refresh immediately when you switch flow filters. Linux U60-766861 still uses the original simulator. Our large colony still stuttered and showed no overall speedup. See the [benchmark results and changelog](CHANGELOG.md) and [mixture API notes](OniSim/docs/multicomponent-publication.md).
 
 The hot-path cuts below are implemented in source. Vanilla semantic comparisons and whole-game gains are evaluated for specific builds and scenes.
 

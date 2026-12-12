@@ -4,7 +4,7 @@
 Third-party libraries and original game assets retain their authorship and licenses.
 
 [h1]High-risk experiment · Disposable saves only[/h1]
-[b]Back up your original save first. Keep your main colony out of this test.[/b] CycleTrim 0.4.27 changes the simulation. Crashes, lost mass, unusual flow, broken saves and mod conflicts are possible.
+[b]Back up your original save first. Keep your main colony out of this test.[/b] CycleTrim 0.4.28 changes the simulation. Crashes, lost mass, unusual flow, broken saves and mod conflicts are possible.
 [img]https://images.steamusercontent.com/ugc/16577396228254920349/E0581ED77C159C8ABA71A6CA55B3B08007A9A918/[/img]
 Start a test world or work on a separate copy. Mixed saves require an OniSim reader that supports the custom format. Older versions may reject them. Uninstalling or downgrading may leave the save unreadable. Return to your previous setup and load the backup to resume your original colony.
 
@@ -12,7 +12,7 @@ Start a test world or work on a separate copy. Mixed saves require an OniSim rea
 [img]https://images.steamusercontent.com/ugc/14905546925537533009/9D7C0407DD68B8F21B448B3A56740705B52036DC/[/img]
 Look at the boundary between gases. Teal represents oxygen and orange represents carbon dioxide. CycleTrim tracks their masses separately to study flow and mixing. The dots illustrate the idea. See the in-game images below.
 
-This update reduces pickup selection work and clears stale highlights. Update Jlib to 0.3.12 so items remain eligible after a rocket changes its parent world.
+CycleTrim skips sorting ordered pickup lists and reuses memory for resource highlights and liquid animations. Pipe materials refresh immediately when you switch flow filters. Linux U60-766861 still uses the original simulator. Our large colony still stuttered and showed no overall speedup. We recommend Jlib 0.3.12.
 
 [h2]Installation[/h2]
 [img]https://images.steamusercontent.com/ugc/13371466658379578415/412929BE8740937097C604FDF5417B8D074FC3E9/[/img]
