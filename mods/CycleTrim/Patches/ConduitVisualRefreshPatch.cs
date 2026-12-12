@@ -440,15 +440,13 @@ namespace CycleTrim.Patches
                 }
 
                 renderMesh(instance, z, renderLayer, lerpPercent, triggerAudio);
-                ConduitVisualSnapshot current;
+                // The gate already invalidated the old mesh. Capture the new
+                // inputs in place, and publish only after both reads agree.
                 if (enabled && state.Completed && !state.Disabled && version == Volatile.Read(ref generation)
-                    && TryCapture(instance, version, state, out current)
-                    && snapshot.SameInputs(current) && enabled && !state.Disabled
+                    && TryCapture(instance, version, state, out state.Snapshot)
+                    && snapshot.SameInputs(state.Snapshot) && enabled && !state.Disabled
                     && version == Volatile.Read(ref generation))
-                {
-                    state.Snapshot = snapshot;
                     state.Gate.Complete(frame, now);
-                }
                 else
                     state.Gate.Invalidate();
             }

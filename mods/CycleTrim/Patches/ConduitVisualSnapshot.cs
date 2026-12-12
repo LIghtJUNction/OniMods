@@ -11,6 +11,7 @@ namespace CycleTrim.Patches
         private long generation;
         private int world, width, height, minX, minY, maxX, maxY;
         private int layer, highlightedCell;
+        private bool flowVisualizationMode;
         private float size, sprites, framesPerSecond;
         private Vector2 massRange, massValues, gridOffset;
         private Color32 tint, insulatedTint, radiantTint, highlightColour;
@@ -25,14 +26,17 @@ namespace CycleTrim.Patches
         internal static bool TryCapture(ConduitFlowVisualizer instance, long generation,
             out ConduitVisualSnapshot snapshot)
         {
-            snapshot = default(ConduitVisualSnapshot);
             var tuning = Access.Tuning(instance);
             var style = Access.Style(instance);
             var moving = Access.Moving(instance);
             var stationary = Access.Stationary(instance);
+            var flow = Access.Flow(instance);
             if (tuning == null || style == null || moving == null || stationary == null
-                || !tuning.renderMesh || Access.Flow(instance) == null)
+                || !tuning.renderMesh || flow == null)
+            {
+                snapshot = default(ConduitVisualSnapshot);
                 return false;
+            }
 
             var movingMesh = Access.Mesh(moving);
             var staticMesh = Access.Mesh(stationary);
@@ -40,7 +44,10 @@ namespace CycleTrim.Patches
             var staticMaterial = Access.Material(stationary);
             if (movingMesh == null || staticMesh == null
                 || movingMaterial == null || staticMaterial == null)
+            {
+                snapshot = default(ConduitVisualSnapshot);
                 return false;
+            }
 
             // Use the same live camera query as the original. The controller's
             // cached CurrentArea can precede a camera/world change this frame.
@@ -55,9 +62,10 @@ namespace CycleTrim.Patches
             snapshot.maxX = Math.Min(Grid.WidthInCells - 1, area.Max.x + 1);
             snapshot.maxY = Math.Min(Grid.HeightInCells - 1, area.Max.y + 1);
             snapshot.layer = Access.Layer(instance);
+            snapshot.flowVisualizationMode = Access.FlowMode != null && Access.FlowMode(instance);
             snapshot.highlightedCell = Access.HighlightedCell(instance);
             snapshot.highlightColour = Access.HighlightColour(instance);
-            snapshot.flow = Access.Flow(instance);
+            snapshot.flow = flow;
             snapshot.tuning = tuning;
             snapshot.style = style;
             snapshot.size = tuning.size;
@@ -86,6 +94,7 @@ namespace CycleTrim.Patches
                 && width == other.width && height == other.height
                 && minX == other.minX && minY == other.minY
                 && maxX == other.maxX && maxY == other.maxY
+                && flowVisualizationMode == other.flowVisualizationMode
                 && layer == other.layer && highlightedCell == other.highlightedCell
                 && ReferenceEquals(flow, other.flow) && ReferenceEquals(tuning, other.tuning)
                 && ReferenceEquals(style, other.style)
@@ -126,7 +135,7 @@ namespace CycleTrim.Patches
         // No FieldInfo.GetValue, boxing or argument arrays occur in hot calls.
         internal static class Access
         {
-            internal static AccessTools.FieldRef<ConduitFlowVisualizer, bool> ShowContents;
+            internal static AccessTools.FieldRef<ConduitFlowVisualizer, bool> ShowContents, FlowMode;
             internal static AccessTools.FieldRef<ConduitFlowVisualizer, int> Layer, HighlightedCell;
             internal static AccessTools.FieldRef<ConduitFlowVisualizer, Color32> HighlightColour;
             internal static AccessTools.FieldRef<ConduitFlowVisualizer, ConduitFlow> Flow;
@@ -140,6 +149,9 @@ namespace CycleTrim.Patches
             internal static void Initialize(Type meshType)
             {
                 ShowContents = AccessTools.FieldRefAccess<ConduitFlowVisualizer, bool>("showContents");
+                // U60 filters can change the mesh material independently of the overlay layer.
+                var mode = AccessTools.DeclaredField(typeof(ConduitFlowVisualizer), "isFlowVisualizationMode");
+                FlowMode = mode == null ? null : AccessTools.FieldRefAccess<ConduitFlowVisualizer, bool>(mode);
                 Layer = AccessTools.FieldRefAccess<ConduitFlowVisualizer, int>("layer");
                 HighlightedCell = AccessTools.FieldRefAccess<ConduitFlowVisualizer, int>("highlightedCell");
                 HighlightColour = AccessTools.FieldRefAccess<ConduitFlowVisualizer, Color32>("highlightColour");

@@ -60,22 +60,26 @@ namespace CycleTrim.Patches
             var source = new List<CodeInstruction>(instructions);
             var installed = Harmony.GetPatchInfo(__originalMethod);
             if (Interlocked.Increment(ref wrappers) != 1 || !prepared
-                || (installed != null && installed.Owners.Count != 0)
-                || !HasSearchContract(source, __originalMethod, out var indexLoad)
+                || (installed != null && installed.Owners.Count != 0))
+            {
+                StateMachineLookupCache.Disable();
+                Console.WriteLine("[CycleTrim] State-machine lookup cache skipped: existing or rebuilt Harmony wrapper.");
+                return source;
+            }
+            if (!HasSearchContract(source, __originalMethod, out var indexLoad)
                 || !TryGetFirstMiss(source, out var missBranch, out var continuation))
             {
                 StateMachineLookupCache.Disable();
-                Console.WriteLine("[CycleTrim] State-machine lookup cache skipped: modified or unsupported lookup contract.");
+                Console.WriteLine("[CycleTrim] State-machine lookup cache skipped: GetSMI IL differs from the optimized search contract.");
                 return source;
             }
 
             var answer = generator.DeclareLocal(typeof(StateMachine.Instance));
             var state = generator.DeclareLocal(typeof(StateMachineLookupCache.ReadState));
             var cache = generator.DefineLabel();
-            var remainderLabels = new Dictionary<Label, Label>();
-            foreach (var instruction in source)
-                foreach (var label in instruction.labels) remainderLabels.Add(label, generator.DefineLabel());
-            var result = new List<CodeInstruction>(source.Count * 2 + 24);
+            var shortLabels = RemapLabels(source, generator);
+            var remainderLabels = RemapLabels(source, generator);
+            var result = new List<CodeInstruction>(source.Count * 3 + 32);
             for (int index = 0; index < source.Count; index++)
             {
                 var instruction = new CodeInstruction(source[index]);
@@ -93,6 +97,14 @@ namespace CycleTrim.Patches
             var enter = new CodeInstruction(OpCodes.Ldarg_0);
             enter.labels.Add(cache);
             result.Add(enter);
+            // Only a first-item miss pays for the size check. Small lists go
+            // straight to the original increment, without entering either
+            // cache helper or comparing the first item a second time.
+            result.Add(new CodeInstruction(OpCodes.Ldfld, Machines));
+            result.Add(new CodeInstruction(OpCodes.Callvirt, CountGetter));
+            result.Add(new CodeInstruction(OpCodes.Ldc_I4, StateMachineLookupCache.SmallListLimit));
+            result.Add(new CodeInstruction(OpCodes.Ble, shortLabels[continuation]));
+            result.Add(new CodeInstruction(OpCodes.Ldarg_0));
             result.Add(new CodeInstruction(OpCodes.Ldfld, Machines));
             result.Add(new CodeInstruction(OpCodes.Ldarg_1));
             result.Add(new CodeInstruction(OpCodes.Ldloca, answer));
@@ -101,12 +113,8 @@ namespace CycleTrim.Patches
             result.Add(new CodeInstruction(OpCodes.Brfalse, remainderLabels[continuation]));
             result.Add(new CodeInstruction(OpCodes.Ldloc, answer));
             result.Add(new CodeInstruction(OpCodes.Ret));
-            foreach (var instruction in source)
+            foreach (var copy in CopyLoop(source, remainderLabels))
             {
-                var copy = new CodeInstruction(instruction);
-                copy.labels.Clear();
-                foreach (var label in instruction.labels) copy.labels.Add(remainderLabels[label]);
-                if (copy.operand is Label target) copy.operand = remainderLabels[target];
                 if (copy.opcode != OpCodes.Ret)
                 {
                     result.Add(copy);
@@ -127,8 +135,30 @@ namespace CycleTrim.Patches
                 result.Add(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(StateMachineLookupCache), "Remember")));
                 result.Add(new CodeInstruction(OpCodes.Ret));
             }
+            result.AddRange(CopyLoop(source, shortLabels));
             StateMachineLookupCache.Enable();
+            Console.WriteLine("[CycleTrim] State-machine lookup cache installed.");
             return result;
+        }
+
+        private static Dictionary<Label, Label> RemapLabels(List<CodeInstruction> source, ILGenerator generator)
+        {
+            var labels = new Dictionary<Label, Label>();
+            foreach (var instruction in source)
+                foreach (var label in instruction.labels) labels.Add(label, generator.DefineLabel());
+            return labels;
+        }
+
+        private static IEnumerable<CodeInstruction> CopyLoop(List<CodeInstruction> source, Dictionary<Label, Label> labels)
+        {
+            foreach (var instruction in source)
+            {
+                var copy = new CodeInstruction(instruction);
+                copy.labels.Clear();
+                foreach (var label in instruction.labels) copy.labels.Add(labels[label]);
+                if (copy.operand is Label target) copy.operand = labels[target];
+                yield return copy;
+            }
         }
 
         private static bool TryGetFirstMiss(List<CodeInstruction> source, out int branch, out Label continuation)

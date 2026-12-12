@@ -25,6 +25,7 @@ namespace CycleTrim.Optimizations.Tests
             var lifecycle = new Harmony(LifecycleOwner);
             try
             {
+                LiquidSpeedUploadsReuseStorage();
                 DisabledSettingPreservesOriginal();
                 CompletionShapeRejectsUnsupportedBodies();
                 ForeignDependenciesPreventInstallation(foreign);
@@ -62,6 +63,24 @@ namespace CycleTrim.Optimizations.Tests
             }
             Console.WriteLine("PASS conduit visuals: " + assertions
                 + " assertions; real Harmony, every-frame draws/audio, invalidation and lifecycle failures");
+        }
+
+        private static void LiquidSpeedUploadsReuseStorage()
+        {
+            var a = new Material();
+            var b = new Material();
+            FlowVisualizerPatch.LiquidScrollSpeedBoost.Postfix(null);
+            FlowVisualizerPatch.LiquidScrollSpeedBoost.Postfix(a);
+            FlowVisualizerPatch.LiquidScrollSpeedBoost.Postfix(b);
+            Check(a.Speeds.SequenceEqual(new[] { .12f, .12f, .09f, .10f, .09f, .09f, .09f }),
+                "magma, metal, oil and default speeds include unrecognized texture slots");
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 4096; i++)
+                FlowVisualizerPatch.LiquidScrollSpeedBoost.Postfix(a);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Check(allocated == 0 && ReferenceEquals(a.Speeds, b.Speeds),
+                "steady-state shader updates reuse a single table without allocating");
+            Equal(4097, a.Uploads, "every original material update still receives the override");
         }
 
         private static void DisabledSettingPreservesOriginal()
@@ -310,6 +329,7 @@ namespace CycleTrim.Optimizations.Tests
                 { "mass values", value => value.VisualInfo.overlayMassScaleValues = new Vector2(0.2f, 2f) },
                 { "highlight cell", value => value.SetHighlightedCell(25) },
                 { "highlight colour", value => SetField(value, "highlightColour", new Color32(1, 2, 3, 4)) },
+                { "flow visualization mode", value => SetField(value, "isFlowVisualizationMode", true) },
                 { "layer", value => SetField(value, "layer", 3) },
                 { "flow identity", value => SetField(value, "flowManager", new ConduitFlow { Content = 77 }) },
                 { "style identity", value => SetField(value, "visInfo", new Game.ConduitVisInfo()) },

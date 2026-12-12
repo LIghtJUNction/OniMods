@@ -123,7 +123,29 @@ namespace CycleTrim.Fetch.Tests
 
             var collisions = Enumerable.Range(0, 96)
                 .Select(i => new Input(i, i, unchecked(i * 397), 96 - i)).ToArray();
-            CompareCase(collisions.Concat(collisions.Reverse()).ToArray(), "equal hash, distinct keys");
+            CompareCase(collisions.Concat(collisions.Reverse()).ToArray(), "legacy XOR hash collisions");
+            var overflow = Enumerable.Range(0, 96)
+                .Select(i => new Input(i, i, -i * 397, 96 - i)).ToArray();
+            CompareCase(overflow.Concat(overflow.Reverse()).ToArray(), "equal hash, distinct keys");
+            var highTags = Enumerable.Range(0, 256)
+                .Select(i => new Input(i, (i % 32) << 24, cost: 300 - i)).ToArray();
+            CompareCase(highTags, "same low tag bytes, improving winners");
+            var ordered = Enumerable.Range(0, 256).Select(i => new Input(i, i)).ToArray();
+            CompareCase(ordered, "ordered winners including overflow");
+            CompareCase(ordered.Concat(new[] { new Input(257, 255, priority: 6) }).ToArray(),
+                "only last group requires sorting by priority");
+            CompareCase(new[] { new Input(1, 7, cost: 1) }, "callback inserts same key with worse path",
+                (group, route, trace) => group.fetchables.Items[0].pickupable.OnEligibility = () =>
+                    group.finalPickups.Add(new FetchManager.Pickup { tagBitsHash = 7, masterPriority = 5, PathCost = 2 }));
+            CompareCase(new[] { new Input(1, 7) }, "callback inserts a long run of exact ties",
+                (group, route, trace) => group.fetchables.Items[0].pickupable.OnEligibility = () =>
+                {
+                    for (int i = 0; i < 32; i++)
+                        group.finalPickups.Add(new FetchManager.Pickup {
+                            tagBitsHash = 7, masterPriority = 5, PathCost = 10, freshness = 1000,
+                            pickupable = new Pickupable(i + 10, i, 10)
+                        });
+                });
             var full = Enumerable.Range(0, 128).Select(i => new Input(i, i, cost: 200 - i));
             var replacements = Enumerable.Range(0, 128).Select(i => new Input(128 + i, i, cost: 1));
             CompareCase(full.Concat(replacements).ToArray(), "replace winners in every direct slot and overflow");

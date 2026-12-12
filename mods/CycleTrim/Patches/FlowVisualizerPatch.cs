@@ -15,26 +15,30 @@ namespace CycleTrim.Patches
         [HarmonyPatch(typeof(LiquidShaderProperties), nameof(LiquidShaderProperties.ApplyToMaterial))]
         public static class LiquidScrollSpeedBoost
         {
+            // WaterCubes reapplies its material every LateUpdate. Unity copies
+            // these floats at upload, so every material can share one fixed table.
+            private static readonly float[] Speeds = CreateSpeeds();
+
+            private static float[] CreateSpeeds()
+            {
+                var speeds = new float[Enum.GetValues(typeof(Substance.SubstanceTexture)).Length];
+                for (int i = 0; i < speeds.Length; i++) speeds[i] = 0.09f;
+                Set(speeds, Substance.SubstanceTexture.Magma, 0.12f);
+                Set(speeds, Substance.SubstanceTexture.MoltenMetal, 0.12f);
+                Set(speeds, Substance.SubstanceTexture.Oil, 0.10f);
+                return speeds;
+            }
+
+            private static void Set(float[] speeds, Substance.SubstanceTexture texture, float value)
+            {
+                int index = (int)texture - 1;
+                if ((uint)index < (uint)speeds.Length) speeds[index] = value;
+            }
+
             [HarmonyPostfix]
             public static void Postfix(Material material)
             {
-                if (material == null) return;
-                int count = Enum.GetValues(typeof(Substance.SubstanceTexture)).Length;
-                float[] speeds = new float[count];
-                // 原版仅为 0.01~0.02，极为迟钝像静止一样；增强到 0.08~0.12 呈现流畅流动
-                for (int i = 0; i < count; i++)
-                {
-                    speeds[i] = 0.09f;
-                }
-                int magmaIdx = (int)(Substance.SubstanceTexture.Magma - 1);
-                int moltenIdx = (int)(Substance.SubstanceTexture.MoltenMetal - 1);
-                int oilIdx = (int)(Substance.SubstanceTexture.Oil - 1);
-                int pollutedIdx = (int)(Substance.SubstanceTexture.Polluted - 1);
-                if (magmaIdx >= 0 && magmaIdx < count) speeds[magmaIdx] = 0.12f;
-                if (moltenIdx >= 0 && moltenIdx < count) speeds[moltenIdx] = 0.12f;
-                if (oilIdx >= 0 && oilIdx < count) speeds[oilIdx] = 0.10f;
-                if (pollutedIdx >= 0 && pollutedIdx < count) speeds[pollutedIdx] = 0.09f;
-                material.SetFloatArray("_TextureScrollSpeeds", speeds);
+                if (material != null) material.SetFloatArray("_TextureScrollSpeeds", Speeds);
             }
         }
 

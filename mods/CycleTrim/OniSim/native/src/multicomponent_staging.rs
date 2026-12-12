@@ -121,6 +121,7 @@ fn pack_sparse_region(
     any_mixture
 }
 
+// The caller clears the full chunk before packing the first cell.
 fn pack_dense_gpu_cell(
     world: &PhysicsWorld,
     channels: &[usize],
@@ -130,7 +131,6 @@ fn pack_dense_gpu_cell(
     temperature: &mut f32,
     solid: &mut u32,
 ) -> bool {
-    mass.fill(0.0);
     *temperature = world.write.temperature[cell].max(1.0);
     let id0 = world.write.element[cell];
     let m0 = world.write.mass[cell];
@@ -409,6 +409,9 @@ impl GasStaging {
                     let _environment = environment.install();
                     let mut any = false;
                     let start_y = min_y + chunk * 8;
+                    // One contiguous clear per worker slice, including a partial final row group.
+                    // A later non-gas species can still invalidate a partly written cell.
+                    packed_mass.fill(0.0);
                     for (row_offset, ((row_mass, row_temp), row_solid)) in packed_mass
                         .chunks_mut(width * channels)
                         .zip(temperature.chunks_mut(width))

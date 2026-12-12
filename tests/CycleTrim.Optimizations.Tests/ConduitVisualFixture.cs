@@ -9,6 +9,7 @@ public sealed class ConduitFlowVisualizer
 {
     private ConduitFlow flowManager;
     private bool showContents;
+    private bool isFlowVisualizationMode = false;
     private double animTime;
     private int layer;
     private int highlightedCell = -1;
@@ -87,7 +88,7 @@ public sealed class ConduitFlowVisualizer
             throw new InvalidOperationException("synthetic build failed before drawing");
         var payload = unchecked(flowManager.Content + flowManager.SimulationVersion * 31
             + flowManager.TopologyVersion * 397 + highlightedCell + ThermalChanges
-            + (showContents ? 7 : 0) + highlightColour.r);
+            + (showContents ? 7 : 0) + (isFlowVisualizationMode ? 13 : 0) + highlightColour.r);
         for (var index = 0; index < WorkIterations; index++)
             payload = unchecked(payload * 1664525 + index + 1013904223);
         movingBallMesh.Mesh.Content = payload;
@@ -342,6 +343,14 @@ namespace UnityEngine
     public sealed class Material : Object
     {
         public double SpriteTime;
+        internal float[] Speeds;
+        internal int Uploads;
+        public void SetFloatArray(string name, float[] values)
+        {
+            if (name != "_TextureScrollSpeeds") throw new System.ArgumentException(name);
+            Speeds = values;
+            Uploads++;
+        }
     }
 
     public sealed partial class Texture2D : Object { }
@@ -421,5 +430,29 @@ namespace UnityEngine
             BeforeDraw = null;
             AfterDraw = null;
         }
+    }
+}
+
+public static class Substance
+{
+    public enum SubstanceTexture : byte { None, Magma, MoltenMetal, Polluted, Oil, Thick, Extra }
+}
+
+public sealed class LiquidShaderProperties
+{
+    public void ApplyToMaterial(UnityEngine.Material material) { }
+}
+
+public sealed class FlowOffsetRenderer : UnityEngine.Object
+{
+    public float OffsetSpeed, NoiseInfluence, PhaseMultiplier;
+    public void OnSpawn() { }
+}
+
+namespace UnityEngine
+{
+    public static partial class Mathf
+    {
+        public static float Max(float x, float y) => System.Math.Max(x, y);
     }
 }

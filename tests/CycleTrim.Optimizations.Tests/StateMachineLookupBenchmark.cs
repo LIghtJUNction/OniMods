@@ -96,7 +96,8 @@ namespace CycleTrim.Optimizations.Tests
             long returns = StateMachineLookupFixture.WorkProbe.NormalReturns;
             bool firstMatch = scenario.Match == 0 && scenario.Queries.Length == 1
                 && scenario.Queries[0] == typeof(StateMachineLookupFixture.Leaf);
-            long expectedProbes = firstMatch ? 0 : scenario.Iterations;
+            long baselineWalks = firstMatch ? 0 : scenario.Iterations;
+            long expectedProbes = scenario.Count <= StateMachineLookupCache.SmallListLimit ? 0 : baselineWalks;
             long expectedHits = firstMatch || scenario.Cold || scenario.Mutate || scenario.Count <= StateMachineLookupCache.SmallListLimit
                 ? 0 : scenario.Iterations;
             if (scenario.Queries.Length > StateMachineLookupCache.MaximumAnswers)
@@ -106,16 +107,17 @@ namespace CycleTrim.Optimizations.Tests
                 throw new InvalidOperationException("original-work accounting mismatch: " + scenario.Name
                     + "; requests=" + StateMachineLookupFixture.WorkProbe.Requests
                     + "; hits=" + hits + "; returns=" + returns + "; expectedHits=" + expectedHits);
+            long actualWalks = expectedProbes == 0 ? baselineWalks : returns;
             Console.WriteLine("BENCH state-machine-work " + JsonSerializer.Serialize(new
             {
                 scenario = scenario.Name, iterations = scenario.Iterations,
                 firstItemChecks = scenario.Iterations,
                 cacheProbes = StateMachineLookupFixture.WorkProbe.Requests,
-                cacheHits = hits, candidateRemainderWalks = returns,
-                baselineRemainderWalks = expectedProbes,
-                candidateComparisons = scenario.Iterations + returns * (scenario.Count - 1),
-                baselineComparisons = scenario.Iterations + expectedProbes * (scenario.Count - 1),
-                comparisonCounts = "derived from the validated fixture and measured remainder returns",
+                cacheHits = hits, candidateRemainderWalks = actualWalks,
+                baselineRemainderWalks = baselineWalks,
+                candidateComparisons = scenario.Iterations + actualWalks * (scenario.Count - 1),
+                baselineComparisons = scenario.Iterations + baselineWalks * (scenario.Count - 1),
+                comparisonCounts = "derived from the validated fixture, short-list bypass and measured remainder returns",
                 timed = false
             }));
         }

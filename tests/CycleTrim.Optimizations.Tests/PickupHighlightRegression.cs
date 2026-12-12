@@ -22,8 +22,8 @@ namespace CycleTrim.Optimizations.Tests
                 foreach (var reference in retained)
                     Check(!reference.IsAlive, "completed or failed hover does not retain pickup or controller");
             }
-            Check(WarmedAllocations(16) == WarmedAllocations(1024),
-                "warmed hover allocations do not grow with the number of pickupables");
+            Check(WarmedAllocations(16, false) == 0 && WarmedAllocations(1024, true) == 0,
+                "warmed list and game-style set hovers allocate zero bytes");
             Console.WriteLine("PASS pickup-highlight host regressions (production Prefix, synthetic objects)");
         }
 
@@ -65,7 +65,25 @@ namespace CycleTrim.Optimizations.Tests
             Check(header.VanillaCalls == 0 && Same(((KAnimControllerBase)items[1].Controller).HighlightColour,
                 header.highlightColour), "category header uses its own tag and colour");
             header.Hover(false);
-            inventory.Items[1] = null;
+
+            // A recycled row can change tag, colours and the entire background object.
+            row.Resource = new Tag(3);
+            row.HighlightColor = header.highlightColour;
+            row.Background = new HoverBackground();
+            row.BackgroundHoverColor = new Color(1f, 0f, 1f, 1f);
+            inventory.Items[3] = new HashSet<Pickupable>(items);
+            row.Hover(true);
+            Check(Same(row.Background.color, row.BackgroundHoverColor)
+                && Same(((KAnimControllerBase)items[0].Controller).HighlightColour, row.HighlightColor),
+                "set enumeration and live row fields");
+            row.Hover(false);
+            row.Background = null;
+            inventory.Items[3] = items.AsReadOnly();
+            row.Hover(true);
+            Check(Same(((KAnimControllerBase)items[1].Controller).HighlightColour, row.HighlightColor),
+                "custom collection and missing background");
+            row.Hover(false);
+            inventory.Items[3] = null;
             row.Hover(true);
             row.Hover(false);
             Check(row.VanillaCalls == 0, "missing inventory collection is an empty hover");
@@ -162,11 +180,12 @@ namespace CycleTrim.Optimizations.Tests
             return references;
         }
 
-        private static long WarmedAllocations(int count)
+        private static long WarmedAllocations(int count, bool useSet)
         {
             var inventory = Reset();
             var row = new ResourceEntry();
-            inventory.Items[1] = Items(count);
+            var items = Items(count);
+            inventory.Items[1] = useSet ? (ICollection<Pickupable>)new HashSet<Pickupable>(items) : items;
             for (int i = 0; i < 128; i++) { row.Hover(true); row.Hover(false); }
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 32; i++) { row.Hover(true); row.Hover(false); }

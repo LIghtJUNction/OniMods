@@ -46,11 +46,17 @@ namespace CycleTrim.Patches
                 return value is PickupKey other && Equals(other);
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public override int GetHashCode()
             {
                 unchecked
                 {
-                    return (tagBitsHash * 397) ^ masterPriority;
+                    // Direct slots use the low six bits. Mix in the high tag
+                    // bytes too, while keeping consecutive priorities distinct.
+                    uint tag = (uint)tagBitsHash;
+                    tag ^= tag >> 16;
+                    tag ^= tag >> 8;
+                    return (int)(tag * 397u) + masterPriority;
                 }
             }
         }
@@ -171,9 +177,7 @@ namespace CycleTrim.Patches
                     }
 
                     candidates.AppendTo(__instance.finalPickups);
-                    // Reentrant callbacks may already have published other results.
-                    if (__instance.finalPickups.Count > 1)
-                        __instance.finalPickups.Sort(FinalPickupOrder);
+                    SortIfNeeded(__instance.finalPickups);
                     return false;
                 }
                 finally
@@ -274,7 +278,7 @@ namespace CycleTrim.Patches
                     }
 
                     candidates.AppendTo(instance.finalPickups);
-                    instance.finalPickups.Sort(FinalPickupOrder);
+                    SortIfNeeded(instance.finalPickups);
                     return false;
                 }
                 finally
@@ -324,6 +328,24 @@ namespace CycleTrim.Patches
             }
 
             return false;
+        }
+
+        private static void SortIfNeeded(List<FetchManager.Pickup> result)
+        {
+            // Check the published list, including any earlier callback output.
+            // Keep Sort for callback ties, since List.Sort can permute equal items.
+            if (result.Count < 2) return;
+            var previous = result[0];
+            for (int i = 1; i < result.Count; i++)
+            {
+                var current = result[i];
+                if (CompareIncludingPriority(previous, current) >= 0)
+                {
+                    result.Sort(FinalPickupOrder);
+                    return;
+                }
+                previous = current;
+            }
         }
 
         private static int CompareIncludingPriority(

@@ -63,6 +63,7 @@ namespace CycleTrim.Optimizations.Tests
             {
                 OrderedResults();
                 FirstItemStaysOriginal();
+                ShortListsStayOriginal();
                 EveryListMutation();
                 CustomTypesAndExceptions();
                 CapacityStaysBounded();
@@ -151,6 +152,27 @@ namespace CycleTrim.Optimizations.Tests
             data.Machines[0] = null;
             EqualOutcome(data, typeof(StateMachineLookupFixture.Leaf), "a null first entry retains its direct failure");
             Equal(0L, StateMachineLookupFixture.WorkProbe.Requests, "a first-entry failure never enters TryGet");
+        }
+
+        private static void ShortListsStayOriginal()
+        {
+            int limit = StateMachineLookupCache.SmallListLimit;
+            var data = StateMachineLookupFixture.Controller(limit, limit - 1);
+            var type = typeof(StateMachineLookupFixture.Leaf);
+            var counting = new StateMachineLookupFixture.CountingType(type);
+            StateMachineLookupFixture.WorkProbe.Reset();
+            Same(data.Machines[limit - 1], data.GetSMI(type), "short late hit");
+            Same(null, data.GetSMI(typeof(StateMachineLookupFixture.Missing)), "short negative answer");
+            Same(data.Machines[limit - 1], data.GetSMI(counting), "short custom type");
+            Equal(limit, counting.Calls, "short walk compares the first item exactly once");
+            Equal(0L, StateMachineLookupFixture.WorkProbe.Requests, "short lists skip TryGet");
+            Equal(0L, StateMachineLookupFixture.WorkProbe.NormalReturns, "short lists skip Remember");
+            data.Machines.Add(new StateMachineLookupFixture.Filler());
+            AssertColdThenWarm(data, type, "growing across the short-list threshold enables caching");
+            data.Machines.RemoveAt(0);
+            StateMachineLookupFixture.WorkProbe.Reset();
+            Same(data.Machines[limit - 2], data.GetSMI(type), "shrinking rejects the cached index");
+            Equal(0L, StateMachineLookupFixture.WorkProbe.Requests, "shrinking returns to original walk");
         }
 
         private static void CustomTypesAndExceptions()

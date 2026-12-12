@@ -506,7 +506,7 @@ fn benchmark_gas_staging() {
 #[test]
 fn later_liquid_component_clears_partially_packed_gas() {
     for gpu_available in [false, true] {
-        let (mut world, elements, region) = fixture(8, 8, 2, "bands");
+        let (mut world, elements, region) = fixture(96, 67, 2, "bands");
         let cell = 4 * world.stride + 4;
         world.extra_mixtures.insert(cell, vec![(5, 0.2), (21, 1.0)]);
         let mut staging = GasStaging::default();
@@ -539,5 +539,28 @@ fn parallel_packing_matches_serial_species_order_and_every_tensor_bit() {
             same_floats(&serial.mass, &parallel.mass, "parallel mass");
             same_floats(&serial.temperature, &parallel.temperature, "parallel temperature");
         }
+    }
+}
+
+#[test]
+fn dense_chunks_overwrite_dirty_mass_through_partial_final_rows() {
+    const WIDTH: usize = 96;
+    const HEIGHT: usize = 67;
+    for extras in [false, true] {
+        let (mut world, elements, region) = fixture(WIDTH, HEIGHT, 16, "bands");
+        let last = HEIGHT * world.stride + WIDTH;
+        if extras {
+            world.extra_mixtures.insert(last, vec![(19, 0.25), (20, 0.125)]);
+        }
+        let mut reference = GasStaging::default();
+        let mut actual = GasStaging::default();
+        // Seed both unoccupied channels and blocked cells with stale data.
+        actual.mass.resize(WIDTH * HEIGHT * 18, f32::NAN);
+        reference.prepare(&mut world, &elements, region, false, 256).unwrap();
+        actual.prepare(&mut world, &elements, region, true, 256).unwrap();
+        assert_eq!(reference.local_elements, actual.local_elements);
+        assert_eq!(reference.solid, actual.solid);
+        same_floats(&reference.mass, &actual.mass, "reused mass");
+        same_floats(&reference.temperature, &actual.temperature, "reused temperature");
     }
 }

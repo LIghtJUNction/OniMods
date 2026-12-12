@@ -207,6 +207,8 @@ namespace CycleTrim.Fetch.Tests
                 .Select(i => new FetchRegression.Input(i, i % 32, cost: i % 127)).ToArray(), 800);
             yield return new Scenario("every-duplicate-replaces", Enumerable.Range(0, 4096)
                 .Select(i => new FetchRegression.Input(i, i % 32, cost: 4096 - i)).ToArray(), 800);
+            yield return new Scenario("shared-low-tag-bits", Enumerable.Range(0, 4096)
+                .Select(i => new FetchRegression.Input(i, (i % 32) << 24, cost: i % 127)).ToArray(), 800);
             yield return new Scenario("hash-collisions", Enumerable.Range(0, 512)
                 .Select(i => new FetchRegression.Input(i, i, i * 397)).ToArray(), 300);
             yield return new Scenario("eligibility-filtered", Enumerable.Range(0, 4096)

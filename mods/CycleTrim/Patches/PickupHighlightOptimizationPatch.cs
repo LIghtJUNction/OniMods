@@ -5,6 +5,7 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using CycleTrim.Core;
 using HarmonyLib;
+using Expr = System.Linq.Expressions.Expression;
 using UnityEngine;
 
 namespace CycleTrim.Patches
@@ -24,29 +25,51 @@ namespace CycleTrim.Patches
 
         private static readonly ConditionalWeakTable<Pickupable, ControllerReference> Controllers = new ConditionalWeakTable<Pickupable, ControllerReference>();
         private static readonly ConditionalWeakTable<object, HoverState> HoverStates = new ConditionalWeakTable<object, HoverState>();
-        private static readonly FieldInfo HeaderTag = AccessTools.Field(typeof(ResourceCategoryHeader), "ResourceCategoryTag");
-        private static readonly FieldInfo HeaderColour = AccessTools.Field(typeof(ResourceCategoryHeader), "highlightColour");
-        private static readonly FieldInfo EntryTag = AccessTools.Field(typeof(ResourceEntry), "Resource");
-        private static readonly FieldInfo EntryColour = AccessTools.Field(typeof(ResourceEntry), "HighlightColor");
-        private static readonly FieldInfo HeaderBackground = AccessTools.Field(typeof(ResourceCategoryHeader), "Background");
-        private static readonly FieldInfo EntryBackground = AccessTools.Field(typeof(ResourceEntry), "Background");
-        private static readonly FieldInfo HeaderBackgroundHover = AccessTools.Field(typeof(ResourceCategoryHeader), "BackgroundHoverColor");
-        private static readonly FieldInfo EntryBackgroundHover = AccessTools.Field(typeof(ResourceEntry), "BackgroundHoverColor");
-        private static readonly PropertyInfo HeaderBackgroundColor = GetBackgroundColorProperty(HeaderBackground);
-        private static readonly PropertyInfo EntryBackgroundColor = GetBackgroundColorProperty(EntryBackground);
-
-        private static PropertyInfo GetBackgroundColorProperty(FieldInfo field)
+        // Resolve private UI fields once. The delegates read the live row and
+        // its current Image on each event, without boxing Tag or Color.
+        private sealed class Panel
         {
-            return field == null ? null : AccessTools.Property(field.FieldType, "color");
+            internal readonly Func<object, Tag> ReadTag;
+            internal readonly Func<object, Color> ReadColour;
+            internal readonly System.Action<object, bool> Paint;
+
+            internal Panel(Type owner, string tag, string colour)
+            {
+                var instance = Expr.Parameter(typeof(object));
+                var row = Expr.Convert(instance, owner);
+                ReadTag = Expr.Lambda<Func<object, Tag>>(Expr.Field(row, tag), instance).Compile();
+                ReadColour = Expr.Lambda<Func<object, Color>>(Expr.Field(row, colour), instance).Compile();
+
+                var active = Expr.Parameter(typeof(bool));
+                var image = Expr.Field(row, "Background");
+                var setter = AccessTools.PropertySetter(image.Type, "color");
+                var tint = Expr.Condition(active, Expr.Field(row, "BackgroundHoverColor"), Expr.Default(typeof(Color)));
+                var paint = Expr.IfThen(Expr.ReferenceNotEqual(image, Expr.Constant(null, image.Type)),
+                    Expr.Call(image, setter, tint));
+                Paint = Expr.Lambda<System.Action<object, bool>>(paint, instance, active).Compile();
+            }
         }
+
+        private static Panel headerPanel, entryPanel;
 
         private static bool Prepare()
         {
-            return HeaderTag != null && HeaderColour != null && EntryTag != null && EntryColour != null
-                && HeaderBackground != null && EntryBackground != null
-                && HeaderBackgroundHover != null && EntryBackgroundHover != null
-                && AccessTools.DeclaredMethod(typeof(ResourceCategoryHeader), "Hover", new[] { typeof(bool) }) != null
-                && AccessTools.DeclaredMethod(typeof(ResourceEntry), "Hover", new[] { typeof(bool) }) != null;
+            if (AccessTools.DeclaredMethod(typeof(ResourceCategoryHeader), "Hover", new[] { typeof(bool) }) == null
+                || AccessTools.DeclaredMethod(typeof(ResourceEntry), "Hover", new[] { typeof(bool) }) == null)
+                return false;
+            try
+            {
+                if (headerPanel == null)
+                    headerPanel = new Panel(typeof(ResourceCategoryHeader), "ResourceCategoryTag", "highlightColour");
+                if (entryPanel == null)
+                    entryPanel = new Panel(typeof(ResourceEntry), "Resource", "HighlightColor");
+                return true;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("[CycleTrim] Resource hover accessors unavailable: " + error.Message);
+                return false;
+            }
         }
 
         private static IEnumerable<MethodBase> TargetMethods()
@@ -92,31 +115,15 @@ namespace CycleTrim.Patches
                 return true;
             }
 
-            bool header = __instance is ResourceCategoryHeader;
-            FieldInfo tagField = header ? HeaderTag : EntryTag;
-            FieldInfo colourField = header ? HeaderColour : EntryColour;
-            FieldInfo backgroundField = header ? HeaderBackground : EntryBackground;
-            FieldInfo backgroundHoverField = header ? HeaderBackgroundHover : EntryBackgroundHover;
-            PropertyInfo backgroundColorProperty = header ? HeaderBackgroundColor : EntryBackgroundColor;
-            if (tagField == null || colourField == null || backgroundField == null
-                || backgroundHoverField == null || backgroundColorProperty == null)
-                return true;
-
-            var background = backgroundField.GetValue(__instance);
-            if (background != null)
-                backgroundColorProperty.SetValue(background, is_hovering
-                    ? (Color)backgroundHoverField.GetValue(__instance)
-                    : new Color(0f, 0f, 0f, 0f), null);
-
+            var panel = __instance is ResourceCategoryHeader ? headerPanel : entryPanel;
+            panel.Paint(__instance, is_hovering);
             if (!is_hovering) return false;
 
-            var tag = (Tag)tagField.GetValue(__instance);
-            var colour = (Color)colourField.GetValue(__instance);
             var context = ThreadLocalObjectPool<VisitContext>.Rent();
             try
             {
-                context.Tag = tag;
-                context.Colour = colour;
+                context.Tag = panel.ReadTag(__instance);
+                context.Colour = panel.ReadColour(__instance);
                 try
                 {
                     // Preserve vanilla's all-world semantics: the resource panel
@@ -124,18 +131,20 @@ namespace CycleTrim.Patches
                     // is panned later. Cache component resolution, not visibility.
                     ICollection<Pickupable> pickupables =
                         ClusterManager.Instance.activeWorld.worldInventory.GetPickupables(context.Tag);
-                    if (pickupables != null)
+                    // U60 returns HashSet. Keep struct enumerators unboxed,
+                    // but respect custom collections and reimplemented interfaces.
+                    var type = pickupables?.GetType();
+                    if (type == typeof(HashSet<Pickupable>))
                     {
-                        foreach (Pickupable pickupable in pickupables)
-                        {
-                            if (pickupable == null)
-                                continue;
-                            var controller = GetController(pickupable);
-                            if (controller == null || !context.Seen.Add(controller))
-                                continue;
-                            controller.HighlightColour = context.Colour;
-                            context.Highlighted.Add(controller);
-                        }
+                        foreach (var pickup in (HashSet<Pickupable>)pickupables) Highlight(pickup, context);
+                    }
+                    else if (type == typeof(List<Pickupable>))
+                    {
+                        foreach (var pickup in (List<Pickupable>)pickupables) Highlight(pickup, context);
+                    }
+                    else if (pickupables != null)
+                    {
+                        foreach (var pickup in pickupables) Highlight(pickup, context);
                     }
                 }
                 catch (Exception error)
@@ -165,6 +174,15 @@ namespace CycleTrim.Patches
                 context.Highlighted.Clear();
                 ThreadLocalObjectPool<VisitContext>.Return(context);
             }
+        }
+
+        private static void Highlight(Pickupable pickup, VisitContext context)
+        {
+            if (pickup == null) return;
+            var controller = GetController(pickup);
+            if (controller == null || !context.Seen.Add(controller)) return;
+            controller.HighlightColour = context.Colour;
+            context.Highlighted.Add(controller);
         }
 
         private static KAnimControllerBase GetController(Pickupable pickupable)
