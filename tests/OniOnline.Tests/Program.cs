@@ -93,6 +93,8 @@ internal static class Program
             { ObservationAdmissionTests.Run(Check); Console.WriteLine("PASS " + assertions + " observation admission assertions"); return 0; }
             if (args.Length == 1 && args[0] == "--colony-entry-flow")
             { ColonyEntryFlowTests.Run(Check); Console.WriteLine("PASS " + assertions + " colony entry flow assertions"); return 0; }
+            if (args.Length == 1 && args[0] == "--oxygen-relay")
+            { OxygenRelayTests.Run(Check); return 0; }
             if (args.Length == 1 && args[0] == "--tcp-worker-budget") return TcpWorkerBudgetTests.Run();
             if (args.Length == 1 && args[0] == "--loaded-colony-start")
             { LoadedColonyRoomStartTests.Run(Check); Console.WriteLine("PASS " + assertions + " loaded-colony start assertions"); return 0; }
@@ -112,6 +114,7 @@ internal static class Program
             { SteamRoomDirectoryTests.Run(Check); Console.WriteLine("PASS " + assertions + " Steam directory assertions"); return 0; }
             if (args.Length == 1 && args[0] == "--readonly-latency")
             { ReadOnlyLatencyTests.Run(Check); Console.WriteLine("PASS " + assertions + " read-only high-latency assertions"); return 0; }
+            if (args.Length > 0 && (args[0] == "--relay-host" || args[0] == "--relay-guest")) return RelayFixture.Run(args);
             if (args.Length > 0 && args[0] == "--peer") return PeerProcess(args);
             if (args.Length > 0 && args[0] == "--native-interest-peer") return NativeInterestPeer.Run(args);
             if (args.Length > 0 && args[0] == "--native-work-peer") return NativeRemoteWorkPeer.Run(args);
@@ -171,6 +174,7 @@ internal static class Program
             ObservationAdmissionTests.Run(Check);
             ColonyEntryFlowTests.Run(Check);
             ProtocolTests();
+            OxygenRelayTests.Run(Check);
             ChatAndStart();
             LoadedColonyRoomStartTests.Run(Check);
             LocalStarMapCatalogTests.Run(Check);

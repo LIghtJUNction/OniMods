@@ -134,7 +134,7 @@ namespace OniOnline.Multiplayer
             if (failures.Count > 0) return;
 
             Vector2I offset;
-            Vector2I required = BestFit.GetGridOffset(worlds, new Vector2I(report.RequestedWidth, report.RequestedHeight), out offset);
+            Vector2I required = BestFit.GetGridOffset(worlds, manager.PendingRocketInteriorDestructions, new Vector2I(report.RequestedWidth, report.RequestedHeight), out offset);
             report.CandidateX = offset.x; report.CandidateY = offset.y;
             report.FitsNativeGrid = required.x <= report.GridWidth && required.y <= report.GridHeight &&
                 Fits(offset.x, offset.y, report.RequestedWidth, report.RequestedHeight, report.GridWidth, report.GridHeight);

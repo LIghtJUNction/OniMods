@@ -2523,3 +2523,93 @@ msgstr "Host did not complete the handshake; check both games and the network"
 msgctxt "STRINGS.ONIONLINE.ERROR.PEER_TIMEOUT"
 msgid "Host stopped responding; attempting to restore the connection"
 msgstr "Host stopped responding; attempting to restore the connection"
+
+#. STRINGS.ONIONLINE.RELAY.START
+msgctxt "STRINGS.ONIONLINE.RELAY.START"
+msgid "Oxygen relay"
+msgstr "Oxygen relay"
+
+#. STRINGS.ONIONLINE.RELAY.ACCEPT
+msgctxt "STRINGS.ONIONLINE.RELAY.ACCEPT"
+msgid "Join"
+msgstr "Join"
+
+#. STRINGS.ONIONLINE.RELAY.CANCEL
+msgctxt "STRINGS.ONIONLINE.RELAY.CANCEL"
+msgid "Exit"
+msgstr "Exit"
+
+#. STRINGS.ONIONLINE.RELAY.SHARE
+msgctxt "STRINGS.ONIONLINE.RELAY.SHARE"
+msgid "Send rates"
+msgstr "Send rates"
+
+#. STRINGS.ONIONLINE.RELAY.RULES
+msgctxt "STRINGS.ONIONLINE.RELAY.RULES"
+msgid "Open one valve each to match the target."
+msgstr "Open one valve each to match the target."
+
+#. STRINGS.ONIONLINE.RELAY.WAITING
+msgctxt "STRINGS.ONIONLINE.RELAY.WAITING"
+msgid "Oxygen relay · Waiting for a partner"
+msgstr "Oxygen relay · Waiting for a partner"
+
+#. STRINGS.ONIONLINE.RELAY.INVITE
+msgctxt "STRINGS.ONIONLINE.RELAY.INVITE"
+msgid "Oxygen relay · Match flow in pairs."
+msgstr "Oxygen relay · Match flow in pairs."
+
+#. STRINGS.ONIONLINE.RELAY.WON
+msgctxt "STRINGS.ONIONLINE.RELAY.WON"
+msgid "Oxygen restored to all five chambers!"
+msgstr "Oxygen restored to all five chambers!"
+
+#. STRINGS.ONIONLINE.RELAY.LOST
+msgctxt "STRINGS.ONIONLINE.RELAY.LOST"
+msgid "Three misses. Oxygen reserve empty."
+msgstr "Three misses. Oxygen reserve empty."
+
+#. STRINGS.ONIONLINE.RELAY.PROGRESS
+msgctxt "STRINGS.ONIONLINE.RELAY.PROGRESS"
+msgid "Bay {0}/5 · Lives {1} · Target {2} g/s"
+msgstr "Bay {0}/5 · Lives {1} · Target {2} g/s"
+
+#. STRINGS.ONIONLINE.RELAY.PENDING
+msgctxt "STRINGS.ONIONLINE.RELAY.PENDING"
+msgid "Waiting for host confirmation"
+msgstr "Waiting for host confirmation"
+
+#. STRINGS.ONIONLINE.RELAY.PAUSED
+msgctxt "STRINGS.ONIONLINE.RELAY.PAUSED"
+msgid "Reconnecting · Progress held"
+msgstr "Reconnecting · Progress held"
+
+#. STRINGS.ONIONLINE.RELAY.WATCHING
+msgctxt "STRINGS.ONIONLINE.RELAY.WATCHING"
+msgid "Spectating"
+msgstr "Spectating"
+
+#. STRINGS.ONIONLINE.RELAY.HINT
+msgctxt "STRINGS.ONIONLINE.RELAY.HINT"
+msgid "You go second. Send your rates."
+msgstr "You go second. Send your rates."
+
+#. STRINGS.ONIONLINE.RELAY.PARTNER
+msgctxt "STRINGS.ONIONLINE.RELAY.PARTNER"
+msgid "Waiting for your partner"
+msgstr "Waiting for your partner"
+
+#. STRINGS.ONIONLINE.RELAY.FIRST
+msgctxt "STRINGS.ONIONLINE.RELAY.FIRST"
+msgid "Go first. Check their rates before picking."
+msgstr "Go first. Check their rates before picking."
+
+#. STRINGS.ONIONLINE.RELAY.COMPLETE
+msgctxt "STRINGS.ONIONLINE.RELAY.COMPLETE"
+msgid "Partner set {0} g/s. Add the difference."
+msgstr "Partner set {0} g/s. Add the difference."
+
+#. STRINGS.ONIONLINE.RELAY.OPTIONS
+msgctxt "STRINGS.ONIONLINE.RELAY.OPTIONS"
+msgid "Go first · Partner"
+msgstr "Go first · Partner"

@@ -30,6 +30,16 @@ internal static class NativeModContentDigestTests
             string baseline = Digest(left, check);
             check(baseline.Length == 64 && baseline.All(c => c >= '0' && c <= '9' || c >= 'a' && c <= 'f'), "digest is lower-case SHA-256");
             check(baseline == Digest(right, check), "root paths, enumeration order and timestamps do not affect package identity");
+            Write(left, "archived_versions/previous/mod_info.yaml", "version: 1");
+            Write(left, "archived_versions/previous/Engine.dll", "inactive");
+            check(baseline == Digest(left, check), "KMod ignores inactive archives outside the selected content");
+            string previous = Path.Combine(left, "archived_versions/previous");
+            string archived = Digest(previous, check);
+            Write(previous, "Engine.dll", "changed");
+            check(archived != Digest(previous, check), "an archive selected as ContentPath is still verified");
+            Write(left, "LauncherMetadata.json", "{}");
+            check(baseline != Digest(left, check), "public launcher metadata contributes to package identity");
+            File.Delete(Path.Combine(left, "LauncherMetadata.json"));
             Write(right, "assets/ui.png", "texture-v2");
             check(baseline != Digest(right, check), "changed packaged image changes digest");
             Write(right, "assets/ui.png", "texture-v1");

@@ -12,6 +12,7 @@ namespace OniOnline.UI
     public sealed class OnlineWindow : OnlineOverlayScreen
     {
         private OnlineRuntime runtime;
+        private OxygenRelayPanel relay;
         private TextMeshProUGUI status;
         private TextMeshProUGUI connection;
         private TextMeshProUGUI roomTitle;
@@ -373,6 +374,7 @@ namespace OniOnline.UI
             chatCount = OnlineWidgets.Label(chatHeading, "", 16);
             OnlineWidgets.Size(chatCount.gameObject, 100, 40); chatCount.alignment = TextAlignmentOptions.MidlineRight;
             chatCount.color = OnlineWidgets.MutedColor;
+            relay = new OxygenRelayPanel(right, runtime);
             chatScroll = OnlineWidgets.Scroll(right, 330, out chatBody);
             chatScroll.name = "ChatTranscript";
             var chatSize = chatScroll.GetComponent<LayoutElement>();
@@ -494,6 +496,7 @@ namespace OniOnline.UI
         private void Refresh()
         {
             revision = runtime.Revision;
+            relay.Refresh();
             var session = runtime.Session;
             if (moderationView != null && (session == null || !session.IsHost || !session.Joined ||
                 (moderationTarget != null && !session.Players.Any(p => p.Id == moderationTarget)))) CloseModeration();
@@ -501,7 +504,10 @@ namespace OniOnline.UI
             bool showClock = session != null && session.Started && Game.Instance != null && Game.Instance.baseAlreadyCreated && multiplayer != null;
             clockBar.gameObject.SetActive(showClock);
             string detail = runtime.ErrorDetail ?? session?.LastErrorDetail;
-            string observationError = runtime.WorldObservationUnavailableReason;
+            bool worlds = session != null ? multiplayer != null :
+                Sdk.GameplayFramework.UsesWorlds(Sdk.GameplayFramework.SelectedCapabilities);
+            worldsButton.gameObject.SetActive(worlds);
+            string observationError = worlds ? runtime.WorldObservationUnavailableReason : null;
             worldsButton.interactable = observationError == null;
             worldsUnavailable.text = OnlineText.ConnectionError(observationError);
             worldsUnavailable.gameObject.SetActive(observationError != null);
@@ -538,9 +544,10 @@ namespace OniOnline.UI
             OnlineWidgets.Tint(enabledButton, runtime.Enabled ? new Color(0.30f, 0.43f, 0.34f) : OnlineWidgets.ButtonColor);
             OnlineWidgets.Tint(lan, !runtime.UseSteam ? OnlineWidgets.AccentColor : OnlineWidgets.ButtonColor);
             OnlineWidgets.Tint(steam, runtime.UseSteam ? OnlineWidgets.AccentColor : OnlineWidgets.ButtonColor);
+            start.gameObject.SetActive(Game.Instance == null);
             start.interactable = session != null && session.Joined && (session.IsHost || session.Started) && Game.Instance == null;
             start.GetComponentInChildren<TextMeshProUGUI>().text = T(session != null && session.Started ? "ui.enter_game" : "ui.start_game");
-            waiting.gameObject.SetActive(session != null && !session.IsHost && !session.Started);
+            waiting.gameObject.SetActive(Game.Instance == null && session != null && !session.IsHost && !session.Started && runtime.Relay?.Playing != true);
             leave.interactable = session != null || runtime.Busy;
             roomTitle.text = session?.RoomName ?? "";
             RefreshRooms();
@@ -607,14 +614,15 @@ namespace OniOnline.UI
                 OnlineWidgets.Stretch(number.rectTransform);
                 number.alignment = TextAlignmentOptions.Center;
                 number.color = OnlineWidgets.PlayerColor(players[i].Number);
-                var identity = OnlineWidgets.Column(row, "PlayerIdentity", 0, 0);
-                OnlineWidgets.Size(identity.gameObject, -1, 42, 1);
-                var label = Caption(identity, players[i].Name, 17, 23);
+                var label = OnlineWidgets.Label(row, players[i].Name, 17);
+                OnlineWidgets.Size(label.gameObject, -1, 36, 1);
                 Ellipsis(label);
                 string playerStatus = !players[i].Connected ? T("ui.player_offline") :
                     i == 0 ? T("ui.host") : T("ui.connected");
                 if (session != null && players[i].Id == session.LocalPlayerId) playerStatus += " · " + T("ui.you");
-                var state = Caption(identity, playerStatus, 13, 19);
+                var state = OnlineWidgets.Label(row, playerStatus, 13);
+                OnlineWidgets.Size(state.gameObject, 76, 36);
+                state.alignment = TextAlignmentOptions.MidlineRight;
                 state.color = !players[i].Connected ? OnlineWidgets.MutedColor : OnlineWidgets.PlayerColor(players[i].Number);
                 Ellipsis(state);
                 if (!players[i].Connected) label.color = OnlineWidgets.MutedColor;

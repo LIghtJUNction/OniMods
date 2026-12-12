@@ -504,3 +504,21 @@ error.network_unreachable,无法访问主机网络；请检查网络或 VPN,無�
 error.network_blocked,系统阻止了连接；请检查防火墙权限,系統封鎖了連線；請檢查防火牆權限,The system blocked the connection; check firewall permissions
 error.handshake_timeout,主机未完成握手；请检查双方模组与网络状态,主機未完成交握；請檢查雙方模組與網路狀態,Host did not complete the handshake; check both games and the network
 error.peer_timeout,主机已停止响应；正在尝试恢复连接,主機已停止回應；正在嘗試恢復連線,Host stopped responding; attempting to restore the connection
+relay.start,氧气接力,氧氣接力,Oxygen relay
+relay.accept,接力,接力,Join
+relay.cancel,退出,退出,Exit
+relay.share,报流量,報流量,Send rates
+relay.rules,双人各开一阀，合计达到目标流量。,雙人各開一閥，合計達到目標流量。,Open one valve each to match the target.
+relay.waiting,氧气接力 · 等待一名队友,氧氣接力 · 等待一名隊友,Oxygen relay · Waiting for a partner
+relay.invite,房主邀请你玩氧气接力，双人配平流量。,房主邀請你玩氧氣接力，雙人配平流量。,Oxygen relay · Match flow in pairs.
+relay.won,供氧恢复！五个舱室全部接通。,供氧恢復！五個艙室全部接通。,Oxygen restored to all five chambers!
+relay.lost,三次配平失败，备用氧气耗尽。,三次配平失敗，備用氧氣耗盡。,Three misses. Oxygen reserve empty.
+relay.progress,舱室 {0}/5 · 余氧 {1} · 目标 {2} g/s,艙室 {0}/5 · 餘氧 {1} · 目標 {2} g/s,Bay {0}/5 · Lives {1} · Target {2} g/s
+relay.pending,已操作，等待房主确认,已操作，等待房主確認,Waiting for host confirmation
+relay.paused,队友重连中，进度已保留,隊友重連中，進度已保留,Reconnecting · Progress held
+relay.watching,旁观中,旁觀中,Spectating
+relay.hint,你后开，先报出三个阀门的流量。,你後開，先報出三個閥門的流量。,You go second. Send your rates.
+relay.partner,等待队友开阀,等待隊友開閥,Waiting for your partner
+relay.first,你先开，等队友报流量再选。,你先開，等隊友報流量再選。,Go first. Check their rates before picking.
+relay.complete,队友已开 {0} g/s，选择差额。,隊友已開 {0} g/s，選擇差額。,Partner set {0} g/s. Add the difference.
+relay.options,你先开 · 队友可选,你先開 · 隊友可選,Go first · Partner

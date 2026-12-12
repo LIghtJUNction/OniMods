@@ -51,8 +51,14 @@ the SDK does not invent a remote download URL.
 
 `ModManifestCodec.Encode/Decode` is a deterministic, versioned, bounded binary
 format. It rejects duplicate IDs, future wire versions, malformed UTF-8,
-truncation, and trailing data. Its whole-manifest limit is 256 KiB; room admission
-must use its bounded fragmentation service rather than one application packet.
+truncation, and trailing data. A manifest can occupy up to 256 KiB. Room admission
+sends it in bounded pages.
+
+When both profiles advertise `onionline.mod-fingerprint.v1`, each offer carries
+the SHA-256 of the complete canonical manifest. Identical digests skip the pages.
+If either endpoint lacks the capability or the digests differ, both send their
+inventories. In both paths each peer must confirm the manifest pair using the
+current connection nonces. Protocol 11 and the admission roster rules are unchanged.
 
 A matching manifest is only the first step. On a guest, `LocalReady` becomes
 true when a complete admission roster for this connection includes both the host

@@ -35,6 +35,7 @@
 | `onionline.gameplay.v1` | Core (默认) | 认证玩法自定义二进制消息收发 | `IGameplayRules`, `GameplaySession` |
 | `onionline.planet-presence.v1` | Core (默认) | 星球存在感及基础席位映射 | `PlanetClaim` |
 | `onionline.mod-sync.v1` | 适配器声明 | 入场模组清单比对与受控内容哈希对齐 | `ModSyncSession`, `ModSyncDeclarations` |
+| `onionline.mod-fingerprint.v1` | 适配器选配 | 双方完整清单摘要相同时省略分页，仍核对本次连接的双向确认和准入名单 | `ModSyncSession` |
 | `onionline.shared-simulation.v1` | 玩法选配 | 权威快照、分块校验和共用模拟准入 | `SnapshotAdmission`, `ContentDigestBoard` |
 | `onionline.strict-admission.v1` | 玩法选配 | 游戏构建号、DLC 及所有模组版本严格对齐 | `StrictAdmission` |
 | `onionline.presence.v1` | 玩法选配 | 光标、地块标记、工具拖选预览、地图信号 | `PresenceBoard`, `ToolDragPresence`, `PlayerPing` |

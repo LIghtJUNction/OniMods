@@ -166,6 +166,9 @@ namespace OniOnline.Runtime
                     string leaf = Path.GetFileName(path);
                     if ((attributes & FileAttributes.Directory) != 0)
                     {
+                        // KMod.Mod.ContentPath already selects the active build, including
+                        // when that build lives inside archived_versions/<build>.
+                        if (directory.Value == 0 && leaf == "archived_versions") continue;
                         if (leaf.StartsWith(".", StringComparison.Ordinal) || PrivateDirectories.Contains(leaf)) continue;
                         if (directory.Value + 1 > MaxDepth) throw new ContentFailure("content_depth_budget");
                         pending.Push(new KeyValuePair<string, int>(path, directory.Value + 1));
@@ -230,7 +233,9 @@ namespace OniOnline.Runtime
                 if (name.IndexOf('/') >= 0) throw new ContentFailure("content_data_unclassified");
                 return false;
             }
-            if (name.IndexOf('/') < 0 && (leaf.Equals("mod.yaml", StringComparison.OrdinalIgnoreCase) || leaf.Equals("mod_info.yaml", StringComparison.OrdinalIgnoreCase))) return true;
+            if (name.IndexOf('/') < 0 && (leaf.Equals("mod.yaml", StringComparison.OrdinalIgnoreCase) ||
+                leaf.Equals("mod_info.yaml", StringComparison.OrdinalIgnoreCase) ||
+                leaf.Equals("LauncherMetadata.json", StringComparison.OrdinalIgnoreCase))) return true;
             int slash = name.IndexOf('/');
             if (slash > 0 && DataRoots.Contains(name.Substring(0, slash))) return true;
             throw new ContentFailure("content_data_unclassified");

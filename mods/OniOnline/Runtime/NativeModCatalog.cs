@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using OniOnline.Sdk;
 
 namespace OniOnline.Runtime
@@ -66,12 +67,63 @@ namespace OniOnline.Runtime
         internal NativeModCatalogSnapshot CaptureLoadedSnapshot()
         {
             if (captured) throw new InvalidOperationException("loaded_mod_snapshot_already_captured");
-            var snapshot = Capture(true, null);
+            return Remember(Capture(true, null));
+        }
+
+        private NativeModCatalogSnapshot Remember(NativeModCatalogSnapshot snapshot)
+        {
             if (!snapshot.IsComplete) return snapshot;
             foreach (var entry in snapshot.InstalledManifest.Entries)
                 if (entry.Enabled) loaded.Add(entry.Id, entry);
             captured = true;
             return snapshot;
+        }
+
+        // Capture KMod state on Unity's thread, then hash detached records off-thread.
+        // Validate the loader epoch again on Unity's thread before accepting any result.
+        internal sealed class PendingScan
+        {
+            private readonly NativeModCatalog owner;
+            private readonly bool initial;
+            private readonly long epoch;
+            private readonly Task<NativeModCatalogSnapshot> work;
+
+            internal PendingScan(NativeModCatalog owner)
+            {
+                this.owner = owner;
+                initial = !owner.captured;
+                try
+                {
+                    if (!owner.loaderIdle())
+                    {
+                        work = Task.FromResult(Failure("native_mod_loader_busy"));
+                        return;
+                    }
+                    epoch = owner.loaderEpoch();
+                    var records = owner.source().Take(ModManifest.MaximumEntries + 1).ToArray();
+                    var files = new NativeModCatalog(() => records, () => 0, () => true);
+                    foreach (var pair in owner.loaded) files.loaded.Add(pair.Key, pair.Value);
+                    work = Task.Run(() => {
+                        try { return files.Capture(initial, null); }
+                        catch (Exception) { return Failure("native_mod_catalog_failed"); }
+                    });
+                }
+                catch (Exception) { work = Task.FromResult(Failure("native_mod_catalog_failed")); }
+            }
+
+            internal NativeModCatalogSnapshot Poll()
+            {
+                if (!work.IsCompleted) return null;
+                var result = work.GetAwaiter().GetResult();
+                if (!result.IsComplete) return result;
+                try
+                {
+                    if (owner.captured == initial || !owner.loaderIdle() || owner.loaderEpoch() != epoch)
+                        return Failure("native_mod_catalog_changed");
+                    return initial ? owner.Remember(result) : result;
+                }
+                catch (Exception) { return Failure("native_mod_catalog_failed"); }
+            }
         }
 
         internal NativeModCatalogSnapshot CaptureInstalled(ModManifest desired = null)

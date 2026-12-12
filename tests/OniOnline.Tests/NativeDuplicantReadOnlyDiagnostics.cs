@@ -214,7 +214,7 @@ namespace OniOnline
                 }).ToArray();
             });
             Run(frame.Errors, "navigation.raw", () => {
-                if (nav.targetOffsets != null && nav.targetOffsets.Length > MaxOffsets) throw new InvalidDataException();
+                if (nav.targetOffsets != null && nav.targetOffsets.Count > MaxOffsets) throw new InvalidDataException();
                 if (nav.path.nodes != null && nav.path.nodes.Count > MaxPath) throw new InvalidDataException();
                 var driver = nav.transitionDriver;
                 if (driver == null || driver.GetType() != typeof(TransitionDriver)) throw new InvalidDataException();

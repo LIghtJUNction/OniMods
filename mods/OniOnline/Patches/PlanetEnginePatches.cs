@@ -29,11 +29,11 @@ namespace OniOnline.Patches
             __instance.Subscribe((int)GameHashes.RefreshUserMenu, _ =>
             {
                 var runtime = OnlineRuntime.Instance;
-                if (runtime == null || Game.Instance == null || Game.Instance.userMenu == null ||
-                    !GameplayFramework.UsesWorlds(GameplayFramework.SelectedCapabilities)) return;
+                if (runtime == null || Game.Instance == null || Game.Instance.userMenu == null) return;
                 Game.Instance.userMenu.AddButton(__instance.gameObject,
                     new KIconButtonMenu.ButtonInfo("action_research", OnlineText.Get("ui.room_settings"),
-                        runtime.ShowWindow), 29);
+                        runtime.OpenLobby), 29);
+                if (!GameplayFramework.UsesWorlds(GameplayFramework.SelectedCapabilities)) return;
                 Game.Instance.userMenu.AddButton(__instance.gameObject,
                     new KIconButtonMenu.ButtonInfo("action_research", OnlineText.Get("engine.title"),
                         () => runtime.OpenStarMap(true), tooltipText: OnlineText.Get("engine.tooltip")), 30);

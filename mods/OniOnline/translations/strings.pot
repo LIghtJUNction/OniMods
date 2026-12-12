@@ -2521,3 +2521,93 @@ msgstr ""
 msgctxt "STRINGS.ONIONLINE.ERROR.PEER_TIMEOUT"
 msgid "Host stopped responding; attempting to restore the connection"
 msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.START
+msgctxt "STRINGS.ONIONLINE.RELAY.START"
+msgid "Oxygen relay"
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.ACCEPT
+msgctxt "STRINGS.ONIONLINE.RELAY.ACCEPT"
+msgid "Join"
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.CANCEL
+msgctxt "STRINGS.ONIONLINE.RELAY.CANCEL"
+msgid "Exit"
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.SHARE
+msgctxt "STRINGS.ONIONLINE.RELAY.SHARE"
+msgid "Send rates"
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.RULES
+msgctxt "STRINGS.ONIONLINE.RELAY.RULES"
+msgid "Open one valve each to match the target."
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.WAITING
+msgctxt "STRINGS.ONIONLINE.RELAY.WAITING"
+msgid "Oxygen relay · Waiting for a partner"
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.INVITE
+msgctxt "STRINGS.ONIONLINE.RELAY.INVITE"
+msgid "Oxygen relay · Match flow in pairs."
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.WON
+msgctxt "STRINGS.ONIONLINE.RELAY.WON"
+msgid "Oxygen restored to all five chambers!"
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.LOST
+msgctxt "STRINGS.ONIONLINE.RELAY.LOST"
+msgid "Three misses. Oxygen reserve empty."
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.PROGRESS
+msgctxt "STRINGS.ONIONLINE.RELAY.PROGRESS"
+msgid "Bay {0}/5 · Lives {1} · Target {2} g/s"
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.PENDING
+msgctxt "STRINGS.ONIONLINE.RELAY.PENDING"
+msgid "Waiting for host confirmation"
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.PAUSED
+msgctxt "STRINGS.ONIONLINE.RELAY.PAUSED"
+msgid "Reconnecting · Progress held"
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.WATCHING
+msgctxt "STRINGS.ONIONLINE.RELAY.WATCHING"
+msgid "Spectating"
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.HINT
+msgctxt "STRINGS.ONIONLINE.RELAY.HINT"
+msgid "You go second. Send your rates."
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.PARTNER
+msgctxt "STRINGS.ONIONLINE.RELAY.PARTNER"
+msgid "Waiting for your partner"
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.FIRST
+msgctxt "STRINGS.ONIONLINE.RELAY.FIRST"
+msgid "Go first. Check their rates before picking."
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.COMPLETE
+msgctxt "STRINGS.ONIONLINE.RELAY.COMPLETE"
+msgid "Partner set {0} g/s. Add the difference."
+msgstr ""
+
+#. STRINGS.ONIONLINE.RELAY.OPTIONS
+msgctxt "STRINGS.ONIONLINE.RELAY.OPTIONS"
+msgid "Go first · Partner"
+msgstr ""

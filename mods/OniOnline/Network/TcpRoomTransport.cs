@@ -26,18 +26,21 @@ namespace OniOnline.Network
             internal readonly Queue<byte[]> Outbox = new Queue<byte[]>();
             internal readonly Queue<RealtimeFrame> RealtimeOutbox = new Queue<RealtimeFrame>();
             internal readonly SemaphoreSlim OutboxReady = new SemaphoreSlim(0);
+            internal readonly CancellationTokenSource ReadStop = new CancellationTokenSource();
             internal bool WritesCompleted;
             internal int Closed;
             internal Task Writer;
         }
 
         private readonly ConcurrentDictionary<string, Connection> connections = new ConcurrentDictionary<string, Connection>();
-        private readonly ConcurrentQueue<TransportEvent> inbox = new ConcurrentQueue<TransportEvent>();
+        private const int InboxLimit = 256, RealtimeLimit = 192;
+        private readonly Queue<TransportEvent> inbox = new Queue<TransportEvent>();
+        private readonly SemaphoreSlim inboxSlots = new SemaphoreSlim(InboxLimit, InboxLimit);
+        private readonly CancellationTokenSource shutdown = new CancellationTokenSource();
         private readonly TcpListener listener;
         private TcpClient pendingClient;
         private string joinAddress;
         private int joinPort;
-        private int eventCount;
         private int disposed;
         public bool IsHost { get; private set; }
         public string HostPeer { get { return "host"; } }
@@ -147,16 +150,32 @@ namespace OniOnline.Network
             connection.Writer = Task.Run(() => WriteLoop(connection));
         }
 
-        private bool Enqueue(TransportEvent item)
+        // Admission and ephemeral media never wait behind a slow game frame.
+        private bool Enqueue(TransportEvent item, CancellationToken stop = default)
+        { return inboxSlots.Wait(0) && PublishReserved(item, stop); }
+
+        // Stop reading this socket while Unity catches up. TCP flow control then
+        // bounds the backlog without dropping a reliable frame or blocking a worker.
+        private async Task<bool> EnqueueReliable(TransportEvent item, CancellationToken stop)
         {
-            if (Volatile.Read(ref disposed) != 0) return false;
-            if (Interlocked.Increment(ref eventCount) > (item.Realtime ? 192 : 256))
+            try { await inboxSlots.WaitAsync(stop).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return false; }
+            return PublishReserved(item, stop);
+        }
+
+        private bool PublishReserved(TransportEvent item, CancellationToken stop)
+        {
+            lock (inbox)
             {
-                Interlocked.Decrement(ref eventCount);
-                return false;
+                if (Volatile.Read(ref disposed) == 0 && !stop.IsCancellationRequested &&
+                    (!item.Realtime || inbox.Count < RealtimeLimit))
+                {
+                    inbox.Enqueue(item);
+                    return true;
+                }
             }
-            inbox.Enqueue(item);
-            return true;
+            inboxSlots.Release();
+            return false;
         }
 
         private async Task ReadLoop(Connection connection)
@@ -173,12 +192,21 @@ namespace OniOnline.Network
                     if (length <= 0 || length > Protocol.MaxPacketBytes) throw new InvalidDataException();
                     var data = new byte[length];
                     await ReadExactly(stream, data).ConfigureAwait(false);
-                    if (!Enqueue(new TransportEvent { Kind = TransportEventKind.Message, Peer = connection.Id, Data = data, Realtime = realtime }) && !realtime)
-                        break;
+                    var item = new TransportEvent { Kind = TransportEventKind.Message, Peer = connection.Id, Data = data, Realtime = realtime };
+                    if (realtime) Enqueue(item, connection.ReadStop.Token);
+                    else if (!await EnqueueReliable(item, connection.ReadStop.Token).ConfigureAwait(false)) break;
                 }
             }
             catch (Exception error) when (error is IOException || error is SocketException || error is ObjectDisposedException) { }
-            finally { Close(connection); }
+            finally
+            {
+                Close(connection);
+                // Only an announced reader owns the terminal event. Keep it behind
+                // accepted frames even at full capacity. Room disposal cancels it.
+                if (Volatile.Read(ref disposed) == 0)
+                    await EnqueueReliable(new TransportEvent { Kind = TransportEventKind.Disconnected, Peer = connection.Id },
+                        shutdown.Token).ConfigureAwait(false);
+            }
         }
 
         private static async Task ReadExactly(NetworkStream stream, byte[] buffer)
@@ -203,7 +231,6 @@ namespace OniOnline.Network
                     // consumer per socket, a larger room starves its own handshakes.
                     await connection.OutboxReady.WaitAsync().ConfigureAwait(false);
                     byte[] data = null;
-                    bool realtime = false;
                     lock (connection.Outbox)
                     {
                         if (Volatile.Read(ref connection.Closed) != 0) return;
@@ -214,19 +241,30 @@ namespace OniOnline.Network
                             if (Stopwatch.GetTimestamp() - frame.Created <= Stopwatch.Frequency * 0.3)
                             {
                                 data = frame.Data;
-                                realtime = true;
                             }
                         }
                         if (data == null && connection.WritesCompleted) return;
                     }
                     if (data == null) continue;
-                    var header = new[] { (byte)((data.Length >> 24) | (realtime ? 0x80 : 0)), (byte)(data.Length >> 16), (byte)(data.Length >> 8), (byte)data.Length };
-                    await stream.WriteAsync(header, 0, 4).ConfigureAwait(false);
                     await stream.WriteAsync(data, 0, data.Length).ConfigureAwait(false);
                 }
             }
             catch (Exception error) when (error is IOException || error is SocketException || error is ObjectDisposedException) { }
             finally { Close(connection); }
+        }
+
+        // Own a single contiguous frame in the queue. In particular, a five-byte
+        // valve action should not need a second socket write for its length.
+        private static byte[] Frame(byte[] payload, bool realtime)
+        {
+            int length = payload.Length;
+            var frame = new byte[length + 4];
+            frame[0] = (byte)((length >> 24) | (realtime ? 0x80 : 0));
+            frame[1] = (byte)(length >> 16);
+            frame[2] = (byte)(length >> 8);
+            frame[3] = (byte)length;
+            Buffer.BlockCopy(payload, 0, frame, 4, length);
+            return frame;
         }
 
         public bool Send(string peer, byte[] data)
@@ -239,7 +277,7 @@ namespace OniOnline.Network
                 if (Volatile.Read(ref connection.Closed) != 0 || connection.WritesCompleted) return false;
                 if (connection.Outbox.Count < 64)
                 {
-                    connection.Outbox.Enqueue((byte[])data.Clone());
+                    connection.Outbox.Enqueue(Frame(data, false));
                     connection.OutboxReady.Release();
                     return true;
                 }
@@ -258,7 +296,7 @@ namespace OniOnline.Network
                 if (Volatile.Read(ref connection.Closed) != 0 || connection.WritesCompleted) return false;
                 bool replaced = connection.RealtimeOutbox.Count >= 3;
                 if (replaced) connection.RealtimeOutbox.Dequeue();
-                connection.RealtimeOutbox.Enqueue(new RealtimeFrame { Data = (byte[])data.Clone(), Created = Stopwatch.GetTimestamp() });
+                connection.RealtimeOutbox.Enqueue(new RealtimeFrame { Data = Frame(data, true), Created = Stopwatch.GetTimestamp() });
                 if (!replaced) connection.OutboxReady.Release();
                 return true;
             }
@@ -267,6 +305,7 @@ namespace OniOnline.Network
         private void Close(Connection connection)
         {
             if (Interlocked.Exchange(ref connection.Closed, 1) != 0) return;
+            connection.ReadStop.Cancel();
             Connection ignored;
             connections.TryRemove(connection.Id, out ignored);
             lock (connection.Outbox)
@@ -277,13 +316,16 @@ namespace OniOnline.Network
                 connection.OutboxReady.Release();
             }
             connection.Client.Close();
-            Enqueue(new TransportEvent { Kind = TransportEventKind.Disconnected, Peer = connection.Id });
         }
 
         public bool TryReceive(out TransportEvent item)
         {
-            if (!inbox.TryDequeue(out item)) return false;
-            Interlocked.Decrement(ref eventCount);
+            lock (inbox)
+            {
+                if (inbox.Count == 0) { item = null; return false; }
+                item = inbox.Dequeue();
+            }
+            inboxSlots.Release();
             return true;
         }
 
@@ -304,11 +346,15 @@ namespace OniOnline.Network
         public void Dispose()
         {
             if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+            shutdown.Cancel();
             if (listener != null) listener.Stop();
             // Cancelling a join also closes its pending socket, not just sockets
             // already admitted to the room.
             Interlocked.Exchange(ref pendingClient, null)?.Close();
             var closing = connections.Values.ToArray();
+            // No sender can address these sockets after disposal. The drain task
+            // owns the snapshot until the queued leave messages finish or expire.
+            connections.Clear();
             foreach (var connection in closing)
             {
                 lock (connection.Outbox)
@@ -318,13 +364,24 @@ namespace OniOnline.Network
                     connection.OutboxReady.Release();
                 }
             }
-            // Drain all existing Leave frames under one room-wide deadline, rather
-            // than blocking Unity for up to 100ms multiplied by the player count.
-            try { Task.WaitAll(closing.Select(c => c.Writer).Where(t => t != null).ToArray(), 100); }
-            catch (AggregateException) { }
-            foreach (var connection in closing) Close(connection);
+            // The lobby can be closed from Unity's Update. Let already queued
+            // Leave frames drain in parallel, without waiting on the render thread.
+            if (closing.Length != 0) _ = DrainAndClose(closing);
             TransportEvent ignored;
             while (TryReceive(out ignored)) { }
+        }
+
+        private async Task DrainAndClose(Connection[] closing)
+        {
+            var writers = Task.WhenAll(closing.Select(c => c.Writer).Where(t => t != null));
+            try
+            {
+                await Task.WhenAny(writers, Task.Delay(100)).ConfigureAwait(false);
+            }
+            finally
+            {
+                foreach (var connection in closing) Close(connection);
+            }
         }
     }
 }

@@ -39,6 +39,9 @@ internal static class TcpWorkerBudgetTests
             Wait(sessions, () => sessions.Skip(1).All(s => s.Closed && s.LastError == "host_left"),
                 "graceful host departure reaches every guest");
             SaturatedInboxRejectsUnannouncedConnection();
+            ReliableBurstSurvivesPausedConsumer();
+            CloseWithFullInbox();
+            DisposeWithFullInbox();
             RealtimeInboxKeepsControlCapacity();
             RealtimeQueueDropsStaleFrames();
             StalledWriterShutdown();
@@ -64,14 +67,14 @@ internal static class TcpWorkerBudgetTests
         using (var healthyPeer = new TcpClient())
         {
             fillingPeer.Connect(IPAddress.Loopback, host.Port);
-            WaitFor(() => (int)Field(host, "eventCount") == 1, "first connection reaches the transport inbox");
+            WaitFor(() => InboxCount(host) == 1, "first connection reaches the transport inbox");
             // Keep the real main-thread inbox full without creating hundreds of
             // sockets. These are transport frames; no RoomSession parses them.
             var frames = new byte[255 * 5];
             for (int index = 0; index < 255; index++)
             { frames[index * 5 + 3] = 1; frames[index * 5 + 4] = (byte)index; }
             fillingPeer.GetStream().Write(frames, 0, frames.Length);
-            WaitFor(() => (int)Field(host, "eventCount") == 256, "inbox reaches its existing event limit");
+            WaitFor(() => InboxCount(host) == 256, "inbox reaches its existing event limit");
 
             rejectedPeer.Connect(IPAddress.Loopback, host.Port);
             WaitFor(() => rejectedPeer.Client.Poll(0, SelectMode.SelectRead) && rejectedPeer.Available == 0,
@@ -102,6 +105,115 @@ internal static class TcpWorkerBudgetTests
                 return healthyId != null && delivered;
             }, "listener accepts and delivers a fresh connection after inbox pressure clears");
             Console.WriteLine("PASS real TCP: full inbox closes an unannounced socket; listener recovers after draining.");
+        }
+    }
+
+    private static int InboxCount(TcpRoomTransport transport)
+    {
+        var inbox = (Queue<TransportEvent>)Field(transport, "inbox");
+        lock (inbox) return inbox.Count;
+    }
+
+    private static void WriteBurst(TcpClient peer, int count)
+    {
+        var frames = new byte[count * 6];
+        for (int index = 0; index < count; index++)
+        {
+            frames[index * 6 + 3] = 2;
+            frames[index * 6 + 4] = (byte)(index >> 8);
+            frames[index * 6 + 5] = (byte)index;
+        }
+        peer.GetStream().Write(frames, 0, frames.Length);
+    }
+
+    private static void ReliableBurstSurvivesPausedConsumer()
+    {
+        using (var host = TcpRoomTransport.Host(IPAddress.Loopback, 0))
+        using (var peer = new TcpClient())
+        {
+            peer.Connect(IPAddress.Loopback, host.Port);
+            WaitFor(() => InboxCount(host) == 1, "reliable peer connects");
+            WriteBurst(peer, 512);
+            WaitFor(() => InboxCount(host) == 256, "reliable burst reaches the inbox limit");
+            int received = 0;
+            string id = null;
+            WaitFor(() =>
+            {
+                TransportEvent item;
+                while (host.TryReceive(out item))
+                {
+                    if (id == null && item.Kind == TransportEventKind.Connected) { id = item.Peer; continue; }
+                    if (item.Kind != TransportEventKind.Message || item.Peer != id || item.Realtime ||
+                        item.Data.Length != 2 || ((item.Data[0] << 8) | item.Data[1]) != received)
+                        throw new Exception("Reliable burst was reordered, dropped or disconnected.");
+                    received++;
+                }
+                return received == 512;
+            }, "all queued and backpressured TCP frames arrive in order");
+            if (!host.Send(id, new byte[] { 42 }) || Connections(host).Count != 1)
+                throw new Exception("Reliable pressure retired the live connection.");
+            peer.ReceiveTimeout = 3000;
+            if (!ReadBytes(peer.GetStream(), 5).SequenceEqual(new byte[] { 0, 0, 0, 1, 42 }))
+                throw new Exception("Reply failed after inbox recovery.");
+            Console.WriteLine("PASS real TCP: paused reader drains 512 ordered reliable frames and replies on the same socket.");
+        }
+    }
+
+    private static void CloseWithFullInbox()
+    {
+        foreach (bool local in new[] { false, true })
+        using (var host = TcpRoomTransport.Host(IPAddress.Loopback, 0))
+        using (var peer = new TcpClient())
+        {
+            peer.Connect(IPAddress.Loopback, host.Port);
+            WaitFor(() => InboxCount(host) == 1, "shutdown peer connects");
+            string id = (string)Field(Connections(host).Single(), "Id");
+            // Connected + 255 messages fill every slot. A local close must
+            // cancel the pending 256th message. EOF instead waits to report itself.
+            WriteBurst(peer, local ? 256 : 255);
+            WaitFor(() => InboxCount(host) == 256, "inbox saturated before close");
+            if (local) host.Disconnect(id);
+            else peer.Client.Shutdown(SocketShutdown.Send);
+            WaitFor(() => Connections(host).Count == 0, "socket closes before draining the inbox");
+            int events = 0;
+            WaitFor(() =>
+            {
+                TransportEvent item;
+                while (host.TryReceive(out item))
+                {
+                    var expected = events == 0 ? TransportEventKind.Connected :
+                        events < 256 ? TransportEventKind.Message : TransportEventKind.Disconnected;
+                    if (events > 256 || item.Peer != id || item.Kind != expected)
+                        throw new Exception("Full inbox changed frame or terminal ordering.");
+                    events++;
+                }
+                return events == 257;
+            }, "one disconnect follows the previously accepted messages");
+        }
+        Console.WriteLine("PASS real TCP: local close and remote EOF preserve one ordered disconnect at full capacity.");
+    }
+
+    private static void DisposeWithFullInbox()
+    {
+        using (var host = TcpRoomTransport.Host(IPAddress.Loopback, 0))
+        using (var peer = new TcpClient())
+        {
+            peer.Connect(IPAddress.Loopback, host.Port);
+            WriteBurst(peer, 512);
+            WaitFor(() => InboxCount(host) == 256, "dispose fixture fills inbox");
+            var connection = Connections(host).Single();
+            var timer = Stopwatch.StartNew();
+            host.Dispose();
+            if (timer.ElapsedMilliseconds > 500)
+                throw new Exception("Room shutdown blocked behind a suspended TCP reader.");
+            if (Connections(host).Count != 0 || host.Send((string)Field(connection, "Id"), new byte[] { 42 }))
+                throw new Exception("Disposed room retained an addressable socket.");
+            WaitFor(() => (int)Field(connection, "Closed") == 1 && ((Task)Field(connection, "Writer")).IsCompleted,
+                "background drain releases the socket and writer");
+            var slots = (SemaphoreSlim)Field(host, "inboxSlots");
+            WaitFor(() => slots.CurrentCount == 256 && InboxCount(host) == 0,
+                "disposed room releases every capacity slot without a late event");
+            Console.WriteLine("PASS real TCP: full inbox detaches immediately, then releases writer, socket and slots.");
         }
     }
 
@@ -192,7 +304,7 @@ internal static class TcpWorkerBudgetTests
         using (var peer = new TcpClient())
         {
             peer.Connect(IPAddress.Loopback, host.Port);
-            WaitFor(() => Connections(host).Count == 1 && (int)Field(host, "eventCount") == 1,
+            WaitFor(() => Connections(host).Count == 1 && InboxCount(host) == 1,
                 "realtime pressure peer is announced");
             var frames = new byte[512 * 5];
             for (int index = 0; index < 512; index++)
@@ -200,7 +312,7 @@ internal static class TcpWorkerBudgetTests
             peer.GetStream().Write(frames, 0, frames.Length);
             byte[] proof = { 0, 0, 0, 3, 7, 8, 9 };
             peer.GetStream().Write(proof, 0, proof.Length);
-            WaitFor(() => (int)Field(host, "eventCount") == 193,
+            WaitFor(() => InboxCount(host) == 193,
                 "realtime frames leave reliable inbox capacity");
             bool reliableReceived = false;
             int realtimeReceived = 0;

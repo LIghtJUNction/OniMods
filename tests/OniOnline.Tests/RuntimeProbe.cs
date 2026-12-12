@@ -33,6 +33,10 @@ namespace OniOnline
             public string roomCode;
             public string gameVersion;
             public string cycleTrimVersion;
+            public bool relayHost, relayReady, relayWon, relayPending, relayAuto;
+            public int relayCleared, relayClicks, relayFrames;
+            public float relayP95Ms, relayMaxMs, relayPumpP95Ms, relayPumpMaxMs, relayMedianMs;
+            public string relayLastClick;
             public bool mainMenuButton;
             public bool onlineCategory;
             public bool onlineCategoryNative;
@@ -392,6 +396,7 @@ namespace OniOnline
                         Execute(runtime, command);
                     }
                 }
+                AdvanceRelay(runtime);
                 if (nativeWorkRevocationWaiting) AdvanceNativeWorkRevocation(runtime);
                 AdvanceNativeTaskUi(runtime);
                 AdvanceNativeChatUi(runtime);
@@ -400,6 +405,7 @@ namespace OniOnline
             }
             catch (Exception error)
             {
+                relayAuto = false;
                 if (nativeWork?.revocationStarted == true && !nativeWork.revocationFinished)
                     FreezeNativeWorkRevocation(error.Message);
                 if (networkWorkActive) FreezeNativeRemoteWork(error.Message);
@@ -411,6 +417,105 @@ namespace OniOnline
             try { Publish(runtime); }
             catch (Exception error) { UnityEngine.Debug.LogWarning("[OniOnline][Probe] status: " + error); }
         }
+
+        // Explicit probe-only actions. Keep the game in the main menu and
+        // click actual controls through the native event system, including hit tests.
+        private bool relayAuto;
+        private int relayClicks;
+        private double relayUntil, nextRelayClick;
+        private string relayLastClick;
+        private readonly System.Collections.Generic.List<float> relayFrames = new System.Collections.Generic.List<float>();
+        private readonly System.Collections.Generic.List<float> relayPump = new System.Collections.Generic.List<float>();
+        private float relayP95Ms, relayMaxMs, relayPumpP95Ms, relayPumpMaxMs, relayMedianMs;
+
+        private void ExportRelayManifest(OnlineRuntime runtime)
+        {
+            if (Game.Instance != null || MainMenu.Instance == null || runtime.Session != null || runtime.Busy ||
+                Sdk.GameplayFramework.SelectedId != Sdk.GameplayFramework.BuiltInId)
+                throw new InvalidOperationException("Export only from an idle chat main menu.");
+            runtime.WithManifest(manifest =>
+            {
+                var path = Path.Combine(output, "relay-manifest.bin");
+                var bytes = Sdk.ModManifestCodec.Encode(manifest);
+                using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    stream.Write(bytes, 0, bytes.Length);
+            });
+        }
+
+        private static OxygenRelay RequireLoopbackRelay(OnlineRuntime runtime)
+        {
+            if (Game.Instance != null || MainMenu.Instance == null || runtime.Session == null ||
+                runtime.Relay == null ||
+                runtime.RoomCode?.StartsWith("oni://127.0.0.1:", StringComparison.Ordinal) != true)
+                throw new InvalidOperationException("Relay probe requires a loopback session in the main menu.");
+            return runtime.Relay;
+        }
+
+        private void ClickRelay(OnlineRuntime runtime, string name)
+        {
+            RequireLoopbackRelay(runtime);
+            if (name != "RelayStart" && name != "RelayAccept" && name != "RelayShare" && name != "RelayPick0" &&
+                name != "RelayPick1" && name != "RelayPick2")
+                throw new ArgumentException("Unknown relay control.");
+            var window = UnityEngine.Object.FindFirstObjectByType<UI.OnlineWindow>();
+            var button = window == null ? null : window.GetComponentsInChildren<UnityEngine.UI.Button>()
+                .SingleOrDefault(b => b.name == name);
+            if (button == null || !button.isActiveAndEnabled || !button.IsInteractable())
+                throw new InvalidOperationException("Relay control is unavailable: " + name);
+            ClickNativeChatControl(button);
+            relayClicks++;
+            relayLastClick = name;
+        }
+
+        private void AdvanceRelay(OnlineRuntime runtime)
+        {
+            if (!relayAuto) return;
+            var relay = RequireLoopbackRelay(runtime);
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (relay.Lost || now >= relayUntil) throw new InvalidOperationException("Relay lost or timed out.");
+            if (relayFrames.Count < 32768)
+            {
+                relayFrames.Add(Time.unscaledDeltaTime * 1000f);
+                relayPump.Add(runtime.NetworkFrameMs);
+            }
+            if (relay.Won)
+            {
+                relayAuto = false;
+                relayFrames.Sort();
+                relayPump.Sort();
+                relayMedianMs = relayFrames[relayFrames.Count / 2];
+                relayPumpP95Ms = relayPump[(int)Math.Ceiling(relayPump.Count * 0.95) - 1];
+                relayPumpMaxMs = relayPump[relayPump.Count - 1];
+                relayMaxMs = relayFrames[relayFrames.Count - 1];
+                relayP95Ms = relayFrames[(int)Math.Ceiling(relayFrames.Count * 0.95) - 1];
+                return;
+            }
+            if (now < nextRelayClick || relay.Pending || relay.Paused) return;
+            string action;
+            if (relay.CanStart && runtime.Session.Players.Any(p => p.Id != runtime.Session.LocalPlayerId &&
+                p.Connected && runtime.ModSynchronization.IsReady(p.Id))) action = "RelayStart";
+            else if (relay.CanAccept) action = "RelayAccept";
+            else if (relay.CanShare) action = "RelayShare";
+            else if (relay.MyTurn && (relay.FirstPick > 0 || relay.PartnerChoices != null))
+            {
+                int choice = Array.FindIndex(relay.Choices, v => relay.FirstPick > 0 ?
+                    v + relay.FirstPick == relay.Target : relay.PartnerChoices.Contains(relay.Target - v));
+                if (choice < 0) throw new InvalidOperationException("No matching valve.");
+                action = "RelayPick" + choice;
+            }
+            else return;
+            // UI can refresh one frame after a packet was received.
+            if (action != relayNextAction)
+            {
+                relayNextAction = action;
+                nextRelayClick = now + 0.2;
+                return;
+            }
+            relayNextAction = null;
+            ClickRelay(runtime, action);
+            nextRelayClick = now + 0.25;
+        }
+        private string relayNextAction;
 
         private void Execute(OnlineRuntime runtime, Command command)
         {
@@ -433,6 +538,29 @@ namespace OniOnline
                 throw new InvalidOperationException("The network native-work fixture must remain paused; frozen runs require a fresh disposable colony.");
             switch (command.action)
             {
+                case "relay_host":
+                    if (Game.Instance != null || MainMenu.Instance == null || runtime.Session != null || runtime.Busy ||
+                        Sdk.GameplayFramework.SelectedId != Sdk.GameplayFramework.BuiltInId)
+                        throw new InvalidOperationException("Host only from an idle chat main menu.");
+                    runtime.Enabled = true; runtime.UseSteam = false; runtime.Nickname = "ONIHost";
+                    runtime.RoomName = "Oxygen Relay"; runtime.Password = "";
+                    runtime.HostRelayProbe();
+                    runtime.ShowWindow();
+                    break;
+                case "relay_manifest": ExportRelayManifest(runtime); break;
+                case "relay_click": relayAuto = false; ClickRelay(runtime, command.value); break;
+                case "relay_auto":
+                    RequireLoopbackRelay(runtime);
+                    relayAuto = command.value != "stop";
+                    if (!relayAuto) break;
+                    relayUntil = Time.realtimeSinceStartupAsDouble + 120;
+                    nextRelayClick = 0;
+                    relayNextAction = relayLastClick = null;
+                    relayClicks = 0;
+                    relayFrames.Clear(); relayPump.Clear();
+                    relayPumpP95Ms = relayPumpMaxMs = relayMedianMs = 0;
+                    relayP95Ms = relayMaxMs = 0;
+                    break;
                 case "show": runtime.ShowWindow(); break;
                 case "hide": runtime.HideWindow(); break;
                 case "join":
@@ -1370,6 +1498,13 @@ namespace OniOnline
                 dependencyError = runtime.DependencyError, error = runtime.Error ?? runtime.Session?.LastError,
                 commandError = commandError, roomCode = runtime.RoomCode,
                 gameVersion = runtime.GameVersion, cycleTrimVersion = runtime.CycleTrimVersion,
+                relayHost = runtime.Session?.IsHost == true,
+                relayReady = runtime.ModSynchronization?.LocalReady == true,
+                relayWon = runtime.Relay?.Won == true, relayPending = runtime.Relay?.Pending == true,
+                relayCleared = runtime.Relay?.Cleared ?? 0, relayAuto = relayAuto,
+                relayClicks = relayClicks, relayLastClick = relayLastClick,
+                relayPumpMaxMs = relayPumpMaxMs, relayPumpP95Ms = relayPumpP95Ms, relayMedianMs = relayMedianMs,
+                relayFrames = relayFrames.Count, relayP95Ms = relayP95Ms, relayMaxMs = relayMaxMs,
                 mainMenuButton = MainMenu.Instance != null && MainMenu.Instance.GetComponentsInChildren<KButton>(true).Any(b => b.name == "OniOnlineBrowseLobbies"),
                 onlineCategory = onlineCategory != null,
                 onlineCategoryNative = onlineCategory != null && onlineCategory.GetComponent<OniOnline.UI.NativeOnlineCategory>() != null,

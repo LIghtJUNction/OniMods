@@ -130,6 +130,7 @@ namespace OniOnline.Sdk
             var capabilities = new HashSet<string>(SessionCapabilities.ForNativeAdapter(gameVersion, spacedOut), StringComparer.Ordinal);
             var required = new HashSet<string>(SessionCapabilities.Core, StringComparer.Ordinal);
             capabilities.Add(SessionCapabilities.ModSynchronizationV1);
+            capabilities.Add(ModSyncSession.FingerprintOffer);
             required.Add(SessionCapabilities.ModSynchronizationV1);
             foreach (string id in contract.Capabilities)
             {

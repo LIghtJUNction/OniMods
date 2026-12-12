@@ -11,6 +11,8 @@ namespace OniOnline.Sdk
     // proves that both endpoints compared the same immutable loaded manifests.
     public sealed class ModSyncSession : IDisposable
     {
+        // Optional: old peers receive the unchanged v2 offer and paged inventory.
+        internal const string FingerprintOffer = "onionline.mod-fingerprint.v1";
         private const int Magic = 0x59534d4f;
         private const int ChunkBytes = 3072;
         private const int AssemblyBudget = 8 * 1024 * 1024;
@@ -24,7 +26,7 @@ namespace OniOnline.Sdk
             internal Peer(long generation) { ConnectionGeneration = generation; }
             internal readonly HashSet<string> Retired = new HashSet<string>(StringComparer.Ordinal);
             internal string RemoteNonce;
-            internal bool Blocked, Ready, Sent, NeedAck;
+            internal bool Blocked, Ready, Sent, NeedAck, MatchingManifest;
             internal int Total, Offset, SendOffset;
             internal byte[] Buffer;
             internal ModManifest Manifest;
@@ -196,11 +198,14 @@ namespace OniOnline.Sdk
                 if (peer.Blocked) continue;
                 if (!peer.Ready && now >= peer.NextOfferAt)
                 {
-                    if (Send(target, Encode(peer, Kind.Offer, null)))
+                    var offer = room.CanUseCapabilityWith(target, FingerprintOffer)
+                        ? Encode(peer, Kind.Offer, writer => writer.Write(local.Fingerprint))
+                        : Encode(peer, Kind.Offer, null);
+                    if (Send(target, offer))
                     { budget--; lastTarget = target; peer.NextOfferAt = now + 1; }
                 }
                 if (budget == 0 || peer.RemoteNonce == null) continue;
-                if (!peer.Ready)
+                if (!peer.Ready && !peer.MatchingManifest)
                 {
                     if (peer.Sent && now >= peer.RetryAt) { peer.Sent = false; peer.SendOffset = 0; }
                     if (!peer.Sent && SendPage(target, peer))
@@ -270,6 +275,13 @@ namespace OniOnline.Sdk
                     string remoteNonce = new Guid(reader.ReadBytes(16)).ToString("N");
                     if (kind == Kind.Offer)
                     {
+                        string fingerprint = null;
+                        if (room.CanUseCapabilityWith(sender, FingerprintOffer))
+                        {
+                            if (stream.Length - stream.Position != 65) return;
+                            fingerprint = reader.ReadString();
+                            if (fingerprint.Length != 64) return;
+                        }
                         if (stream.Position != stream.Length || peer.Retired.Contains(remoteNonce)) return;
                         if (peer.RemoteNonce != remoteNonce)
                         {
@@ -286,7 +298,12 @@ namespace OniOnline.Sdk
                             peer.RemoteNonce = remoteNonce; peer.Buffer = null; peer.Manifest = null; peer.Plan = null;
                             peer.Ready = false; peer.Sent = false; peer.SendOffset = 0; peer.NextAckAt = 0;
                             if (!room.IsHost) { PendingPlan = null; ClearAnnouncements(); }
-                            Notify();
+                            // The digest covers the entire immutable canonical encoding,
+                            // including policies, enabled flags and content hashes. A hit
+                            // saves pages only. Both nonce-bound ACKs and admission remain.
+                            peer.MatchingManifest = fingerprint == local.Fingerprint;
+                            if (peer.MatchingManifest) SetManifest(peer, local);
+                            else Notify();
                         }
                         if (peer.Plan?.CanJoin == true) peer.NeedAck = true;
                         return;
@@ -324,7 +341,11 @@ namespace OniOnline.Sdk
             byte[] chunk = reader.ReadBytes(count); Array.Copy(chunk, 0, peer.Buffer, offset, count); peer.Offset += count;
             if (peer.Offset != total) return;
             byte[] complete = peer.Buffer; peer.Buffer = null; peer.Offset = 0;
-            peer.Manifest = ModManifestCodec.Decode(complete);
+            SetManifest(peer, ModManifestCodec.Decode(complete));
+        }
+        private void SetManifest(Peer peer, ModManifest manifest)
+        {
+            peer.Manifest = manifest;
             peer.Plan = room.IsHost ? ModSyncPlanner.Compare(local, peer.Manifest) : ModSyncPlanner.Compare(peer.Manifest, local);
             if (!room.IsHost) PendingPlan = peer.Plan;
             peer.NeedAck = peer.Plan.CanJoin;

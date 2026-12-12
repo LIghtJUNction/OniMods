@@ -23,7 +23,7 @@ namespace OniOnline.Patches
                 clone.transform.SetSiblingIndex(original.transform.GetSiblingIndex() + 1);
                 var button = clone.GetComponent<KButton>();
                 button.ClearOnClick(); button.ClearOnPointerEvents();
-                button.onClick += () => OnlineRuntime.Instance?.BrowseSystems();
+                button.onClick += () => OnlineRuntime.Instance?.OpenLobby();
                 foreach (var label in clone.GetComponentsInChildren<LocText>(true))
                     label.SetText(OnlineText.Get("menu.browse_lobbies"));
             }

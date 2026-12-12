@@ -43,6 +43,7 @@
     <Compile Include="../../mods/OniOnline/Multiplayer/NativeDuplicantRemapMaterializer.cs" Link="Multiplayer/NativeDuplicantRemapMaterializer.cs" />
     <Compile Include="../../mods/OniOnline/Multiplayer/DuplicantTransferPreflightPolicy.cs" Link="Multiplayer/DuplicantTransferPreflightPolicy.cs" />
     <Compile Include="../../mods/OniOnline/Multiplayer/RemoteWorkPersistence.cs" Link="Multiplayer/RemoteWorkPersistence.cs" />
+    <Compile Include="../../mods/OniOnline/Runtime/OxygenRelay.cs" Link="Runtime/OxygenRelay.cs" />
     <Compile Include="../../mods/OniOnline/OnlineOptions.cs" Link="OnlineOptions.cs" />
     <Compile Include="../../mods/OniOnline/UI/NativeModSyncDialog.cs" Link="UI/NativeModSyncDialog.cs" />
     <Compile Include="../../mods/OniOnline/Runtime/SteamRoomDirectory.cs" Link="Runtime/SteamRoomDirectory.cs" />

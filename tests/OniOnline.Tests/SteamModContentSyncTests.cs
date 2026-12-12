@@ -465,7 +465,26 @@ internal static class SteamModContentSyncTests
             };
             Func<IEnumerable<NativeModRecord>> source = () => new[] { active, inactive };
             var catalog = new NativeModCatalog(source, () => 1, () => true);
-            var initial = catalog.CaptureLoadedSnapshot();
+            int owner = Environment.CurrentManagedThreadId;
+            long epoch = 1;
+            var background = new NativeModCatalog(source, () => epoch, () => Environment.CurrentManagedThreadId == owner);
+            NativeModCatalogSnapshot Finish(NativeModCatalog.PendingScan scan)
+            {
+                NativeModCatalogSnapshot result = null;
+                if (!System.Threading.SpinWait.SpinUntil(() => (result = scan.Poll()) != null, 5000))
+                    throw new TimeoutException("catalog file worker");
+                return result;
+            }
+            var superseded = new NativeModCatalog.PendingScan(background);
+            epoch++;
+            check(!Finish(superseded).IsComplete, "catalog changes invalidate an in-flight scan");
+            var first = Finish(new NativeModCatalog.PendingScan(background));
+            check(first.IsComplete && first.InstalledManifest.Fingerprint == catalog.CaptureLoadedSnapshot().InstalledManifest.Fingerprint,
+                "background file scan agrees with synchronous evidence without calling Unity on a worker");
+            File.WriteAllText(Path.Combine(activeRoot, "code.dll"), "different-code");
+            check(!Finish(new NativeModCatalog.PendingScan(background)).IsComplete, "replaced DLL still needs a restart");
+            File.WriteAllText(Path.Combine(activeRoot, "code.dll"), "active-code");
+            var initial = catalog.CaptureInstalled();
             check(initial.IsComplete && initial.CanReviewInstalled,
                 "an unclassified installed but disabled and unloaded package does not block the loaded snapshot");
             check(initial.ActiveManifest.Entries.Single().Id == active.Id &&

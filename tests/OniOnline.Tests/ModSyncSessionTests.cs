@@ -81,6 +81,7 @@ internal static class ModSyncSessionTests
     internal static void Run(Action<bool, string> check)
     {
         Alignment(check);
+        FingerprintNegotiation(check);
         AdmissionConfirmation(check);
         PagingAndAcknowledgements(check);
         ReplayAndMalformedFrames(check);
@@ -96,6 +97,30 @@ internal static class ModSyncSessionTests
         PagedAdmission(check);
         Console.WriteLine("MOD-SYNC SESSION: authenticated production RoomSession transport, manifest barrier, paging, recovery and reconnect generations. No Steam/native loader claim.");
     }
+    private static void FingerprintNegotiation(Action<bool, string> check)
+    {
+        SessionProfile Modern(int index) => GameplayFramework.CreateNativeProfile("Sync" + index, "766861", "", false);
+        var identical = new[] { Manifest(128), Manifest(128) };
+        using (var room = new Fixture(identical, true, Modern))
+        {
+            room.Until(() => room.Ready);
+            check(!room.Frames.Any(f => Kind(f, 2)) && room.Frames.Any(f => Kind(f, 3)) &&
+                room.Frames.Any(f => Kind(f, 4)), "identical inventories skip pages but still confirm both seats");
+            check(room.Sync[1].PendingPlan.IsCurrent(identical[0], identical[1]), "fast path keeps the exact review identity");
+        }
+        using (var room = new Fixture(identical, true, index => index == 0 ? Modern(index) : Profile("Legacy")))
+        {
+            room.Until(() => room.Ready);
+            check(room.Frames.Any(f => Kind(f, 2)), "legacy endpoint still receives the complete manifest");
+        }
+        using (var room = new Fixture(new[] { Manifest(), Manifest(version: "2") }, true, Modern))
+        {
+            room.Until(() => room.Sync[1].PendingPlan != null);
+            check(!room.Ready && !room.Sync[1].PendingPlan.CanJoin && room.Frames.Any(f => Kind(f, 2)),
+                "different digests fall back to the full mismatch review");
+        }
+    }
+
     private static void Alignment(Action<bool, string> check)
     {
         using (var room = new Fixture(Manifest(), Manifest()))

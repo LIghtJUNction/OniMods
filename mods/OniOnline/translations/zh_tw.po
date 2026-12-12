@@ -2523,3 +2523,93 @@ msgstr "主機未完成交握；請檢查雙方模組與網路狀態"
 msgctxt "STRINGS.ONIONLINE.ERROR.PEER_TIMEOUT"
 msgid "Host stopped responding; attempting to restore the connection"
 msgstr "主機已停止回應；正在嘗試恢復連線"
+
+#. STRINGS.ONIONLINE.RELAY.START
+msgctxt "STRINGS.ONIONLINE.RELAY.START"
+msgid "Oxygen relay"
+msgstr "氧氣接力"
+
+#. STRINGS.ONIONLINE.RELAY.ACCEPT
+msgctxt "STRINGS.ONIONLINE.RELAY.ACCEPT"
+msgid "Join"
+msgstr "接力"
+
+#. STRINGS.ONIONLINE.RELAY.CANCEL
+msgctxt "STRINGS.ONIONLINE.RELAY.CANCEL"
+msgid "Exit"
+msgstr "退出"
+
+#. STRINGS.ONIONLINE.RELAY.SHARE
+msgctxt "STRINGS.ONIONLINE.RELAY.SHARE"
+msgid "Send rates"
+msgstr "報流量"
+
+#. STRINGS.ONIONLINE.RELAY.RULES
+msgctxt "STRINGS.ONIONLINE.RELAY.RULES"
+msgid "Open one valve each to match the target."
+msgstr "雙人各開一閥，合計達到目標流量。"
+
+#. STRINGS.ONIONLINE.RELAY.WAITING
+msgctxt "STRINGS.ONIONLINE.RELAY.WAITING"
+msgid "Oxygen relay · Waiting for a partner"
+msgstr "氧氣接力 · 等待一名隊友"
+
+#. STRINGS.ONIONLINE.RELAY.INVITE
+msgctxt "STRINGS.ONIONLINE.RELAY.INVITE"
+msgid "Oxygen relay · Match flow in pairs."
+msgstr "房主邀請你玩氧氣接力，雙人配平流量。"
+
+#. STRINGS.ONIONLINE.RELAY.WON
+msgctxt "STRINGS.ONIONLINE.RELAY.WON"
+msgid "Oxygen restored to all five chambers!"
+msgstr "供氧恢復！五個艙室全部接通。"
+
+#. STRINGS.ONIONLINE.RELAY.LOST
+msgctxt "STRINGS.ONIONLINE.RELAY.LOST"
+msgid "Three misses. Oxygen reserve empty."
+msgstr "三次配平失敗，備用氧氣耗盡。"
+
+#. STRINGS.ONIONLINE.RELAY.PROGRESS
+msgctxt "STRINGS.ONIONLINE.RELAY.PROGRESS"
+msgid "Bay {0}/5 · Lives {1} · Target {2} g/s"
+msgstr "艙室 {0}/5 · 餘氧 {1} · 目標 {2} g/s"
+
+#. STRINGS.ONIONLINE.RELAY.PENDING
+msgctxt "STRINGS.ONIONLINE.RELAY.PENDING"
+msgid "Waiting for host confirmation"
+msgstr "已操作，等待房主確認"
+
+#. STRINGS.ONIONLINE.RELAY.PAUSED
+msgctxt "STRINGS.ONIONLINE.RELAY.PAUSED"
+msgid "Reconnecting · Progress held"
+msgstr "隊友重連中，進度已保留"
+
+#. STRINGS.ONIONLINE.RELAY.WATCHING
+msgctxt "STRINGS.ONIONLINE.RELAY.WATCHING"
+msgid "Spectating"
+msgstr "旁觀中"
+
+#. STRINGS.ONIONLINE.RELAY.HINT
+msgctxt "STRINGS.ONIONLINE.RELAY.HINT"
+msgid "You go second. Send your rates."
+msgstr "你後開，先報出三個閥門的流量。"
+
+#. STRINGS.ONIONLINE.RELAY.PARTNER
+msgctxt "STRINGS.ONIONLINE.RELAY.PARTNER"
+msgid "Waiting for your partner"
+msgstr "等待隊友開閥"
+
+#. STRINGS.ONIONLINE.RELAY.FIRST
+msgctxt "STRINGS.ONIONLINE.RELAY.FIRST"
+msgid "Go first. Check their rates before picking."
+msgstr "你先開，等隊友報流量再選。"
+
+#. STRINGS.ONIONLINE.RELAY.COMPLETE
+msgctxt "STRINGS.ONIONLINE.RELAY.COMPLETE"
+msgid "Partner set {0} g/s. Add the difference."
+msgstr "隊友已開 {0} g/s，選擇差額。"
+
+#. STRINGS.ONIONLINE.RELAY.OPTIONS
+msgctxt "STRINGS.ONIONLINE.RELAY.OPTIONS"
+msgid "Go first · Partner"
+msgstr "你先開 · 隊友可選"

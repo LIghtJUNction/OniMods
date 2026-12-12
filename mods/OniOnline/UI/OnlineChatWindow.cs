@@ -16,6 +16,7 @@ namespace OniOnline.UI
         private static string draftRoomId;
         private static string draftText;
         private OnlineRuntime runtime;
+        private OxygenRelayPanel relay;
         private LocText heading;
         private TextMeshProUGUI status;
         private KInputTextField message;
@@ -130,6 +131,7 @@ namespace OniOnline.UI
             status.richText = false;
             status.textWrappingMode = TextWrappingModes.Normal;
             OnlineWidgets.Size(status.gameObject, -1, 22);
+            relay = new OxygenRelayPanel(content, runtime);
             Transform rows;
             var scroll = OnlineWidgets.Scroll(content, 200, out rows);
             scroll.gameObject.name = "ChatTranscript";
@@ -270,6 +272,7 @@ namespace OniOnline.UI
                 if (session?.RoomId != draftRoomId) draftRoomId = draftText = null;
             }
             revision = runtime.Revision;
+            relay.Refresh();
             bool connected = session != null && OnlineChatAvailability.CanSend(runtime.Enabled, session.Joined,
                 session.Reconnecting, session.Closed, session.Leaving);
             heading.SetText(OnlineText.Get("chat.button"));
@@ -292,7 +295,7 @@ namespace OniOnline.UI
         {
             if (canvasRect == null) return;
             float width = Mathf.Min(500, Mathf.Max(1, canvasRect.rect.width - 36));
-            float height = Mathf.Min(340, Mathf.Max(1, canvasRect.rect.height - 148));
+            float height = Mathf.Min(410, Mathf.Max(1, canvasRect.rect.height - 148));
             var rect = (RectTransform)transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
             var position = new Vector2(18, Mathf.Min(110, Mathf.Max(0, canvasRect.rect.height - height - 18)));

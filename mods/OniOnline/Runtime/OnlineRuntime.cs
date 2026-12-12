@@ -22,6 +22,7 @@ namespace OniOnline.Runtime
     public sealed class OnlineRuntime : MonoBehaviour
     {
         internal static OnlineRuntime Instance { get; private set; }
+        internal OxygenRelay Relay { get; private set; }
         internal RoomSession Session { get; private set; }
         internal WorldCoordinator Multiplayer { get; private set; }
         internal ModSyncSession ModSynchronization { get; private set; }
@@ -43,7 +44,7 @@ namespace OniOnline.Runtime
         internal string CycleTrimVersion;
         internal string GameVersion;
         internal bool CycleTrimPresent;
-        internal bool Busy { get { return directory != null && directory.Busy; } }
+        internal bool Busy { get { return waitingForManifest != null || directory != null && directory.Busy; } }
         internal bool Searching { get { return UseSteam && directory?.Searching == true; } }
         internal bool ChatAvailable
         {
@@ -71,8 +72,11 @@ namespace OniOnline.Runtime
         private Sprite background;
         private string modPath;
         private SessionProfile pendingProfile;
+        private IRoomTransport pendingSteamTransport;
         private string pendingPassword;
         private NativeModCatalog modCatalog;
+        private NativeModCatalog.PendingScan initialScan, connectionScan;
+        private System.Action<ModManifest> waitingForManifest;
         private NativeModCatalogSnapshot loadedModSnapshot;
         private double nextCatalogCapture;
         private NativeModSyncDialog modSyncDialog;
@@ -197,6 +201,17 @@ namespace OniOnline.Runtime
             finally { StarMapDirectory?.Stop(); }
         }
 
+        // The menu and the printing pod reopen an existing room, including a
+        // connection still in progress. The star map can still browse other rooms.
+        internal void OpenLobby()
+        {
+            if (Game.Instance == null && Session == null && !Busy)
+            { BrowseSystems(); return; }
+            HideChat();
+            if (!Enabled) SetEnabled(true);
+            ShowWindow();
+        }
+
         internal void BrowseSystems()
         {
             CloseSystemMap(); BrowsingSystems = true;
@@ -302,7 +317,7 @@ namespace OniOnline.Runtime
             CloseSystemMap(); BrowsingSystems = false;
             if (window != null) { window.Activate(); return; }
             window = OnlineWindow.Create(this);
-            if (Enabled && Session == null && !Busy) Search();
+            if (Enabled && Session == null && !Busy && Error == null) Search();
         }
 
         internal void HideWindow()
@@ -381,18 +396,27 @@ namespace OniOnline.Runtime
             return GameplayFramework.CreateNativeProfile(Nickname, GameVersion, CycleTrimVersion, DlcManager.IsExpansion1Active());
         }
 
+#if ONIONLINE_RUNTIME_PROBE
+        internal void HostRelayProbe()
+        {
+            WithManifest(manifest =>
+            {
+                var profile = Profile();
+                var transport = TcpRoomTransport.Host(IPAddress.Loopback, 0);
+                Attach(transport, profile, "", "oni://127.0.0.1:" + transport.Port, manifest);
+            });
+        }
+#endif
+
         internal void Host()
         {
-            Host(GameplayFramework.UsesWorlds(GameplayFramework.SelectedCapabilities) ? OnlineColonyState.Current : null);
+            Host(OnlineColonyState.Current);
         }
 
         private void Host(OnlineColonyState startColony)
         {
-            Attempt(() =>
+            WithManifest(manifest =>
             {
-                if (Session != null || Busy) throw new InvalidOperationException("already_connected");
-                PrepareModCatalog(true);
-                CaptureConnectionManifest();
                 var profile = Profile();
                 if (!Protocol.ValidText(RoomName, 64)) throw new ArgumentException("invalid_room_name");
                 if (Password.Length > 128) throw new ArgumentException("password_too_long");
@@ -413,7 +437,7 @@ namespace OniOnline.Runtime
                         var transport = TcpRoomTransport.Host(IPAddress.Any, port);
                         hostedPort = transport.Port;
                         hostedPassword = Password.Length > 0;
-                        Attach(transport, profile, Password, "oni://" + LocalAddress() + ":" + transport.Port);
+                        Attach(transport, profile, Password, "oni://" + LocalAddress() + ":" + transport.Port, manifest);
                         try { advertiser = new LanDiscovery(true); Advertise(); }
                         catch (SocketException) { Error = "lan_discovery_unavailable"; }
                     }
@@ -431,11 +455,8 @@ namespace OniOnline.Runtime
 
         private void Join(JoinIntent intent)
         {
-            Attempt(() =>
+            WithManifest(manifest =>
             {
-                if (Session != null || Busy) throw new InvalidOperationException("already_connected");
-                PrepareModCatalog(true);
-                CaptureConnectionManifest();
                 hostStart.Cancel();
                 var profile = intent?.Profile ?? Profile();
                 string password = intent?.Password ?? Password;
@@ -450,12 +471,13 @@ namespace OniOnline.Runtime
                     SteamDirectory().Join(address.LobbyId);
                 }
                 else Attach(TcpRoomTransport.Join(address.Host, address.Port), profile, password,
-                    "oni://" + (address.Host.Contains(":") ? "[" + address.Host + "]" : address.Host) + ":" + address.Port);
+                    "oni://" + (address.Host.Contains(":") ? "[" + address.Host + "]" : address.Host) + ":" + address.Port, manifest);
                 awaitingSystemPreview = GameplayFramework.UsesWorlds(profile.Capabilities);
             });
         }
 
-        private void Attach(IRoomTransport transport, SessionProfile profile, string password, string code)
+        private void Attach(IRoomTransport transport, SessionProfile profile, string password, string code,
+            ModManifest manifest)
         {
             RoomSession next = null;
             WorldCoordinator worlds = null;
@@ -463,7 +485,6 @@ namespace OniOnline.Runtime
             OnlineColonyState boundColony = null;
             try
             {
-                var manifest = CaptureConnectionManifest();
                 var options = POptions.ReadSettings<OnlineOptions>() ?? new OnlineOptions();
                 next = new RoomSession(transport, profile, password, RoomName, options: options.CreateSessionOptions());
                 modSync = new ModSyncSession(next, manifest);
@@ -495,6 +516,11 @@ namespace OniOnline.Runtime
             ModSynchronization = modSync;
             GameplayFramework.Bind(new GameplaySession(next, () => Multiplayer?.StarSystem.State,
                 () => OnlineColonyState.Current?.GameplayState, modSync.IsReady, modSync.AdmissionGenerationFor));
+            if (next.GameplayId == GameplayFramework.BuiltInId)
+            {
+                Relay = new OxygenRelay(next, GameplayFramework.Current, modSync.IsReady);
+                Relay.Changed += () => Revision++;
+            }
             ModSynchronization.Changed += () => { Revision++; GameplayFramework.Current?.Notify(); };
             if (worlds != null && NativeAdapterAvailability.Supports(SessionCapabilities.NativeStarMapV1))
             {
@@ -509,24 +535,64 @@ namespace OniOnline.Runtime
             }
             if (Multiplayer != null) Multiplayer.Changed += () => { Revision++; GameplayFramework.Current?.Notify(); };
             Session.Changed += () => { Revision++; Advertise(); };
-            Session.GameStartRequested += () => { if (Session?.IsHost == true) BeginNativeGame(); };
+            // A loaded colony announces its running state without entering
+            // the new-game flow. Only later menu starts should navigate.
             hostStart.Complete(Session, OnlineColonyState.Current);
+            Session.GameStartRequested += () => { if (Session?.IsHost == true) BeginNativeGame(); };
             if (colonyEntry.Purpose == ColonyEntryPurpose.CreateSystem) colonyEntry.CreationConnected();
             Revision++;
             Advertise();
         }
 
-        private ModManifest CaptureConnectionManifest()
+        internal void WithManifest(System.Action<ModManifest> connect)
         {
-            if (loadedModSnapshot?.IsComplete != true)
+            Attempt(() =>
             {
-                ErrorDetail = NativeModCatalogDiagnostics.Summary(loadedModSnapshot);
-                throw new InvalidOperationException("mod_sync_catalog_unavailable");
+                if (Session != null || Busy) throw new InvalidOperationException("already_connected");
+                PrepareModCatalog(true);
+                waitingForManifest = connect;
+            });
+        }
+
+        private void ContinueConnection()
+        {
+            if (waitingForManifest == null) return;
+            if (loadedModSnapshot?.IsComplete != true && !catalogCaptureStopped) return;
+            NativeModCatalogSnapshot snapshot = loadedModSnapshot;
+            if (snapshot?.IsComplete == true)
+            {
+                if (connectionScan == null) connectionScan = new NativeModCatalog.PendingScan(modCatalog);
+                snapshot = connectionScan.Poll();
+                if (snapshot == null) return;
             }
-            var snapshot = modCatalog.CaptureInstalled();
-            if (!snapshot.IsComplete)
-            { ErrorDetail = NativeModCatalogDiagnostics.Summary(snapshot); throw new InvalidOperationException("mod_sync_restart_required"); }
-            return snapshot.InstalledManifest;
+            var connect = waitingForManifest;
+            waitingForManifest = null;
+            connectionScan = null;
+            Attempt(() =>
+            {
+                if (snapshot?.IsComplete != true)
+                {
+                    ErrorDetail = NativeModCatalogDiagnostics.Summary(snapshot);
+                    throw new InvalidOperationException(loadedModSnapshot?.IsComplete == true ?
+                        "mod_sync_restart_required" : "mod_sync_catalog_unavailable");
+                }
+                connect(snapshot.InstalledManifest);
+            });
+            if (Error != null && Session == null && !Busy)
+            {
+                if (pendingSteamTransport != null || pendingProfile != null)
+                {
+                    hostStart.Cancel();
+                    var cleanup = new RoomCleanup();
+                    var failedTransport = pendingSteamTransport; pendingSteamTransport = null;
+                    var failedDirectory = directory; directory = null;
+                    pendingPassword = null; pendingProfile = null;
+                    cleanup.Dispose("failed_steam_transport", failedTransport);
+                    cleanup.Dispose("failed_steam_directory", failedDirectory);
+                    ReportCleanup(cleanup);
+                }
+                if (colonyEntry.CreationFailed()) ShowCreationFailure();
+            }
         }
 
         private void PrepareModCatalog(bool explicitRetry = false)
@@ -542,11 +608,19 @@ namespace OniOnline.Runtime
             { catalogCaptureStopped = false; catalogCaptureStarted = -1; nextCatalogCapture = 0; }
             if (catalogCaptureStopped || now < nextCatalogCapture) return;
             if (catalogCaptureStarted < 0) catalogCaptureStarted = now;
+            if (initialScan == null) initialScan = new NativeModCatalog.PendingScan(modCatalog);
+            var captured = initialScan.Poll();
+            if (captured == null) return;
+            initialScan = null;
             nextCatalogCapture = now + 2;
-            loadedModSnapshot = modCatalog.CaptureLoadedSnapshot();
+            loadedModSnapshot = captured;
             if (!loadedModSnapshot.IsComplete &&
                 !NativeModCatalogDiagnostics.ShouldRetryInitial(loadedModSnapshot, now - catalogCaptureStarted))
+            {
                 catalogCaptureStopped = true;
+                Debug.LogWarning("[OniOnline] " + NativeModCatalogDiagnostics.Summary(loadedModSnapshot) +
+                    " (" + string.Join(", ", loadedModSnapshot.Issues.Where(i => i.Blocking).Select(i => i.Code).Distinct()) + ")");
+            }
         }
 
         private void UpdateModSynchronization(double now)
@@ -730,19 +804,16 @@ namespace OniOnline.Runtime
             directory.Ready += (transport, code) =>
             {
                 if (!ReferenceEquals(directory, owner)) { transport.Dispose(); return; }
-                try { Attach(transport, pendingProfile, pendingPassword, code); }
-                catch (Exception error)
+                // The loader may have changed during Steam matchmaking. Repeat
+                // the disk check off-thread, retaining ownership until Attach or Leave.
+                pendingSteamTransport = transport;
+                waitingForManifest = manifest =>
                 {
-                    Error = error is InvalidOperationException || error is ArgumentException ? error.Message : "network_failed";
-                    if (ReferenceEquals(directory, owner)) directory = null;
-                    hostStart.Cancel();
-                    var cleanup = new RoomCleanup();
-                    cleanup.Dispose("failed_steam_directory", owner);
-                    ReportCleanup(cleanup);
-                    Debug.LogWarning("[OniOnline] Connection setup failed: " + error.GetType().Name);
-                    if (colonyEntry.CreationFailed()) ShowCreationFailure();
-                }
-                finally { pendingPassword = null; pendingProfile = null; Revision++; }
+                    pendingSteamTransport = null;
+                    Attach(transport, pendingProfile, pendingPassword, code, manifest);
+                    pendingPassword = null; pendingProfile = null;
+                };
+                Revision++;
             };
             directory.Failed += reason => {
                 if (!ReferenceEquals(directory, owner)) return;
@@ -781,10 +852,12 @@ namespace OniOnline.Runtime
 
         internal void Leave()
         {
+            waitingForManifest = null; connectionScan = null;
             pendingPreviewJoin = null;
             planetEntryDialog?.Dispose(); planetEntryDialog = null;
             colonyEntry.ConnectionEnded();
             var gameplay = GameplayFramework.Current;
+            Relay?.Dispose(); Relay = null;
             GameplayFramework.Bind(null);
             gameplay?.Dispose();
             // Detach all owners first. A failed UI/native close cannot strand the rest,
@@ -801,6 +874,7 @@ namespace OniOnline.Runtime
             var oldAdvertiser = advertiser; advertiser = null;
             var oldScanner = scanner; scanner = null;
             var oldDirectory = directory; directory = null;
+            var oldPendingTransport = pendingSteamTransport; pendingSteamTransport = null;
             pendingProfile = null; pendingPassword = null;
             hostStart.Cancel();
             RoomCode = ""; awaitingSystemPreview = false;
@@ -815,6 +889,7 @@ namespace OniOnline.Runtime
             cleanup.Dispose("room_session", oldSession);
             cleanup.Dispose("lan_advertiser", oldAdvertiser);
             cleanup.Dispose("lan_scanner", oldScanner);
+            cleanup.Dispose("steam_pending", oldPendingTransport);
             cleanup.Dispose("steam_directory", oldDirectory);
             // HomeSystemName may call Ensure -> DefaultHomeName -> the lazy SteamManager
             // getter. A shutdown path must not create a new manager/SDK instance.
@@ -1100,8 +1175,14 @@ namespace OniOnline.Runtime
             }
         }
 
+#if ONIONLINE_RUNTIME_PROBE
+        internal float NetworkFrameMs { get; private set; }
+#endif
         private void Update()
         {
+#if ONIONLINE_RUNTIME_PROBE
+            long frameStart = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             try
             {
                 var colony = OnlineColonyState.Current;
@@ -1126,6 +1207,7 @@ namespace OniOnline.Runtime
 
                 double now = Time.realtimeSinceStartupAsDouble;
                 PrepareModCatalog();
+                ContinueConnection();
                 if (Session != null)
                 {
                     if (Session.IsHost && colony != null && !ReferenceEquals(moderationColony, colony))
@@ -1137,6 +1219,7 @@ namespace OniOnline.Runtime
                     GameplayFramework.Current?.Pump(now);
                     Session.Pump();
                     ModSynchronization?.Pump(now);
+                    Relay?.Pump(now);
                     UpdateModSynchronization(now);
                     if (Multiplayer != null) Multiplayer.Pump(Time.realtimeSinceStartupAsDouble);
                     StarMapDirectory?.Pump(Time.realtimeSinceStartupAsDouble);
@@ -1185,6 +1268,13 @@ namespace OniOnline.Runtime
                 Error = error.Message == "moderation_state_invalid" ? error.Message : "network_failed";
                 Leave();
             }
+#if ONIONLINE_RUNTIME_PROBE
+            finally
+            {
+                NetworkFrameMs = (float)((System.Diagnostics.Stopwatch.GetTimestamp() - frameStart) *
+                    1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            }
+#endif
         }
 
         private void Advertise()
@@ -1295,6 +1385,7 @@ namespace OniOnline.Runtime
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            if (waitingForManifest != null) Leave();
             if (scene.name == "frontend")
             {
                 CancelNativeNavigation();
