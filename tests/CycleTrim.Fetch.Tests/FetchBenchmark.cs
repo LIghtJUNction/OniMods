@@ -194,6 +194,13 @@ namespace CycleTrim.Fetch.Tests
             yield return new Scenario("empty", new FetchRegression.Input[0], 200000);
             yield return new Scenario("short-distinct", Enumerable.Range(0, 4)
                 .Select(i => new FetchRegression.Input(i, i)).ToArray(), 100000);
+            yield return new Scenario("single-key-shared-cell", Enumerable.Range(0, 4096)
+                .Select(i => new FetchRegression.Input(i, 1, cell: 10)).ToArray(), 800);
+            yield return new Scenario("single-key-improving", Enumerable.Range(0, 4096)
+                .Select(i => new FetchRegression.Input(i, 1, cost: 4096 - i)).ToArray(), 800);
+            yield return new Scenario("late-second-key", Enumerable.Range(0, 4096)
+                .Select(i => new FetchRegression.Input(i, 1, priority: i == 4095 ? 6 : 5,
+                    cost: i % 127)).ToArray(), 800);
             yield return new Scenario("all-distinct", Enumerable.Range(0, 4096)
                 .Select(i => new FetchRegression.Input(i, i)).ToArray(), 400);
             yield return new Scenario("many-duplicates", Enumerable.Range(0, 4096)

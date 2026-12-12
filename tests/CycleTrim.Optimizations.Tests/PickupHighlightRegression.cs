@@ -102,6 +102,17 @@ namespace CycleTrim.Optimizations.Tests
             Check(row.VanillaCalls == 5 && Same(second.HighlightColour, row.HighlightColor), "setter failure releases visit state");
             row.Hover(false);
 
+            row.Hover(true);
+            ClusterManager.Instance = null;
+            row.Hover(false);
+            Check(row.VanillaCalls == 5 && Same(first.HighlightColour, Color.black)
+                && Same(row.Background.color, new Color()), "world unload still clears a cached hover");
+            Reset().Items[1] = items;
+            row.Hover(true);
+            Check(row.VanillaCalls == 5 && Same(first.HighlightColour, row.HighlightColor),
+                "unloading during hover does not divert the next enter to vanilla");
+            row.Hover(false);
+
             var unavailable = new ResourceEntry();
             ClusterManager.Instance = null;
             unavailable.Hover(true);

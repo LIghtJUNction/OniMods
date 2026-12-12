@@ -54,14 +54,14 @@ public static class Grid {
     public static byte[] WorldIdx = { 0, 0, 1, 1, 2, 2 };
     public static bool IsValidCell(int cell) => cell >= 0 && cell < WorldIdx.Length;
 }
-public class WorldContainer { public int ParentWorldId; }
+public class WorldContainer { public int id, ParentWorldId; }
 public class ClusterManager {
     public static readonly ClusterManager Instance = new();
-    public readonly Dictionary<int, WorldContainer> Worlds = new() {
-        [0] = new() { ParentWorldId = 0 }, [1] = new() { ParentWorldId = 1 }, [2] = new() { ParentWorldId = 0 }
+    public List<WorldContainer> WorldContainers { get; } = new() {
+        new() { id = 0, ParentWorldId = 0 }, new() { id = 1, ParentWorldId = 1 },
+        new() { id = 2, ParentWorldId = 0 }
     };
-    public WorldContainer GetWorld(int id) => Worlds.GetValueOrDefault(id);
-    public IEnumerable<int> GetWorldIDsSorted() => Worlds.Keys;
+    public WorldContainer GetWorld(int id) => WorldContainers.Find(world => world.id == id);
 }
 public class HandleVector<T> { public readonly record struct Handle(int Value); }
 public class KCompactedVector<T> {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using CycleTrim.Core;
 using HarmonyLib;
 
@@ -136,15 +137,12 @@ namespace CycleTrim.Patches
                 Dictionary<int, int> ___cellCosts)
             {
                 // Capture once, including across callbacks and nested updates.
-                // The ordinary path keeps the established dictionary loop.
                 var compact = FetchLayoutExperiment.Compact;
                 FetchLayoutExperiment.RecordUpdate(compact);
                 if (compact)
                     return UpdateCompact(__instance, worker_navigator, worker, ___cellCosts);
 
-                var candidates = ThreadLocalObjectPool<
-                    Dictionary<PickupKey, FetchManager.Pickup>>.Rent();
-
+                var candidates = ThreadLocalObjectPool<PickupWinners>.Rent();
                 try
                 {
                     ___cellCosts.Clear();
@@ -169,37 +167,75 @@ namespace CycleTrim.Patches
                             continue;
                         }
 
-                        var pickup = new FetchManager.Pickup
-                        {
-                            pickupable = pickupable,
-                            tagBitsHash = fetchable.tagBitsHash,
-                            PathCost = (ushort)pathCost,
-                            masterPriority = fetchable.masterPriority,
-                            freshness = fetchable.freshness,
-                            foodQuality = fetchable.foodQuality
-                        };
-                        var key = new PickupKey(pickup.tagBitsHash, pickup.masterPriority);
-                        if (!candidates.TryGetValue(key, out var current)
-                            || IsBetter(pickup, current))
-                        {
-                            candidates[key] = pickup;
-                        }
+                        candidates.Consider(fetchable, (ushort)pathCost);
                     }
 
-                    foreach (var candidate in candidates.Values)
-                    {
-                        __instance.finalPickups.Add(candidate);
-                    }
-
-                    __instance.finalPickups.Sort(FinalPickupOrder);
+                    candidates.AppendTo(__instance.finalPickups);
+                    // Reentrant callbacks may already have published other results.
+                    if (__instance.finalPickups.Count > 1)
+                        __instance.finalPickups.Sort(FinalPickupOrder);
                     return false;
                 }
                 finally
                 {
                     candidates.Clear();
-                    ThreadLocalObjectPool<
-                        Dictionary<PickupKey, FetchManager.Pickup>>.Return(candidates);
+                    ThreadLocalObjectPool<PickupWinners>.Return(candidates);
                 }
+            }
+
+            // Each slot holds one exact (tag, priority) group. Collisions use
+            // the dictionary, so the slot count affects cost, never grouping.
+            private sealed class PickupWinners
+            {
+                private const int SlotCount = 64;
+                private readonly FetchManager.Pickup[] slots = new FetchManager.Pickup[SlotCount];
+                private readonly int[] used = new int[SlotCount];
+                private readonly Dictionary<PickupKey, FetchManager.Pickup> overflow =
+                    new Dictionary<PickupKey, FetchManager.Pickup>();
+                private int count;
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                internal void Consider(FetchManager.Fetchable item, ushort cost)
+                {
+                    var key = new PickupKey(item.tagBitsHash, item.masterPriority);
+                    int index = key.GetHashCode() & (SlotCount - 1);
+                    ref var winner = ref slots[index];
+                    if (ReferenceEquals(winner.pickupable, null))
+                        used[count++] = index;
+                    else if (winner.tagBitsHash != item.tagBitsHash || winner.masterPriority != item.masterPriority)
+                    {
+                        if (!overflow.TryGetValue(key, out var other) ||
+                            IsBetter(cost, item.foodQuality, item.freshness, in other))
+                            overflow[key] = Pickup(item, cost);
+                        return;
+                    }
+                    else if (!IsBetter(cost, item.foodQuality, item.freshness, in winner))
+                        return;
+                    winner = Pickup(item, cost);
+                }
+
+                internal void AppendTo(List<FetchManager.Pickup> result)
+                {
+                    for (int i = 0; i < count; i++) result.Add(slots[used[i]]);
+                    if (overflow.Count != 0) result.AddRange(overflow.Values);
+                }
+
+                internal void Clear()
+                {
+                    for (int i = 0; i < count; i++) slots[used[i]] = default;
+                    count = 0;
+                    overflow.Clear();
+                }
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            private static FetchManager.Pickup Pickup(FetchManager.Fetchable item, ushort cost)
+            {
+                return new FetchManager.Pickup {
+                    pickupable = item.pickupable, tagBitsHash = item.tagBitsHash,
+                    PathCost = cost, masterPriority = item.masterPriority,
+                    freshness = item.freshness, foodQuality = item.foodQuality
+                };
             }
 
             private static bool UpdateCompact(
@@ -229,19 +265,11 @@ namespace CycleTrim.Patches
                         if (pathCost == -1)
                             continue;
 
-                        var pickup = new FetchManager.Pickup
-                        {
-                            pickupable = pickupable,
-                            tagBitsHash = fetchable.tagBitsHash,
-                            PathCost = (ushort)pathCost,
-                            masterPriority = fetchable.masterPriority,
-                            freshness = fetchable.freshness,
-                            foodQuality = fetchable.foodQuality
-                        };
+                        var pickup = Pickup(fetchable, (ushort)pathCost);
                         var key = new PickupKey(pickup.tagBitsHash, pickup.masterPriority);
                         if (!candidates.TryGetIndex(key, out var index))
                             candidates.Add(key, pickup);
-                        else if (IsBetter(pickup, candidates[index]))
+                        else if (IsBetter(pickup.PathCost, pickup.foodQuality, pickup.freshness, candidates[index]))
                             candidates[index] = pickup;
                     }
 
@@ -257,21 +285,12 @@ namespace CycleTrim.Patches
                 }
             }
 
-            private static bool IsBetter(
-                FetchManager.Pickup candidate,
-                FetchManager.Pickup current)
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            private static bool IsBetter(ushort cost, int quality, int freshness, in FetchManager.Pickup current)
             {
-                if (candidate.PathCost != current.PathCost)
-                {
-                    return candidate.PathCost < current.PathCost;
-                }
-
-                if (candidate.foodQuality != current.foodQuality)
-                {
-                    return candidate.foodQuality > current.foodQuality;
-                }
-
-                return candidate.freshness > current.freshness;
+                if (cost != current.PathCost) return cost < current.PathCost;
+                if (quality != current.foodQuality) return quality > current.foodQuality;
+                return freshness > current.freshness;
             }
         }
 

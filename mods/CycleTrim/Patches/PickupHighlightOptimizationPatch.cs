@@ -76,8 +76,17 @@ namespace CycleTrim.Patches
                 return true;
             }
 
-            if (ClusterManager.Instance == null || ClusterManager.Instance.activeWorld == null
-                || ClusterManager.Instance.activeWorld.worldInventory == null)
+            // A cached hover owns its exit even after the active world unloads.
+            // Release stale controllers on repeated enters before taking a fallback.
+            for (int i = 0; i < state.Highlighted.Count; i++)
+            {
+                var previous = state.Highlighted[i];
+                if (previous != null) previous.HighlightColour = Color.black;
+            }
+            state.Highlighted.Clear();
+
+            if (is_hovering && (ClusterManager.Instance == null || ClusterManager.Instance.activeWorld == null
+                || ClusterManager.Instance.activeWorld.worldInventory == null))
             {
                 state.UseVanilla = true;
                 return true;
@@ -99,23 +108,7 @@ namespace CycleTrim.Patches
                     ? (Color)backgroundHoverField.GetValue(__instance)
                     : new Color(0f, 0f, 0f, 0f), null);
 
-            if (!is_hovering)
-            {
-                for (int i = 0; i < state.Highlighted.Count; i++)
-                {
-                    var controller = state.Highlighted[i];
-                    if (controller != null) controller.HighlightColour = Color.black;
-                }
-                state.Highlighted.Clear();
-                return false;
-            }
-
-            for (int i = 0; i < state.Highlighted.Count; i++)
-            {
-                var previous = state.Highlighted[i];
-                if (previous != null) previous.HighlightColour = Color.black;
-            }
-            state.Highlighted.Clear();
+            if (!is_hovering) return false;
 
             var tag = (Tag)tagField.GetValue(__instance);
             var colour = (Color)colourField.GetValue(__instance);

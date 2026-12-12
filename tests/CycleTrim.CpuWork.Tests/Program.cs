@@ -44,10 +44,23 @@ try {
     first.UpdateCachedCell(3);
     manager.UpdatePickups(nav, worker);
     Check(manager.Result.Count == 1 && ReferenceEquals(manager.Result[0].pickupable, rocket), "cross-world move invalidates membership");
-    ClusterManager.Instance.Worlds[2].ParentWorldId = 1;
+    var worlds = ClusterManager.Instance.WorldContainers;
+    var interior = worlds[2];
+    interior.ParentWorldId = 1;
     manager.UpdatePickups(nav, worker);
     Check(manager.Result.Count == 0, "rocket parent migration invalidates index");
-    first.UpdateCachedCell(0); rocket.UpdateCachedCell(1);
+    worlds.Remove(interior);
+    manager.UpdatePickups(nav, worker);
+    Check(manager.Result.Any(p => p.pickupable == rocket), "missing world invalidates the partition and uses vanilla candidates");
+    worlds.Add(interior);
+    manager.UpdatePickups(nav, worker);
+    Check(manager.Result.Count == 0, "returning world is partitioned again");
+    // No other pickup may invalidate the group between these two operations.
+    rocket.UpdateCachedCell(1);
+    manager.UpdatePickups(nav, worker);
+    Check(manager.Result.Count == 1 && ReferenceEquals(manager.Result[0].pickupable, rocket),
+        "pickup leaving a reparented rocket re-enters its original world");
+    first.UpdateCachedCell(0);
     manager.UpdatePickups(nav, worker);
     var chore = new FetchChore { criteria = FetchChore.MatchCriteria.MatchTags, tagsFirst = new Tag(9) };
     Check(manager.FindFetchTarget(new Storage(), chore) == null, "empty tag index");

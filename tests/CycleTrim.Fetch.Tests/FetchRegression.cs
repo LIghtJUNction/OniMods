@@ -60,6 +60,7 @@ namespace CycleTrim.Fetch.Tests
             Check(!FetchTestControl.Compact, "real controller starts on baseline");
             ControllerLifecycle();
             WinnersTiesAndCollisions();
+            SingleKeyAndMixedPriorities();
             LosingDuplicatesPreserveWinners();
             IntegerAndPathBoundaries();
             IndexedWorldCandidates();
@@ -123,11 +124,47 @@ namespace CycleTrim.Fetch.Tests
             var collisions = Enumerable.Range(0, 96)
                 .Select(i => new Input(i, i, unchecked(i * 397), 96 - i)).ToArray();
             CompareCase(collisions.Concat(collisions.Reverse()).ToArray(), "equal hash, distinct keys");
+            var full = Enumerable.Range(0, 128).Select(i => new Input(i, i, cost: 200 - i));
+            var replacements = Enumerable.Range(0, 128).Select(i => new Input(128 + i, i, cost: 1));
+            CompareCase(full.Concat(replacements).ToArray(), "replace winners in every direct slot and overflow");
             CompareCase(new[] {
                 new Input(1, 1, cost: -1), new Input(2, 2, eligible: false),
                 new Input(3, 3, cost: 99, cell: 10), new Input(4, 3, cost: 1, cell: 10),
                 new Input(5, 5, cost: -1, cell: 20), new Input(6, 6, cost: 3, cell: 20)
             }, "eligibility, unreachable and first cell cost reuse");
+        }
+
+        private static void SingleKeyAndMixedPriorities()
+        {
+            var input = new List<Input> {
+                new Input(1, 9, eligible: false),
+                new Input(2, 8, cost: -1)
+            };
+            // A default-valued key is valid. Preserve the first equal winner even
+            // if another priority appears only at the end of a long run.
+            for (int i = 0; i < 128; i++)
+                input.Add(new Input(i + 3, 0, 0, cost: 128 - i));
+            input.Add(new Input(131, 0, 0, cost: 1));
+            CompareCase(input.ToArray(), "single key with late tie", (owner, route, trace) =>
+                owner.fetchables.Items[130].pickupable.OnEligibility = () =>
+                {
+                    trace.Add(Picks(owner));
+                    owner.finalPickups.Add(new FetchManager.Pickup { tagBitsHash = 7 });
+                });
+
+            input.Add(new Input(132, 0, 1, cost: 10));
+            CompareCase(input.ToArray(), "last candidate changes priority only");
+            input.Add(new Input(133, -1, 0, cost: 5));
+            input.Add(new Input(134, 0, 0, cost: 1, quality: 1));
+            input.Add(new Input(135, 0, 1, cost: 1));
+            CompareCase(input.ToArray(), "both earlier keys improve after another group arrives");
+
+            CompareCase(new[] { new Input(1, 1, cost: -1) }, "no reachable candidates still sorts callback results",
+                (owner, route, trace) => owner.fetchables.Items[0].pickupable.OnNavigation = () =>
+                {
+                    owner.finalPickups.Add(new FetchManager.Pickup { tagBitsHash = 7 });
+                    owner.finalPickups.Add(new FetchManager.Pickup { tagBitsHash = 2 });
+                });
         }
 
         private static void IntegerAndPathBoundaries()

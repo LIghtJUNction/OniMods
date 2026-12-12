@@ -54,8 +54,8 @@ internal sealed class FetchManager
     {
         public Pickupable pickupable;
         public int tagBitsHash;
-        public int masterPriority;
         public ushort PathCost;
+        public int masterPriority;
         public int freshness;
         public int foodQuality;
     }
