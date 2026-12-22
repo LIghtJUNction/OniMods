@@ -610,7 +610,7 @@ dependencies = [
 [[package]]
 name = "zhex"
 version = "0.1.3"
-source = "git+https://github.com/LIghtJUNction/zhex.git#52515207f9d97a2580182169b611b4763366b328"
+source = "git+https://github.com/LIghtJUNction/zhex.git#885759d5593a1e4ea808efc99c00306cd0522bbb"
 
 [[package]]
 name = "zip"
