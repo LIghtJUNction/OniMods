@@ -130,12 +130,27 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Jint" Version="4.18.2" />
+    <!-- Force the netstandard2.0 assets: Jint's net462 DLL has a static
+         typeof(System.Runtime.CompilerServices.Closure) reference that throws
+         TypeLoadException on CoreCLR (OniMoono / .NET 10). -->
+    <PackageReference Include="Jint" Version="4.18.2" GeneratePathProperty="true" ExcludeAssets="all" />
+    <PackageReference Include="Acornima" Version="1.9.1" GeneratePathProperty="true" ExcludeAssets="all" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="Toon.Format" Version="1.0.0" />
     <PackageReference Include="Markdig" Version="1.4.2" />
     <!-- Unity Mono does not provide the ValueTuple facade assumed by net48 NuGet resolution. -->
     <PackageReference Include="System.ValueTuple" Version="4.6.1" GeneratePathProperty="true" ExcludeAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Jint">
+      <HintPath>$(PkgJint)/lib/netstandard2.0/Jint.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Acornima">
+      <HintPath>$(PkgAcornima)/lib/netstandard2.0/Acornima.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
 
   <!-- 构建后生成元数据文件 -->
