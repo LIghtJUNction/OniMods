@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## Unreleased
+
+- Wires, pipes and their bridges can be placed on a tile with a plant, as in the game. The plant is no longer reported as an obstruction for them, nor marked for uprooting by `autoUprootObstructions`.
+- 电线、管道及其桥接可以放置在有植物的格子上，与游戏行为一致。植物不再被视为这类建筑的障碍，也不会因 `autoUprootObstructions` 被标记为铲除。
+
 ## 2026-12-12 — 0.2.13
 
 - Rank world search groups by their nearest, heaviest or hottest member before applying the limit. Use the area's world by default, enforce cell scan limits on explicit rectangles and patterns, honor singular kind filters, skip objects without valid positions and link the options dialog to the current Workshop item.

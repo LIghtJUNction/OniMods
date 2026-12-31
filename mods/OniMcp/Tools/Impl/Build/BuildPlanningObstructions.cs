@@ -41,6 +41,8 @@ namespace OniMcp.Tools
                     });
                 }
 
+                if (PassesBehindPlants(placementDef, placement.PrefabId))
+                    continue;
                 foreach (var uproot in UprootableObstructionsAtCell(cellInfo.Cell, placement.WorldId))
                 {
                     uproot["x"] = cellInfo.X;
@@ -122,7 +124,9 @@ namespace OniMcp.Tools
             var digTargets = placement.Footprint
                 .Where(cell => IsNaturalDiggableSolidCell(cell.Cell, placement.WorldId))
                 .ToList();
+            bool passesBehindPlants = PassesBehindPlants(ResolveBuildingDefForPlacement(placement), placement.PrefabId);
             var uprootTargets = placement.Footprint
+                .Where(cell => !passesBehindPlants)
                 .SelectMany(cell => UprootablesAtCell(cell.Cell, placement.WorldId).Select(uprootable => new { cell, uprootable }))
                 .GroupBy(item => item.uprootable.gameObject.GetInstanceID())
                 .Select(group => group.First())
@@ -280,6 +284,13 @@ namespace OniMcp.Tools
                 ["truncatedTargets"] = Math.Max(0, targetResults.Count - 50),
                 ["note"] = "Natural solid cells were marked for digging and uprootable plants were marked for removal; the build planner will still attempt to place the build blueprint on the same cells."
             };
+        }
+
+        // Wires, pipes and their bridges have object layers of their own. The game uproots a plant only
+        // for a building on the Building layer (Constructable.PlaceDiggables), so these go behind it.
+        private static bool PassesBehindPlants(BuildingDef def, string prefabId)
+        {
+            return def != null && IsUtilityPrefab(prefabId) && def.ObjectLayer != ObjectLayer.Building;
         }
 
         private static IEnumerable<Dictionary<string, object>> UprootableObstructionsAtCell(int cell, int worldId)
