@@ -103,5 +103,6 @@
     <Compile Include="../../mods/OniMcp/Tools/Impl/Navigation/CameraTools.cs" Link="Source/CameraTools.cs" />
     <Compile Include="../../mods/OniMcp/Tools/Impl/Navigation/CameraFramingPolicy.cs" Link="Source/CameraFramingPolicy.cs" />
     <Compile Include="../../mods/OniMcp/Tools/Impl/World/TokenizerAlignedTextMap.cs" Link="Source/TokenizerAlignedTextMap.cs" />
+    <Compile Include="../../mods/OniMcp/Tools/Impl/World/OniWikiTokenCatalog.cs" Link="Source/OniWikiTokenCatalog.cs" />
   </ItemGroup>
 </Project>

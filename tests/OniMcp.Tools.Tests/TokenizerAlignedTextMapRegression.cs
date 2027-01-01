@@ -28,6 +28,9 @@ internal static class TokenizerAlignedTextMapRegression
         // 6. 1D/2D geometry expansion (vertical line, horizontal stride, L-path dedup, rect tiling, diagonal rejection).
         checks += AssertGeometryExpansion();
 
+        // 8. Complete 1-to-1 ONI Wiki token catalog bijection & round-trip.
+        checks += AssertWikiTokenCatalogBijection();
+
         // 7. Multi-cell footprint anchor resolution (1-cell anchor, side-by-side 1-cell anchors, tiled WxH, hole/partial rejection).
         checks += AssertMultiCellFootprintAnchors();
 
@@ -286,6 +289,50 @@ internal static class TokenizerAlignedTextMapRegression
         if (TokenizerAlignedTextMap.ResolveFootprintAnchors("Bed", "Neutral", 2, 2, bad, out _, out err))
             throw new Exception("Ambiguous 3x2 footprint for 2x2 building must be rejected.");
         checks++;
+
+        return checks;
+    }
+
+
+    private static int AssertWikiTokenCatalogBijection()
+    {
+        int checks = 0;
+        var entries = OniWikiTokenCatalog.AllEntries;
+        if (entries.Length < 900)
+            throw new Exception($"Expected full ONI Wiki token catalog (>=900 entries), got {entries.Length}");
+        checks++;
+
+        var seenTokens = new HashSet<string>(StringComparer.Ordinal);
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var axisSet = new HashSet<string>(TokenizerAlignedTextMap.AxisDigitWords, StringComparer.Ordinal);
+        axisSet.Add("ten");
+
+        foreach (var e in entries)
+        {
+            AssertCleanSingleWord(e.Token, "OniWikiTokenCatalog:" + e.Category + ":" + e.Id);
+            if (axisSet.Contains(e.Token))
+                throw new Exception($"Catalog token '{e.Token}' collides with reserved axis word.");
+            if (!seenTokens.Add(e.Token))
+                throw new Exception($"Duplicate token '{e.Token}' in OniWikiTokenCatalog.");
+            string key = e.Category + ":" + e.Id;
+            if (!seenKeys.Add(key))
+                throw new Exception($"Duplicate key '{key}' in OniWikiTokenCatalog.");
+            if (!OniWikiTokenCatalog.TryGetByToken(e.Token, out OniWikiTokenEntry rev) || rev.Id != e.Id || rev.Category != e.Category)
+                throw new Exception($"Reverse lookup failed for token '{e.Token}'.");
+            if (!OniWikiTokenCatalog.TryGetByKey(e.Category, e.Id, out OniWikiTokenEntry fwd) || fwd.Token != e.Token)
+                throw new Exception($"Forward lookup failed for key '{key}'.");
+            checks++;
+        }
+
+        if (!OniWikiTokenCatalog.TryGetToken("Water", out string waterTok) || waterTok != "water")
+            throw new Exception("Water must map to 'water'.");
+        if (!OniWikiTokenCatalog.TryGetToken("Oxygen", out string o2Tok) || o2Tok != "air")
+            throw new Exception("Oxygen must map to 'air'.");
+        if (!OniWikiTokenCatalog.TryGetToken("Ladder", out string ladTok) || ladTok != "ladder")
+            throw new Exception("Ladder must map to 'ladder'.");
+        if (!OniWikiTokenCatalog.TryGetToken("Bed", out string bedTok) || bedTok != "bed")
+            throw new Exception("Bed must map to 'bed'.");
+        checks += 4;
 
         return checks;
     }

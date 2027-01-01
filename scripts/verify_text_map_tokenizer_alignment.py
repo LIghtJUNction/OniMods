@@ -12,6 +12,7 @@ READ_TOOLS_CS = ROOT / "mods/OniMcp/Tools/Impl/World/WorldTextMapReadTools.cs"
 AGENT_DASHBOARD_CS = ROOT / "mods/OniMcp/Tools/Entry/AgentControlDashboard.cs"
 AGENT_DIG_BUILD_CS = ROOT / "mods/OniMcp/Tools/Entry/AgentControlDigBuild.cs"
 FOOTPRINTS_CS = ROOT / "mods/OniMcp/Tools/WorldEditor/WorldEditorMapEditFootprints.cs"
+WIKI_CATALOG_CS = ROOT / "mods/OniMcp/Tools/Impl/World/OniWikiTokenCatalog.cs"
 
 ENCODINGS = ("o200k_base", "cl100k_base")
 
@@ -156,12 +157,50 @@ def verify_real_tokenizers(axis_words: list[str], cell_words: list[str]) -> None
         )
 
 
+
+
+def verify_wiki_catalog_bijection() -> None:
+    import tiktoken
+
+    src = WIKI_CATALOG_CS.read_text(encoding="utf-8")
+    entries = re.findall(
+        r'new OniWikiTokenEntry\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]*)",\s*"([^"]*)"\)',
+        src,
+    )
+    if len(entries) < 900:
+        raise AssertionError(f"Expected >=900 entries in OniWikiTokenCatalog.cs, got {len(entries)}")
+
+    reserved = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"}
+    keys = [f"{cat}:{item_id}" for cat, item_id, _tok, _en, _zh in entries]
+    tokens = [tok for _cat, _item_id, tok, _en, _zh in entries]
+    if len(keys) != len(set(keys)):
+        raise AssertionError("Duplicate Category:Id key in OniWikiTokenCatalog.cs")
+    if len(tokens) != len(set(tokens)):
+        raise AssertionError("Duplicate token in OniWikiTokenCatalog.cs (must be 1-to-1 bijection)")
+    if set(tokens) & reserved:
+        raise AssertionError(f"OniWikiTokenCatalog tokens collide with reserved axis words: {set(tokens) & reserved}")
+
+    for enc_name in ENCODINGS:
+        enc = tiktoken.get_encoding(enc_name)
+        for tok in tokens:
+            t = enc.encode(" " + tok)
+            if len(t) != 1:
+                raise AssertionError(f"[{enc_name}] Wiki catalog token {tok!r} is {len(t)} tokens (expected 1)")
+        for i in range(len(tokens)):
+            w1 = tokens[i]
+            w2 = tokens[(i + 1) % len(tokens)]
+            if len(enc.encode(f" {w1} {w2}")) != 2:
+                raise AssertionError(f"[{enc_name}] Wiki catalog pair ({w1}, {w2}) merged/split")
+        print(f"OK: {enc_name} verified 1-to-1 ONI Wiki catalog ({len(entries)} items, zero collisions, all strictly 1 token)")
+
+
 def main() -> int:
     src = TOKENIZER_CS.read_text(encoding="utf-8")
     axis_words = extract_string_array(src, "AxisDigitWords")
     cell_words = extract_string_array(src, "AllCellWords")
     verify_source_contracts(axis_words, cell_words)
     verify_real_tokenizers(axis_words, cell_words)
+    verify_wiki_catalog_bijection()
     return 0
 
 
