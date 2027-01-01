@@ -35,7 +35,7 @@ EnumValues = new List<string> { "state", "world", "area", "buildings", "resource
                 ["action"] = new McpToolParameter
                 {
                     Type = "string",
-Description = "state=current/current_state/overview; world=cell_info/cell_detail/text_map/search/layout_candidates/reachable_area; area=define/get/list/blocks/merge/forget; buildings=list/summary; resources=inventory/food/search_items/pins/set_pin; infrastructure=power_summary/power_ports/ports/nearby_ports/rooms.",
+Description = "state=current/current_state/overview; world=cell_info/cell_detail/text_map/token_lookup/search/layout_candidates/reachable_area; area=define/get/list/blocks/merge/forget; buildings=list/summary; resources=inventory/food/search_items/pins/set_pin; infrastructure=power_summary/power_ports/ports/nearby_ports/rooms.",
                     Required = true
                 },
                 ["kind"] = new McpToolParameter
@@ -110,6 +110,8 @@ case "current":
 case "overview":
 return CurrentStateReadTools.ReadCurrent(args);
 case "world":
+if (action == "token_lookup" || action == "token_search")
+return CallToolResult.Text(OniWikiTokenCatalog.FormatQueryResponse(args["query"]?.ToString() ?? args["target"]?.ToString() ?? args["search"]?.ToString() ?? args["id"]?.ToString(), args["category"]?.ToString(), ToolUtil.GetInt(args, "limit") ?? 5));
 if (action == "current" || action == "current_state" || action == "overview")
 return CurrentStateReadTools.ReadCurrent(args);
 return WorldAnalysisTools.ReadWorldControl().Handler(args);

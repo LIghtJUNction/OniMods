@@ -81,6 +81,10 @@ def verify_source_contracts(axis_words: list[str], cell_words: list[str]) -> Non
     # Verify WorldEditorMapEditFootprints delegates multi-cell anchor resolution to TokenizerAlignedTextMap
     if "TokenizerAlignedTextMap.ResolveFootprintAnchors" not in fp_src:
         raise AssertionError("WorldEditorMapEditFootprints.cs must delegate to TokenizerAlignedTextMap.ResolveFootprintAnchors")
+    if "token_lookup" not in (ROOT / "mods/OniMcp/Tools/Entry/AgentControlTools.cs").read_text(encoding="utf-8"):
+        raise AssertionError("AgentControlTools.cs must expose token_lookup")
+    if "token_lookup" not in (ROOT / "mods/OniMcp/Tools/Entry/ReadTools.cs").read_text(encoding="utf-8"):
+        raise AssertionError("ReadTools.cs must expose token_lookup")
 
 
 def verify_real_tokenizers(axis_words: list[str], cell_words: list[str]) -> None:
@@ -164,7 +168,7 @@ def verify_wiki_catalog_bijection() -> None:
 
     src = WIKI_CATALOG_CS.read_text(encoding="utf-8")
     entries = re.findall(
-        r'new OniWikiTokenEntry\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]*)",\s*"([^"]*)"\)',
+        r'new OniWikiTokenEntry\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]*)",\s*"([^"]*)",',
         src,
     )
     if len(entries) < 900:

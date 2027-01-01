@@ -44,7 +44,7 @@ namespace OniMcp.Tools
                 Description = "Agent-friendly entry with raw x/y coordinates. "
                     + "Reads: action=dashboard (dupe vitals with head-cell gas, reachable food (unreachable food listed separately), stocks, power, alerts, notifications, research, pod timer, pending/unsupplied builds, unreachable orders, disabled buildings, warnings) | "
                     + "map x1 y1 x2 y2 [transpose=true] (tokenizer-aligned 1-word=1-cell=1-token map, max 80x60; multi-cell buildings show build/plan at anchor and span on footprint cells; transpose=true sets rows=X cols=Y so vertical shafts become horizontal lines) | "
-                    + "ports x y [prefabId] (power/pipe port cells of a building, or of a planned placement at lower-left x,y) | research (list researchable techs). "
+                    + "ports x y [prefabId] (power/pipe port cells of a building, or of a planned placement at lower-left x,y) | research (list researchable techs) | token_lookup query [category limit] (1-to-1 ONI Wiki token <-> item/description/effect/gameplay tips lookup; works offline). "
                     + "Writes (confirm=true): dig x1 y1 x2 y2 (refuses cells with liquid beside/above or falling solid above unless force=true; cancels and reports cells no duplicant can reach unless keepUnreachable=true) | "
                     + "build prefabId (x y | x1 y1 x2 y2 | points=[[x,y],...]) [material orientation priority] (single anchor, vertical/horizontal line/rect, or orthogonal path stepped by footprint stride; refuses when no material is lying around unless material=<element you will dig>; never auto-routes power) | "
                     + "wire points=[[x,y],...] [type=wire|liquid|gas|logic] (one connected run, never digs) | mop/sweep/cancel/harvest x1 y1 x2 y2 | uproot x1 y1 x2 y2 [prefabId filter] | plant x1 y1 x2 y2 seed=<tag> | "
@@ -53,8 +53,8 @@ namespace OniMcp.Tools
                     + "Time: watch [maxGameSeconds condition=danger|time|...] runs the game (about 90 game seconds per call) and auto-pauses on new problems, pod ready or research complete; returns the stop reason plus a fresh dashboard (verbose=true for the raw step result).",
                 Parameters = new Dictionary<string, McpToolParameter>
                 {
-                    ["action"] = new McpToolParameter { Type = "string", Required = true, Description = "dashboard, map, ports, dig, build, wire, mop, sweep, cancel, harvest, uproot, plant, deconstruct, enable, priority, filter, research, move_dupe, pod_list, pod_claim, watch",
-                        EnumValues = new List<string> { "dashboard", "map", "ports", "dig", "build", "wire", "mop", "sweep", "cancel", "harvest", "uproot", "plant", "deconstruct", "enable", "priority", "filter", "research", "move_dupe", "pod_list", "pod_claim", "watch" } },
+                    ["action"] = new McpToolParameter { Type = "string", Required = true, Description = "dashboard, map, ports, token_lookup, dig, build, wire, mop, sweep, cancel, harvest, uproot, plant, deconstruct, enable, priority, filter, research, move_dupe, pod_list, pod_claim, watch",
+                        EnumValues = new List<string> { "dashboard", "map", "ports", "token_lookup", "dig", "build", "wire", "mop", "sweep", "cancel", "harvest", "uproot", "plant", "deconstruct", "enable", "priority", "filter", "research", "move_dupe", "pod_list", "pod_claim", "watch" } },
                     ["x"] = new McpToolParameter { Type = "integer", Description = "Cell X (build anchor = lower-left footprint cell; any footprint cell for enable/priority/deconstruct; target cell for move_dupe)." },
                     ["y"] = new McpToolParameter { Type = "integer", Description = "Cell Y." },
                     ["x1"] = new McpToolParameter { Type = "integer", Description = "Rectangle corner X." },
@@ -71,6 +71,9 @@ namespace OniMcp.Tools
                     ["enabled"] = new McpToolParameter { Type = "boolean", Description = "enable: true to switch the building on, false to switch it off." },
                     ["seed"] = new McpToolParameter { Type = "string", Description = "plant: seed tag, e.g. BasicSingleHarvestPlantSeed, PrickleFlowerSeed." },
                     ["tags"] = new McpToolParameter { Type = "array", Items = new SchemaProperty { Type = "string" }, Description = "filter: tag names to accept. [\"all\"] or omit accepts every option (new storage accepts nothing)." },
+                    ["query"] = new McpToolParameter { Type = "string", Description = "token_lookup: single BPE token (e.g. split, mud), PrefabID (e.g. Electrolyzer), English/Chinese Wiki name, or gameplay keyword (e.g. SPOM)." },
+                    ["category"] = new McpToolParameter { Type = "string", Description = "token_lookup: optional category filter (Element, Building, Plant, Critter, Food, Equipment, Industrial, Medicine, Booster, Spice)." },
+                    ["limit"] = new McpToolParameter { Type = "integer", Description = "token_lookup: max search matches (default 5, max 50)." },
                     ["id"] = new McpToolParameter { Type = "string", Description = "research: tech id (omit to list researchable techs)." },
                     ["name"] = new McpToolParameter { Type = "string", Description = "pod_claim: duplicant name from pod_list. move_dupe: duplicant to move." },
                     ["force"] = new McpToolParameter { Type = "boolean", Description = "dig/build: allow hazardous digs after you sealed the hazard." },
@@ -91,7 +94,7 @@ namespace OniMcp.Tools
         private static CallToolResult Handle(JObject args)
         {
             string action = (args["action"]?.ToString() ?? "").Trim().ToLowerInvariant();
-            if (Game.Instance == null && action != "pod_list")
+            if (Game.Instance == null && action != "pod_list" && action != "token_lookup")
                 return CallToolResult.Error("No colony is loaded.");
             try
             {
@@ -113,6 +116,7 @@ namespace OniMcp.Tools
                     case "filter": return Filter(args);
                     case "research": return SetResearch(args);
                     case "ports": return Ports(args);
+                    case "token_lookup": return CallToolResult.Text(OniWikiTokenCatalog.FormatQueryResponse(args["query"]?.ToString() ?? args["id"]?.ToString() ?? args["prefabId"]?.ToString(), args["category"]?.ToString(), ToolUtil.GetInt(args, "limit") ?? 5));
                     case "harvest": return AreaOrder(args, "harvest");
                     case "uproot": return Uproot(args);
                     case "plant": return Plant(args);

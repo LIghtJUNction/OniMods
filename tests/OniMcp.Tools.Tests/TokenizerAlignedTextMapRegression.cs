@@ -333,6 +333,18 @@ internal static class TokenizerAlignedTextMapRegression
         if (!OniWikiTokenCatalog.TryGetToken("Bed", out string bedTok) || bedTok != "bed")
             throw new Exception("Bed must map to 'bed'.");
         checks += 4;
+        var splitEntry = OniWikiTokenCatalog.Lookup("split");
+        if (splitEntry == null || splitEntry.Id != "Electrolyzer" || splitEntry.WikiTips.Length == 0 || string.IsNullOrEmpty(splitEntry.Effect))
+            throw new Exception("Lookup('split') must return Electrolyzer with effect and wiki tips.");
+        if (OniWikiTokenCatalog.Lookup("电解器")?.Token != "split")
+            throw new Exception("Lookup('电解器') must return token 'split'.");
+        var spomHits = OniWikiTokenCatalog.Search("SPOM", "Building", 5);
+        if (!spomHits.Any(h => h.Id == "Electrolyzer"))
+            throw new Exception("Search('SPOM', 'Building') must find Electrolyzer.");
+        string formatted = OniWikiTokenCatalog.FormatQueryResponse("split");
+        if (!formatted.Contains("oxygennotincluded.wiki.gg/wiki/") || !formatted.Contains("SPOM"))
+            throw new Exception("FormatQueryResponse('split') must include Wiki URL and SPOM tip.");
+        checks += 4;
 
         return checks;
     }
