@@ -16,29 +16,32 @@ namespace OniMcp.Tools
             changes = null;
             error = null;
 
+            int[] currentThousands;
             int[] currentHundreds;
             int[] currentTens;
             int[] currentOnes;
-            var currentRows = ParseMapRows(current, out currentHundreds, out currentTens, out currentOnes, out error);
+            var currentRows = ParseMapRows(current, out currentThousands, out currentHundreds, out currentTens, out currentOnes, out error);
             if (currentRows == null)
                 return true;
 
+            int[] thousands;
             int[] hundreds;
             int[] tens;
             int[] ones;
-            var searchRows = ParseMapRows(search, out hundreds, out tens, out ones, out error, false);
+            var searchRows = ParseMapRows(search, out thousands, out hundreds, out tens, out ones, out error, false);
             if (hundreds == null || tens == null || ones == null)
             {
-                bool attempted = hundreds != null || tens != null || ones != null;
+                bool attempted = thousands != null || hundreds != null || tens != null || ones != null;
                 if (attempted)
-                    error = "SEARCH has incomplete X headers; copy all three axis rows from format=edit.";
+                    error = "SEARCH has incomplete X headers; copy all axis rows from format=edit.";
                 return attempted;
             }
 
+            int[] replacementThousands;
             int[] replacementHundreds;
             int[] replacementTens;
             int[] replacementOnes;
-            var replacementRows = ParseMapRows(replacement, out replacementHundreds, out replacementTens, out replacementOnes, out error, false);
+            var replacementRows = ParseMapRows(replacement, out replacementThousands, out replacementHundreds, out replacementTens, out replacementOnes, out error, false);
             if (replacementHundreds == null || replacementTens == null || replacementOnes == null)
             {
                 error = "REPLACE must preserve explicit X coordinate headers.";
@@ -58,9 +61,9 @@ namespace OniMcp.Tools
                 return true;
             }
 
-            if (!TryBuildAxisCoordinates(hundreds, tens, ones, out int[] searchX, out error)
-                || !TryBuildAxisCoordinates(replacementHundreds, replacementTens, replacementOnes, out int[] replacementX, out error)
-                || !TryBuildAxisCoordinates(currentHundreds, currentTens, currentOnes, out int[] currentX, out error))
+            if (!TryBuildAxisCoordinates(thousands, hundreds, tens, ones, out int[] searchX, out error)
+                || !TryBuildAxisCoordinates(replacementThousands, replacementHundreds, replacementTens, replacementOnes, out int[] replacementX, out error)
+                || !TryBuildAxisCoordinates(currentThousands, currentHundreds, currentTens, currentOnes, out int[] currentX, out error))
                 return true;
             if (!searchX.SequenceEqual(replacementX))
             {
@@ -138,43 +141,48 @@ namespace OniMcp.Tools
             headersAttempted = false;
             x1 = y1 = x2 = y2 = 0;
             error = null;
+            bool attemptedThousands = false;
             bool attemptedHundreds = false;
             bool attemptedTens = false;
             bool attemptedOnes = false;
+            bool hasThousands = false;
             bool hasHundreds = false;
             bool hasTens = false;
             bool hasOnes = false;
             foreach (string rawLine in NormalizeSearchText(search).Split('\n'))
             {
                 string line = rawLine.Trim();
+                attemptedThousands |= line.StartsWith("千位X", StringComparison.Ordinal);
                 attemptedHundreds |= line.StartsWith("百位X", StringComparison.Ordinal);
                 attemptedTens |= line.StartsWith("十位X", StringComparison.Ordinal);
                 attemptedOnes |= line.StartsWith("个位X", StringComparison.Ordinal);
+                hasThousands |= line.StartsWith("千位X:", StringComparison.Ordinal);
                 hasHundreds |= line.StartsWith("百位X:", StringComparison.Ordinal);
                 hasTens |= line.StartsWith("十位X:", StringComparison.Ordinal);
                 hasOnes |= line.StartsWith("个位X:", StringComparison.Ordinal);
             }
-            headersAttempted = attemptedHundreds || attemptedTens || attemptedOnes;
+            headersAttempted = attemptedThousands || attemptedHundreds || attemptedTens || attemptedOnes;
             if (!headersAttempted)
                 return false;
             if (!hasHundreds || !hasTens || !hasOnes)
             {
-                error = "Explicit X coordinate headers require 百位X, 十位X, and 个位X together.";
+                error = "Explicit X coordinate headers require 百位X, 十位X, and 个位X together (千位X is optional for X>=1000).";
                 return false;
             }
 
+            int[] thousands;
             int[] hundreds;
             int[] tens;
             int[] ones;
             string parseError;
-            var rows = ParseMapRows(search, out hundreds, out tens, out ones, out parseError, false);
+            var rows = ParseMapRows(search, out thousands, out hundreds, out tens, out ones, out parseError, false);
             if (rows == null || rows.Count == 0)
             {
                 error = "Explicit X coordinate headers require at least one Y=... map row.";
                 return false;
             }
             int[] coordinates;
-            if (!TryBuildAxisCoordinates(hundreds, tens, ones, out coordinates, out parseError) || coordinates.Length == 0)
+            if (!TryBuildAxisCoordinates(thousands, hundreds, tens, ones, out coordinates, out parseError) || coordinates.Length == 0)
             {
                 error = "Invalid explicit X coordinate headers: " + (parseError ?? "empty coordinate range");
                 return false;
@@ -186,7 +194,7 @@ namespace OniMcp.Tools
             return true;
         }
 
-        private static bool TryBuildAxisCoordinates(int[] hundreds, int[] tens, int[] ones, out int[] coordinates, out string error)
+        private static bool TryBuildAxisCoordinates(int[] thousands, int[] hundreds, int[] tens, int[] ones, out int[] coordinates, out string error)
         {
             coordinates = null;
             error = null;
@@ -195,15 +203,21 @@ namespace OniMcp.Tools
                 error = "X coordinate headers must have equal non-zero widths.";
                 return false;
             }
+            if (thousands != null && thousands.Length != ones.Length)
+            {
+                error = "X coordinate headers must have equal non-zero widths.";
+                return false;
+            }
             if (hundreds.Any(value => value < 0 || value > 9)
                 || tens.Any(value => value < 0 || value > 9)
-                || ones.Any(value => value < 0 || value > 9))
+                || ones.Any(value => value < 0 || value > 9)
+                || (thousands != null && thousands.Any(value => value < 0 || value > 9)))
             {
                 error = "X coordinate headers contain a non-decimal digit.";
                 return false;
             }
             coordinates = Enumerable.Range(0, ones.Length)
-                .Select(i => hundreds[i] * 100 + tens[i] * 10 + ones[i])
+                .Select(i => (thousands != null ? thousands[i] * 1000 : 0) + hundreds[i] * 100 + tens[i] * 10 + ones[i])
                 .ToArray();
             if (coordinates.Distinct().Count() != coordinates.Length)
             {

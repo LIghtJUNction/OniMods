@@ -109,7 +109,8 @@ namespace OniMcp.Tools
                         int? r = ToolUtil.GetInt(args, "r");
                         if (!q.HasValue || !r.HasValue)
                             return CallToolResult.Error("q and r are required for set_target");
-                        selector.SetDestination(new AxialI(q.Value, r.Value));
+                        // AxialI's constructor is (r, q), not (q, r).
+                        selector.SetDestination(new AxialI(r.Value, q.Value));
                     }
                     else if (action == "clear_target")
                     {

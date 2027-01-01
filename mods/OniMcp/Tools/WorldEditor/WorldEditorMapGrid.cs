@@ -97,8 +97,8 @@ if (symbol == '←' || symbol == '→' || symbol == '↑' || symbol == '↓') re
             if (xMin < 0 || yMin < 0 || xMax < xMin || yMax < yMin
                 || xMax >= Grid.WidthInCells || yMax >= Grid.HeightInCells)
                 throw new ArgumentException("Map bounds are outside the loaded grid.");
-            if (xMax >= 1000)
-                throw new ArgumentException("This map format supports X=0..999 only; refusing to return wrapped X coordinates.");
+            if (xMax >= 10000)
+                throw new ArgumentException("This map format supports X=0..9999 only; refusing to return wrapped X coordinates.");
 
             var sb = new StringBuilder();
             sb.AppendFormat("# {0}\n", title);
@@ -329,6 +329,12 @@ if (symbol == '←' || symbol == '→' || symbol == '↑' || symbol == '↓') re
         {
             sb.AppendLine("## Grid Map");
             sb.AppendLine("```text");
+            if (xMax >= 1000)
+            {
+                sb.Append("千位X: ");
+                AppendGuidedAxis(sb, xMin, xMax, x => (x / 1000) % 10);
+                sb.AppendLine();
+            }
             sb.Append("百位X: ");
             AppendGuidedAxis(sb, xMin, xMax, x => (x / 100) % 10);
             sb.AppendLine();

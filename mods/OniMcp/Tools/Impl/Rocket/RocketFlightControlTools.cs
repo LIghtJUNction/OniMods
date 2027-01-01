@@ -26,6 +26,7 @@ namespace OniMcp.Tools
                     ["padX"] = new McpToolParameter { Type = "integer", Description = "目标 LaunchPad 格子 X；action=land 时可用", Required = false },
                     ["padY"] = new McpToolParameter { Type = "integer", Description = "目标 LaunchPad 格子 Y；action=land 时可用", Required = false },
                     ["padWorldId"] = new McpToolParameter { Type = "integer", Description = "目标 LaunchPad 世界 ID；按坐标查找时可用", Required = false },
+                    ["dryRun"] = new McpToolParameter { Type = "boolean", Description = "true 时只预览落点与校验结果，不修改火箭；默认 false", Required = false },
                     ["confirm"] = new McpToolParameter { Type = "boolean", Description = "确认修改，必须为 true", Required = true }
                 }),
                 Handler = args =>
@@ -41,8 +42,16 @@ namespace OniMcp.Tools
                         return CallToolResult.Error("Rocket does not expose a cluster destination selector");
 
                     var before = ClustercraftToDictionary(craft, includeDetail: true);
+                    bool dryRun = ToolUtil.GetBool(args, "dryRun", false);
                     if (action == "cancel")
                     {
+                        if (dryRun)
+                            return CallToolResult.Text(JsonConvert.SerializeObject(new Dictionary<string, object>
+                            {
+                                ["dryRun"] = true,
+                                ["before"] = before,
+                                ["plannedAction"] = "cancel"
+                            }, McpJsonUtil.Settings));
                         selector.SetDestination(craft.Location);
                     }
                     else if (action == "land")
@@ -51,8 +60,18 @@ namespace OniMcp.Tools
                         if (pad == null)
                             return CallToolResult.Error("Target LaunchPad not found");
                         string failReason;
-                        if (craft.CanLandAtPad(pad, out failReason) == Clustercraft.PadLandingStatus.CanNeverLand)
+                        var landingStatus = craft.CanLandAtPad(pad, out failReason);
+                        if (landingStatus == Clustercraft.PadLandingStatus.CanNeverLand)
                             return CallToolResult.Error(failReason);
+                        if (dryRun)
+                            return CallToolResult.Text(JsonConvert.SerializeObject(new Dictionary<string, object>
+                            {
+                                ["dryRun"] = true,
+                                ["before"] = before,
+                                ["pad"] = LaunchPadSummary(pad),
+                                ["landingStatus"] = landingStatus.ToString(),
+                                ["failReason"] = failReason
+                            }, McpJsonUtil.Settings));
                         craft.LandAtPad(pad);
                     }
                     else
@@ -85,6 +104,7 @@ namespace OniMcp.Tools
                     ["r"] = new McpToolParameter { Type = "integer", Description = "目标星图轴坐标 r；使用 worldId 时可省略", Required = false },
                     ["worldId"] = new McpToolParameter { Type = "integer", Description = "目标小行星世界 ID；提供后自动解析其星图位置", Required = false },
                     ["force"] = new McpToolParameter { Type = "boolean", Description = "跳过 CanTravelToCell 预检查，默认 false", Required = false },
+                    ["dryRun"] = new McpToolParameter { Type = "boolean", Description = "true 时只预览解析出的目的地与当前状态，不修改火箭；默认 false", Required = false },
                     ["confirm"] = new McpToolParameter { Type = "boolean", Description = "确认修改目的地，必须为 true", Required = true }
                 }),
                 Handler = args =>
@@ -105,13 +125,31 @@ namespace OniMcp.Tools
                     if (moduleInterface == null || !moduleInterface.HasClusterDestinationSelector())
                         return CallToolResult.Error("Rocket has no cluster destination selector");
 
-                    bool force = ToolUtil.GetBool(args, "force", false);
-                    if (!force && !CanTravelToCell(craft, destination))
-                        return CallToolResult.Error($"Rocket cannot travel to q={destination.Q}, r={destination.R}; pass force=true only if the game UI can handle this destination.");
-
                     var selector = moduleInterface.GetClusterDestinationSelector();
                     if (selector == null)
                         return CallToolResult.Error("Rocket destination selector is not available");
+
+                    bool force = ToolUtil.GetBool(args, "force", false);
+                    bool dryRun = ToolUtil.GetBool(args, "dryRun", false);
+                    if (dryRun)
+                    {
+                        // dryRun must be strictly read-only: no pad clearing, no CanTravelToCell (it can assert), no SetDestination.
+                        return CallToolResult.Text(JsonConvert.SerializeObject(new Dictionary<string, object>
+                        {
+                            ["dryRun"] = true,
+                            ["rocket"] = ClustercraftToDictionary(craft),
+                            ["destination"] = AxialToDictionary(destination),
+                            ["destinationSource"] = destinationSource,
+                            ["forced"] = force
+                        }, McpJsonUtil.Settings));
+                    }
+
+                    // The game caches a destination pad per asteroid in RocketClusterDestinationSelector.m_launchPad.
+                    // Leaving a stale pad from another asteroid makes Clustercraft.CanLandAtAsteroid assert and crash the game.
+                    int clearedDestinationPads = ClearRocketDestinationPads(craft);
+
+                    if (!force && !CanTravelToCell(craft, destination))
+                        return CallToolResult.Error($"Rocket cannot travel to q={destination.Q}, r={destination.R}; pass force=true only if the game UI can handle this destination.");
 
                     selector.SetDestination(destination);
                     var traveler = craft.GetComponent<ClusterTraveler>();
@@ -122,7 +160,8 @@ namespace OniMcp.Tools
                         ["rocket"] = ClustercraftToDictionary(craft),
                         ["destination"] = AxialToDictionary(destination),
                         ["destinationSource"] = destinationSource,
-                        ["forced"] = force
+                        ["forced"] = force,
+                        ["clearedDestinationPads"] = clearedDestinationPads
                     }, McpJsonUtil.Settings));
                 }
             };
@@ -151,6 +190,7 @@ namespace OniMcp.Tools
                     ["r"] = new McpToolParameter { Type = "integer", Description = "action=set_destination 时目标星图轴坐标 r；使用 worldId 时可省略", Required = false },
                     ["worldId"] = new McpToolParameter { Type = "integer", Description = "action=set_destination 时目标小行星世界 ID；提供后自动解析其星图位置", Required = false },
                     ["force"] = new McpToolParameter { Type = "boolean", Description = "action=set_destination 时跳过 CanTravelToCell 预检查，默认 false", Required = false },
+                    ["dryRun"] = new McpToolParameter { Type = "boolean", Description = "set_destination/request_launch/set_landing_pad 时 true 只预览不修改，默认 false", Required = false },
                     ["automated"] = new McpToolParameter { Type = "boolean", Description = "action=request_launch 时是否作为自动发射请求，默认 false", Required = false },
                     ["repeat"] = new McpToolParameter { Type = "boolean", Description = "action=set_round_trip 时 true=往返，false=单程", Required = false },
                     ["landingAction"] = new McpToolParameter { Type = "string", Description = "action=set_landing_pad 时：land 或 cancel", Required = false, EnumValues = new List<string> { "land", "cancel" } },
@@ -215,6 +255,7 @@ namespace OniMcp.Tools
                 Parameters = RocketLookupParams(new Dictionary<string, McpToolParameter>
                 {
                     ["automated"] = new McpToolParameter { Type = "boolean", Description = "是否作为自动发射请求，默认 false", Required = false },
+                    ["dryRun"] = new McpToolParameter { Type = "boolean", Description = "true 时只检查是否可发射，不请求发射；默认 false", Required = false },
                     ["confirm"] = new McpToolParameter { Type = "boolean", Description = "确认请求发射，必须为 true", Required = true }
                 }),
                 Handler = args =>
@@ -226,7 +267,17 @@ namespace OniMcp.Tools
                     if (craft == null)
                         return CallToolResult.Error("Rocket not found");
 
-                    if (!craft.CheckReadyToLaunch())
+                    bool ready = craft.CheckReadyToLaunch();
+                    bool dryRun = ToolUtil.GetBool(args, "dryRun", false);
+                    if (dryRun)
+                        return CallToolResult.Text(JsonConvert.SerializeObject(new Dictionary<string, object>
+                        {
+                            ["dryRun"] = true,
+                            ["readyToLaunch"] = ready,
+                            ["rocket"] = ClustercraftToDictionary(craft)
+                        }, McpJsonUtil.Settings));
+
+                    if (!ready)
                         return CallToolResult.Error("Rocket is not ready to launch");
 
                     bool automated = ToolUtil.GetBool(args, "automated", false);

@@ -41,6 +41,7 @@ namespace OniMcp.Tools
             RegisterInternal(ReadTools.ControlRead());
             RegisterInternal(SearchControlTools.ControlSearch());
             RegisterInternal(CoordinateControlTools.ControlCoordinate());
+            RegisterInternal(PlaceToolControlTools.ControlPlaceTool());
             // Default public surface: search + code_mode. All other tools remain callable via oni.call(...).
             if (Environment.GetEnvironmentVariable("ONIMCP_LEGACY_TOOLS") != "1")
             {
