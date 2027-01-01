@@ -233,32 +233,23 @@ namespace OniMcp.Tools
 
             var buildings = new Dictionary<int, Dictionary<string, object>>();
             var sb = new StringBuilder();
-            var header1 = new StringBuilder("      ");
-            var header2 = new StringBuilder("      ");
-            for (int x = x1; x <= x2; x++)
-            {
-                header1.Append((x / 10 % 10).ToString());
-                header2.Append((x % 10).ToString());
-            }
-            sb.AppendLine(header1.ToString());
-            sb.AppendLine(header2.ToString());
+            TokenizerAlignedTextMap.AppendColumnGuide(sb, x1, x2);
+            int width = x2 - x1 + 1;
             for (int y = y2; y >= y1; y--)
             {
-                sb.Append(y.ToString().PadLeft(4)).Append("  ");
+                var rowWords = new List<string>(width);
                 for (int x = x1; x <= x2; x++)
                 {
                     int cell = Grid.XYToCell(x, y);
-                    if (dupeCells.ContainsKey(cell)) { sb.Append('@'); continue; }
-                    sb.Append(CellChar(cell, buildings));
+                    if (dupeCells.ContainsKey(cell)) { rowWords.Add("crew"); continue; }
+                    rowWords.Add(CellWord(cell, buildings));
                 }
-                sb.AppendLine();
+                sb.AppendLine(TokenizerAlignedTextMap.FormatRow(y, rowWords));
             }
 
             sb.AppendLine();
-            sb.AppendLine("legend: @ dupe | T tile | H ladder | | door | B building | P planned/under construction | Y plant | - wire | L liquid pipe | V gas pipe | z logic wire (utilities shown only where no building/tile covers them)");
-            sb.AppendLine("solids: s sandstone, d dirt, a algae, u copper ore, k coal, o oxylite, i iron ore, g gold amalgam, G granite, I igneous, r sedimentary, f fertilizer, x polluted dirt, e ice, # other solid, % FALLING solid (sand etc: never dig below)");
-            sb.AppendLine("liquids: ~ water, w polluted water, b brine/salt water, = other liquid");
-            sb.AppendLine("gases: . oxygen, : thin oxygen (<0.5kg), p polluted oxygen, c CO2, h hydrogen, C chlorine, n natural gas, * other gas, ' ' vacuum, ? unknown/unrevealed");
+            foreach (string legendLine in TokenizerAlignedTextMap.AgentMapLegendLines())
+                sb.AppendLine(legendLine);
             var groups = buildings.Values
                 .GroupBy(b => (string)b["prefab"] + (((bool)b["planned"]) ? "(planned)" : ""))
                 .OrderBy(g => g.Key);
@@ -275,10 +266,10 @@ namespace OniMcp.Tools
             return CallToolResult.Text(sb.ToString().Replace("\r\n", "\n"));
         }
 
-        private static char CellChar(int cell, Dictionary<int, Dictionary<string, object>> buildings)
+        private static string CellWord(int cell, Dictionary<int, Dictionary<string, object>> buildings)
         {
-            if (!Grid.IsValidCell(cell)) return '?';
-            if (Grid.Visible[cell] == 0) return '?';
+            if (!Grid.IsValidCell(cell)) return "fog";
+            if (Grid.Visible[cell] == 0) return "fog";
 
             var tile = Grid.Objects[cell, (int)ObjectLayer.FoundationTile];
             var building = Grid.Objects[cell, (int)ObjectLayer.Building];
@@ -295,66 +286,66 @@ namespace OniMcp.Tools
                     Grid.CellToXY(anchor, out int ax, out int ay);
                     buildings[id] = new Dictionary<string, object> { ["prefab"] = prefab, ["x"] = ax, ["y"] = ay, ["planned"] = planned };
                 }
-                if (planned) return 'P';
-                if (kpid != null && kpid.HasTag(GameTags.Plant)) return 'Y';
-                if (prefab.IndexOf("Ladder", StringComparison.OrdinalIgnoreCase) >= 0) return 'H';
-                if (prefab.IndexOf("Door", StringComparison.OrdinalIgnoreCase) >= 0) return '|';
-                if (tile != null) return 'T';
-                return 'B';
+                if (planned) return "plan";
+                if (kpid != null && kpid.HasTag(GameTags.Plant)) return "plant";
+                if (prefab.IndexOf("Ladder", StringComparison.OrdinalIgnoreCase) >= 0) return "ladder";
+                if (prefab.IndexOf("Door", StringComparison.OrdinalIgnoreCase) >= 0) return "door";
+                if (tile != null) return "tile";
+                return "build";
             }
 
             var plant = Grid.Objects[cell, (int)ObjectLayer.Plants];
-            if (plant != null) return 'Y';
+            if (plant != null) return "plant";
 
-            if (Grid.Objects[cell, (int)ObjectLayer.Wire] != null) return '-';
-            if (Grid.Objects[cell, (int)ObjectLayer.LiquidConduit] != null) return 'L';
-            if (Grid.Objects[cell, (int)ObjectLayer.GasConduit] != null) return 'V';
-            if (Grid.Objects[cell, (int)ObjectLayer.LogicWire] != null) return 'z';
+            if (Grid.Objects[cell, (int)ObjectLayer.Wire] != null) return "wire";
+            if (Grid.Objects[cell, (int)ObjectLayer.LiquidConduit] != null) return "pipe";
+            if (Grid.Objects[cell, (int)ObjectLayer.GasConduit] != null) return "duct";
+            if (Grid.Objects[cell, (int)ObjectLayer.LogicWire] != null) return "logic";
 
             var element = Grid.Element[cell];
-            if (element == null) return '?';
-            if (element.id == SimHashes.Vacuum) return ' ';
+            if (element == null) return "fog";
+            if (element.id == SimHashes.Vacuum) return "void";
             if (element.IsSolid)
             {
-                if (element.IsUnstable) return '%';
+                if (element.IsUnstable) return "sand";
                 switch (element.id)
                 {
-                    case SimHashes.SandStone: return 's';
-                    case SimHashes.Dirt: return 'd';
-                    case SimHashes.Algae: return 'a';
-                    case SimHashes.Cuprite: return 'u';
-                    case SimHashes.Carbon: return 'k';
-                    case SimHashes.OxyRock: return 'o';
-                    case SimHashes.IronOre: return 'i';
-                    case SimHashes.GoldAmalgam: return 'g';
-                    case SimHashes.Granite: return 'G';
-                    case SimHashes.IgneousRock: return 'I';
-                    case SimHashes.SedimentaryRock: return 'r';
-                    case SimHashes.Fertilizer: return 'f';
-                    case SimHashes.ToxicSand: return 'x';
-                    case SimHashes.Ice: return 'e';
-                    default: return '#';
+                    case SimHashes.SandStone: return "stone";
+                    case SimHashes.Dirt: return "dirt";
+                    case SimHashes.Algae: return "algae";
+                    case SimHashes.Cuprite: return "copper";
+                    case SimHashes.Carbon: return "coal";
+                    case SimHashes.OxyRock: return "oxide";
+                    case SimHashes.IronOre: return "iron";
+                    case SimHashes.GoldAmalgam: return "gold";
+                    case SimHashes.Granite: return "granite";
+                    case SimHashes.IgneousRock: return "rock";
+                    case SimHashes.SedimentaryRock: return "shale";
+                    case SimHashes.Fertilizer: return "fert";
+                    case SimHashes.ToxicSand: return "slime";
+                    case SimHashes.Ice: return "ice";
+                    default: return "solid";
                 }
             }
             if (element.IsLiquid)
             {
                 switch (element.id)
                 {
-                    case SimHashes.Water: return '~';
-                    case SimHashes.DirtyWater: return 'w';
-                    case SimHashes.SaltWater: case SimHashes.Brine: return 'b';
-                    default: return '=';
+                    case SimHashes.Water: return "water";
+                    case SimHashes.DirtyWater: return "mud";
+                    case SimHashes.SaltWater: case SimHashes.Brine: return "salt";
+                    default: return "liquid";
                 }
             }
             switch (element.id)
             {
-                case SimHashes.Oxygen: return Grid.Mass[cell] < 0.5f ? ':' : '.';
-                case SimHashes.ContaminatedOxygen: return 'p';
-                case SimHashes.CarbonDioxide: return 'c';
-                case SimHashes.Hydrogen: return 'h';
-                case SimHashes.ChlorineGas: return 'C';
-                case SimHashes.Methane: return 'n';
-                default: return '*';
+                case SimHashes.Oxygen: return Grid.Mass[cell] < 0.5f ? "thin" : "air";
+                case SimHashes.ContaminatedOxygen: return "foul";
+                case SimHashes.CarbonDioxide: return "carbon";
+                case SimHashes.Hydrogen: return "hydro";
+                case SimHashes.ChlorineGas: return "chlorine";
+                case SimHashes.Methane: return "methane";
+                default: return "gas";
             }
         }
     }

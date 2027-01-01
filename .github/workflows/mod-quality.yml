@@ -85,6 +85,8 @@ jobs:
         run: rustup toolchain install 1.99.1 --profile minimal
       - name: Test onim CLI regressions
         run: cargo +1.99.1 test --locked
+      - name: Install real BPE tokenizer dependency for text-map alignment check
+        run: python3 -m pip install --quiet tiktoken
       - name: Check Mod source contracts and host behavior
         env:
           ONI_MANAGED_PATH: ${{ github.workspace }}/.oni-managed

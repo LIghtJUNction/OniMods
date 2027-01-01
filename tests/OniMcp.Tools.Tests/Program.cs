@@ -17,6 +17,7 @@ internal static class Program
         LogicAlarmRegression.Run();
         WorldEditorTools.RunMapContractRegressions();
         MapReadPolicyRegression.Run();
+        TokenizerAlignedTextMapRegression.Run();
         BuildPlanningRegression.Run();
         ObservationReadinessRegression.Run();
         FarmingUprootRegression.Run();

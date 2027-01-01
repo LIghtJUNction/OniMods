@@ -123,10 +123,10 @@ namespace OniMcp.Tools
                         text.AppendLine("planning: open/gas cells are not guaranteed buildable; use buildable1x1 only as a direct obstruction hint, then validate real footprints with build_preview.");
                         text.AppendLine("tokens: " + string.Join(" ", BuildTokenLegend(view).Select(kv => kv.Key + "=" + kv.Value).ToArray()));
                         if (view == "base" && overlays.Count > 0)
-                            text.AppendLine("note: bld/dup/itm are object overlays; object table gives exact rxy and abs coordinates.");
+                            text.AppendLine("note: build/base/plan/mark/crew/item are object overlays; object table gives exact rxy and abs coordinates.");
                         if (encoding == "rle" || encoding == "both")
                             text.AppendLine("rle: tokens are symbol or count+symbol, e.g. 5O3C. Expand left-to-right across x_range.");
-                        text.AppendLine(sparse ? "sparse runs (ry absY rx absX n token kind/id avg):" : "map rows (ry absY | fixed-width cell tokens):");
+                        text.AppendLine(sparse ? "sparse runs (ry absY rx absX n token kind/id avg):" : "map rows (absY | 1-word-per-cell 1-token-per-cell):");
                         if (!sparse && encoding != "rle")
                             AppendReadableColumnGuide(text, rect);
                     }
@@ -188,11 +188,11 @@ namespace OniMcp.Tools
                             int ry = y - rect["y1"];
                             string yLabel = minimal ? ry.ToString() : ry.ToString().PadLeft(3);
                             if (encoding == "plain")
-                                text.AppendLine(minimal ? $"{yLabel}:{symbols}" : $"{yLabel} {y.ToString().PadLeft(4)} | {string.Join(" ", rowTokens.ToArray())}");
+                                text.AppendLine(minimal ? $"{yLabel}:{symbols}" : TokenizerAlignedTextMap.FormatRow(y, rowTokens));
                             else if (encoding == "rle")
                                 text.AppendLine(minimal ? $"{yLabel}:{RleEncode(symbols)}" : $"ry={yLabel} absY={y.ToString().PadLeft(4)} {RleEncode(symbols)}");
                             else
-                                text.AppendLine(minimal ? $"{yLabel}:p={symbols} r={RleEncode(symbols)}" : $"{yLabel} {y.ToString().PadLeft(4)} | {string.Join(" ", rowTokens.ToArray())} | rle {RleEncode(symbols)}");
+                                text.AppendLine(minimal ? $"{yLabel}:p={symbols} r={RleEncode(symbols)}" : TokenizerAlignedTextMap.FormatRow(y, rowTokens) + $" | rle {RleEncode(symbols)}");
                         }
                     }
 

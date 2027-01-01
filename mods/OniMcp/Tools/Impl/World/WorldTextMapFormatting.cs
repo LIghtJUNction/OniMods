@@ -173,138 +173,22 @@ namespace OniMcp.Tools
 
         private static void AppendReadableColumnGuide(StringBuilder text, Dictionary<string, int> rect)
         {
-            int width = rect["x2"] - rect["x1"] + 1;
-            var relative = new StringBuilder();
-            var absolute = new StringBuilder();
-
-            for (int rx = 0; rx < width; rx++)
-            {
-                if (rx > 0)
-                {
-                    relative.Append(' ');
-                    absolute.Append(' ');
-                }
-                relative.Append(rx.ToString().PadLeft(4));
-                absolute.Append((rect["x1"] + rx).ToString().PadLeft(4));
-            }
-
-            text.AppendLine("rx     | " + relative.ToString());
-            text.AppendLine("absX   | " + absolute.ToString());
+            TokenizerAlignedTextMap.AppendColumnGuide(text, rect["x1"], rect["x2"]);
         }
 
         private static Dictionary<string, string> BuildTokenLegend(string view)
         {
-            if (view == "power")
-                return new Dictionary<string, string>
-                {
-                    ["unk"] = "unknown/unrevealed/outside-world",
-                    ["empty"] = "no power overlay object",
-                    ["wire"] = "wire/conductive wire",
-                    ["pwr"] = "power device"
-                };
-            if (view == "gas_conduits")
-                return OverlayTokenLegend("gasp", "gas conduit");
-            if (view == "liquid_conduits")
-                return OverlayTokenLegend("liqp", "liquid conduit");
-            if (view == "solid_conveyor")
-                return OverlayTokenLegend("rail", "solid conveyor rail");
-            if (view == "logic")
-                return OverlayTokenLegend("auto", "automation wire");
-            if (view == "temperature")
-                return new Dictionary<string, string>
-                {
-                    ["unk"] = "unknown/unrevealed/outside-world",
-                    ["frz"] = "freezing < -20C",
-                    ["cold"] = "cold -20..5C",
-                    ["mild"] = "mild 5..35C",
-                    ["hot"] = "hot 35..75C",
-                    ["xhot"] = "extreme >= 75C"
-                };
-
-            return new Dictionary<string, string>
-            {
-                ["unk"] = "unknown/unrevealed/outside-world",
-                ["vac"] = "vacuum",
-                ["oxy"] = "oxygen",
-                ["po2"] = "polluted oxygen",
-                ["co2"] = "carbon dioxide gas",
-                ["hyd"] = "hydrogen",
-                ["liq"] = "liquid",
-                ["sol"] = "solid natural tile",
-                ["tile"] = "constructed tile/foundation",
-                ["bp_anchor"] = "construction blueprint anchor/lower-left footprint cell",
-                ["bp"] = "construction blueprint footprint overlay",
-                ["bld_anchor"] = "building anchor/lower-left footprint cell",
-                ["bld"] = "building footprint overlay",
-                ["dup"] = "duplicant overlay",
-                ["itm"] = "loose item/debris overlay"
-            };
-        }
-
-        private static Dictionary<string, string> OverlayTokenLegend(string token, string name)
-        {
-            return new Dictionary<string, string>
-            {
-                ["unk"] = "unknown/unrevealed/outside-world",
-                ["empty"] = "no overlay object",
-                [token] = name
-            };
+            return TokenizerAlignedTextMap.BuildWorldTextMapTokenLegend(view);
         }
 
         private static string TokenForCell(CellSummary summary, string view)
         {
-            return PadToken(TokenForSymbol(summary.Symbol, view, summary));
+            return TokenForSymbol(summary.Symbol, view, summary);
         }
 
         private static string TokenForSymbol(char symbol, string view, CellSummary summary = null)
         {
-            switch (symbol)
-            {
-                case '?': return "unk";
-                case '.': return IsUtilityOverlayView(view) ? "empty" : "vac";
-                case 'O': return "oxy";
-                case 'P': return "po2";
-                case 'C': return "co2";
-                case 'H': return "hyd";
-                case 'L': return "liq";
-                case 'S': return "sol";
-                case 'T': return "tile";
-                case '@': return "bp_anchor";
-                case 'b': return "bp";
-                case 'A': return "bld_anchor";
-                case 'B': return "bld";
-                case 'D': return "dup";
-                case 'i': return "itm";
-                case 'w': return "wire";
-                case 'g': return "gasp";
-                case 'l': return "liqp";
-                case 's': return "rail";
-                case 'a': return "auto";
-                case 'p': return "pwr";
-                case 'F': return "frz";
-                case 'c': return "cold";
-                case 'm': return "mild";
-                case 'h': return "hot";
-                case 'X': return "xhot";
-                default:
-                    if (summary != null && !string.IsNullOrWhiteSpace(summary.ElementId))
-                        return AbbrevToken(summary.ElementId);
-                    return symbol.ToString();
-            }
-        }
-
-        private static string PadToken(string token)
-        {
-            token = string.IsNullOrWhiteSpace(token) ? "unk" : token.Trim();
-            return token.Length >= 4 ? token.Substring(0, 4) : token.PadRight(4);
-        }
-
-        private static string AbbrevToken(string value)
-        {
-            var text = new string((value ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
-            if (text.Length == 0)
-                return "unk";
-            return text.Length <= 4 ? text : text.Substring(0, 4);
+            return TokenizerAlignedTextMap.WordForWorldTextMapSymbol(symbol, IsUtilityOverlayView(view));
         }
 
         private static Dictionary<char, string> SparseLegend(char symbol, string name)
