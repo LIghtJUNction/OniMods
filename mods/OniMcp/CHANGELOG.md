@@ -1,6 +1,9 @@
 # Changelog / 更新日志
 
-## Unreleased
+## 2027-01-01 — 0.2.14
+
+- Pin `netstandard2.0` Jint (4.18.2) and Acornima (1.9.1) assemblies in `OniMcp.csproj` so ILRepack avoids `TypeLoadException` on CoreCLR (OniMoono / .NET 10).
+- 在 `OniMcp.csproj` 中显式固定 `netstandard2.0` 版 Jint（4.18.2）与 Acornima（1.9.1）程序集，避免在 CoreCLR（OniMoono / .NET 10）下触发 `TypeLoadException`。
 
 - Add `place_tool_control` (`action=status/place/cancel`, params `x`/`y`/`worldId`/`confirm`) to drive the vanilla `PlaceTool` placement step for rocket-deployed landers (ScoutModule scout lander / rover, PioneerModule pioneer lander). `place` validates the cell with `Placeable.IsValidPlaceLocation` and then invokes `PlaceTool.OnDragTool(cell, 0)` so the pending lander is placed without a mouse click.
 - 新增 `place_tool_control`（`action=status/place/cancel`，参数 `x`/`y`/`worldId`/`confirm`），用于完成火箭部署着陆器（侦察舱着陆器/侦察车、先锋舱）时的原版 `PlaceTool` 放置步骤：`place` 先用 `Placeable.IsValidPlaceLocation` 校验格子，再调用 `PlaceTool.OnDragTool(cell, 0)` 完成无鼠标点击的放置。
