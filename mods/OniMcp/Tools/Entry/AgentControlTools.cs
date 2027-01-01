@@ -43,7 +43,7 @@ namespace OniMcp.Tools
                 Tags = new List<string> { "agent", "dashboard", "map", "dig", "build", "wire", "safety", "watch", "pod" },
                 Description = "Agent-friendly entry with raw x/y coordinates. "
                     + "Reads: action=dashboard (dupe vitals with head-cell gas, reachable food (unreachable food listed separately), stocks, power, alerts, notifications, research, pod timer, pending/unsupplied builds, unreachable orders, disabled buildings, warnings) | "
-                    + "map x1 y1 x2 y2 [transpose=true] (tokenizer-aligned 1-word=1-cell=1-token map, max 80x60; multi-cell buildings show build/plan at anchor and span on footprint cells; transpose=true sets rows=X cols=Y so vertical shafts become horizontal lines) | "
+                    + "map x1 y1 x2 y2 [transpose=true wikiTokens=true] (tokenizer-aligned 1-word=1-cell=1-token map, max 80x60; multi-cell buildings show build/plan at anchor and span on footprint cells; transpose=true sets rows=X cols=Y so vertical shafts become horizontal lines) | "
                     + "ports x y [prefabId] (power/pipe port cells of a building, or of a planned placement at lower-left x,y) | research (list researchable techs) | token_lookup query [category limit] (1-to-1 ONI Wiki token <-> item/description/effect/gameplay tips lookup; works offline). "
                     + "Writes (confirm=true): dig x1 y1 x2 y2 (refuses cells with liquid beside/above or falling solid above unless force=true; cancels and reports cells no duplicant can reach unless keepUnreachable=true) | "
                     + "build prefabId (x y | x1 y1 x2 y2 | points=[[x,y],...]) [material orientation priority] (single anchor, vertical/horizontal line/rect, or orthogonal path stepped by footprint stride; refuses when no material is lying around unless material=<element you will dig>; never auto-routes power) | "
@@ -59,6 +59,7 @@ namespace OniMcp.Tools
                     ["y"] = new McpToolParameter { Type = "integer", Description = "Cell Y." },
                     ["x1"] = new McpToolParameter { Type = "integer", Description = "Rectangle corner X." },
                     ["y1"] = new McpToolParameter { Type = "integer", Description = "Rectangle corner Y." },
+                    ["wikiTokens"] = new McpToolParameter { Type = "boolean", Description = "map: emit exact 1-to-1 ONI Wiki single-BPE tokens (e.g. bed, wheel, battery, stone, mud) for buildings and elements instead of the compact 63-word palette." },
                     ["transpose"] = new McpToolParameter { Type = "boolean", Description = "map: transpose axes (rows=X, cols=Y) so vertical shafts/ladders/pipes appear as single horizontal lines." },
                     ["x2"] = new McpToolParameter { Type = "integer", Description = "Rectangle opposite corner X." },
                     ["y2"] = new McpToolParameter { Type = "integer", Description = "Rectangle opposite corner Y." },

@@ -232,6 +232,7 @@ namespace OniMcp.Tools
                     if (m != null) dupeCells[Grid.PosToCell(m)] = m.GetProperName();
 
             bool transpose = ToolUtil.GetBool(args, "transpose", false);
+            bool wikiTokens = ToolUtil.GetBool(args, "wikiTokens", false);
             var buildings = new Dictionary<int, Dictionary<string, object>>();
             var sb = new StringBuilder();
             if (transpose)
@@ -245,7 +246,7 @@ namespace OniMcp.Tools
                     {
                         int cell = Grid.XYToCell(x, y);
                         if (dupeCells.ContainsKey(cell)) { colWords.Add("crew"); continue; }
-                        colWords.Add(CellWord(cell, buildings));
+                        colWords.Add(CellWord(cell, buildings, wikiTokens));
                     }
                     sb.AppendLine(TokenizerAlignedTextMap.FormatTransposedRow(x, colWords));
                 }
@@ -261,7 +262,7 @@ namespace OniMcp.Tools
                     {
                         int cell = Grid.XYToCell(x, y);
                         if (dupeCells.ContainsKey(cell)) { rowWords.Add("crew"); continue; }
-                        rowWords.Add(CellWord(cell, buildings));
+                        rowWords.Add(CellWord(cell, buildings, wikiTokens));
                     }
                     sb.AppendLine(TokenizerAlignedTextMap.FormatRow(y, rowWords));
                 }
@@ -294,7 +295,7 @@ namespace OniMcp.Tools
             return CallToolResult.Text(sb.ToString().Replace("\r\n", "\n"));
         }
 
-        private static string CellWord(int cell, Dictionary<int, Dictionary<string, object>> buildings)
+        private static string CellWord(int cell, Dictionary<int, Dictionary<string, object>> buildings, bool wikiTokens = false)
         {
             if (!Grid.IsValidCell(cell)) return "fog";
             if (Grid.Visible[cell] == 0) return "fog";
@@ -323,6 +324,7 @@ namespace OniMcp.Tools
                 if (tile != null) return "tile";
                 if (cell != anchor) return "span";
                 if (planned) return "plan";
+                if (wikiTokens && OniWikiTokenCatalog.TryGetToken(prefab, out string bTok)) return bTok;
                 return "build";
             }
 
@@ -337,6 +339,8 @@ namespace OniMcp.Tools
             var element = Grid.Element[cell];
             if (element == null) return "fog";
             if (element.id == SimHashes.Vacuum) return "void";
+            if (wikiTokens && OniWikiTokenCatalog.TryGetToken(element.id.ToString(), out string eTok))
+                return eTok;
             if (element.IsSolid)
             {
                 if (element.IsUnstable) return "sand";

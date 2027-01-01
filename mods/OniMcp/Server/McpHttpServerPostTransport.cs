@@ -375,9 +375,43 @@ namespace OniMcp.Server
             return diff == 0;
         }
 
+        private static bool TryHandleStaticTokenLookup(JsonRpcRequest rpcRequest, out object result)
+        {
+            result = null;
+            if (rpcRequest == null || !string.Equals(rpcRequest.Method, "tools/call", StringComparison.Ordinal))
+                return false;
+            var p = rpcRequest.Params as JObject;
+            if (p == null)
+                return false;
+            string name = (p["name"]?.ToString() ?? string.Empty).Trim();
+            if (!string.Equals(name, "agent_control", StringComparison.Ordinal))
+                return false;
+            var args = p["arguments"] as JObject;
+            if (args == null)
+                return false;
+            string action = (args["action"]?.ToString() ?? string.Empty).Trim().ToLowerInvariant();
+            if (action != "token_lookup")
+                return false;
+            string query = args["query"]?.ToString() ?? args["id"]?.ToString() ?? args["prefabId"]?.ToString();
+            string category = args["category"]?.ToString();
+            int limit = 5;
+            if (args["limit"] != null && int.TryParse(args["limit"].ToString(), out int parsedLimit))
+                limit = parsedLimit;
+            string text = OniMcp.Tools.OniWikiTokenCatalog.FormatQueryResponse(query, category, limit);
+            result = OniMcp.Core.CallToolResult.Text(text);
+            return true;
+        }
+
         private void DispatchPostResponse(HttpListenerResponse response, JsonRpcRequest rpcRequest, string sessionId,
             MainThreadHttpAdmissionLease admission)
         {
+            if (TryHandleStaticTokenLookup(rpcRequest, out object staticResult))
+            {
+                try { SendPostResponse(response, rpcRequest.Id, staticResult, null, sessionId); }
+                finally { admission.Release(); }
+                return;
+            }
+
             EnqueueAdmittedMainThread(admission, new System.Action(() =>
             {
                 object result = null;
