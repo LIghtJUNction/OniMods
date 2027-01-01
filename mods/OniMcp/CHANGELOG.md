@@ -1,5 +1,14 @@
 # Changelog / 更新日志
 
+## 2027-01-02 — 0.2.15
+
+- Redesign text maps (`world_text_map` and `agent_control action=map`) for real BPE tokenizer alignment (`1 word = 1 cell = 1 token`, verified across `o200k_base` and `cl100k_base` with zero cross-cell merges and uniform 2-token row prefixes).
+- Multi-cell buildings now render `build`/`plan` at the anchor cell and `span` on footprint cells, with `(WxH)` dimensions in the building index; placement accepts single lower-left anchors, adjacent 1-cell anchors, and tiled `kW x mH` rectangles.
+- Added `transpose=true` axis-transposed map view (rows=X, cols=Y) so vertical shafts, ladders, and pipes edit as single horizontal lines.
+- Extended `agent_control action=build` with 1D/2D geometry primitives: vertical/horizontal lines and strided rects (`x1,y1,x2,y2`) plus orthogonal paths (`points=[[x,y],...]`).
+- Integrated the open-source 985-item 1-to-1 ONI Wiki token catalog (`LIghtJUNction/oni-token-map`) with `token_lookup` tool (HTTP background fast path: ~1.6 ms p50 in-colony) and optional `wikiTokens=true` map mode.
+- Added automated C# regression tests (1,272 assertions) and CI verification (`scripts/verify_text_map_tokenizer_alignment.py` with real `tiktoken`).
+
 ## 2027-01-01 — 0.2.14
 
 - Pin `netstandard2.0` Jint (4.18.2) and Acornima (1.9.1) assemblies in `OniMcp.csproj` so ILRepack avoids `TypeLoadException` on CoreCLR (OniMoono / .NET 10).

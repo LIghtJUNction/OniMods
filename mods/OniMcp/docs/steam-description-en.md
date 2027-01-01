@@ -19,7 +19,7 @@ Add a Streamable HTTP server on the same computer. Keep the trailing slash.
 [code]http://localhost:8788/mcp/[/code]
 Open http://localhost:8788/ in a browser to check the service. A map needs a loaded save. If you change the port in OniMcpConfig.json, restart the service and update the client URL too.
 
-[b]Missing a tool?[/b] Refresh the tool list and use the names returned by your session. Version 0.2.14 exposes search and code_mode by default. Keep the default local connection. Review any plan before allowing construction, recruitment or loading a save.
+[b]Missing a tool?[/b] Refresh the tool list and use the names returned by your session. Version 0.2.15 exposes search and code_mode by default. Keep the default local connection. Review any plan before allowing construction, recruitment or loading a save.
 
 [h2]Third-party gameplay and reference videos[/h2]
 The screenshots and Bilibili videos below are other players' gameplay and test runs. [b]They do not necessarily use OniMcp[/b] — some may use other mods, custom bridges, or independent setups — and are shared for reference only. Interfaces may differ from the current release. For help, include game and mod versions and the error with private details removed.

@@ -12,7 +12,7 @@
 
 OniMcp 将正在运行的《缺氧》暴露为本地 MCP（Model Context Protocol）服务，让任意 MCP 客户端读取殖民地状态、定位问题、下达安全受限的游戏操作。Mod 提供接口；模型与客户端由你选择。
 
-本文介绍 **OniMcp 0.2.14**，需启用 **Jlib 0.3.10 或更新的兼容版本**（多个依赖 Mod 共用一份 Jlib）。
+本文介绍 **OniMcp 0.2.15**，需启用 **Jlib 0.3.10 或更新的兼容版本**（多个依赖 Mod 共用一份 Jlib）。
 
 ## 为什么是 `code_mode`？
 
@@ -161,7 +161,7 @@ return oni.tools("game_control");
 - [AI 自己玩《缺氧》，第 8 天我读档了｜Claude 玩缺氧 01](https://www.bilibili.com/video/BV1caS5zHEPC/)（UP：洛普说）
 - [让 AI 自己学着玩《缺氧》，我睡了一觉，AI 独自玩了 9 小时](https://www.bilibili.com/video/BV1sx2DznEqw/)（UP：仁公智能）
 
-以下为仓库保留的历史操作演示图（非本轮 0.2.14 验收截图）：
+以下为仓库保留的历史操作演示图（非本轮 0.2.15 验收截图）：
 
 | 读取状态与下达操作 | 殖民地建造 | 殖民地总览 |
 | --- | --- | --- |
