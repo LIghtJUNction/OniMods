@@ -41,6 +41,8 @@ namespace OniMcp.Tools
             RegisterInternal(ReadTools.ControlRead());
             RegisterInternal(SearchControlTools.ControlSearch());
             RegisterInternal(CoordinateControlTools.ControlCoordinate());
+            // place_tool_control takes raw x/y, so it must be a regular (non-internal) tool listed in IsCoordinateTool.
+            Register(PlaceToolControlTools.ControlPlaceTool());
             // Default public surface: search + code_mode. All other tools remain callable via oni.call(...).
             if (Environment.GetEnvironmentVariable("ONIMCP_LEGACY_TOOLS") != "1")
             {
@@ -267,7 +269,8 @@ namespace OniMcp.Tools
         {
             return string.Equals(name, "coordinate_control", StringComparison.Ordinal)
                 || string.Equals(name, "world_editor", StringComparison.Ordinal)
-                || string.Equals(name, "agent_control", StringComparison.Ordinal);
+                || string.Equals(name, "agent_control", StringComparison.Ordinal)
+                || string.Equals(name, "place_tool_control", StringComparison.Ordinal);
         }
 
         internal static bool IsCoordinateParameter(string name)

@@ -250,10 +250,11 @@ namespace OniMcp.Tools
         private static List<MapEditCell> ParseMapEditChanges(string current, string search, string replacement, out string error)
         {
             error = null;
+            int[] thousands;
             int[] hundreds;
             int[] tens;
             int[] ones;
-            var currentRows = ParseMapRows(current, out hundreds, out tens, out ones, out error);
+            var currentRows = ParseMapRows(current, out thousands, out hundreds, out tens, out ones, out error);
             if (currentRows == null)
                 return null;
 
@@ -276,6 +277,8 @@ namespace OniMcp.Tools
 
             var changes = new List<MapEditCell>();
             int width = Math.Min(hundreds.Length, Math.Min(tens.Length, ones.Length));
+            if (thousands != null)
+                width = Math.Min(width, thousands.Length);
             foreach (var item in searchRows)
             {
                 string[] currentSymbols;
@@ -323,7 +326,8 @@ namespace OniMcp.Tools
                     if (MapTokensEquivalent(currentToken, replacementSymbols[i]))
                         continue;
 
-                    int x = hundreds[offset + i] * 100 + tens[offset + i] * 10 + ones[offset + i];
+                    int x = (thousands != null ? thousands[offset + i] * 1000 : 0)
+                        + hundreds[offset + i] * 100 + tens[offset + i] * 10 + ones[offset + i];
                     changes.Add(new MapEditCell { X = x, Y = item.Key, FromToken = currentToken, ToToken = replacementSymbols[i] });
                 }
             }
@@ -333,6 +337,13 @@ namespace OniMcp.Tools
 
         private static Dictionary<int, string[]> ParseMapRows(string text, out int[] hundreds, out int[] tens, out int[] ones, out string error, bool requireHeaders = true)
         {
+            int[] thousands;
+            return ParseMapRows(text, out thousands, out hundreds, out tens, out ones, out error, requireHeaders);
+        }
+
+        private static Dictionary<int, string[]> ParseMapRows(string text, out int[] thousands, out int[] hundreds, out int[] tens, out int[] ones, out string error, bool requireHeaders = true)
+        {
+            thousands = null;
             hundreds = null;
             tens = null;
             ones = null;
@@ -341,7 +352,9 @@ namespace OniMcp.Tools
             foreach (var rawLine in NormalizeSearchText(text).Split('\n'))
             {
                 string line = rawLine.Trim();
-                if (line.StartsWith("百位X:", StringComparison.Ordinal))
+                if (line.StartsWith("千位X:", StringComparison.Ordinal))
+                    thousands = ParseDigitRow(line.Substring("千位X:".Length));
+                else if (line.StartsWith("百位X:", StringComparison.Ordinal))
                     hundreds = ParseDigitRow(line.Substring("百位X:".Length));
                 else if (line.StartsWith("十位X:", StringComparison.Ordinal))
                     tens = ParseDigitRow(line.Substring("十位X:".Length));
@@ -364,6 +377,13 @@ namespace OniMcp.Tools
             if (requireHeaders && (hundreds == null || tens == null || ones == null))
             {
                 error = "current map is missing X digit headers";
+                return null;
+            }
+
+            if (thousands != null && (hundreds == null || tens == null || ones == null
+                || thousands.Length != hundreds.Length || hundreds.Length != tens.Length || tens.Length != ones.Length))
+            {
+                error = "current map X digit headers have mismatched widths";
                 return null;
             }
 

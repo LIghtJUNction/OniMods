@@ -283,7 +283,8 @@ namespace OniMcp.Tools
             int? r = ToolUtil.GetInt(args, "r");
             if (q.HasValue && r.HasValue)
             {
-                destination = new AxialI(q.Value, r.Value);
+                // AxialI's constructor is (r, q), not (q, r); passing (q, r) silently swaps coordinates.
+                destination = new AxialI(r.Value, q.Value);
                 source = "q/r";
                 return true;
             }

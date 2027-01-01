@@ -1,5 +1,22 @@
 # Changelog / 更新日志
 
+## Unreleased
+
+- Add `place_tool_control` (`action=status/place/cancel`, params `x`/`y`/`worldId`/`confirm`) to drive the vanilla `PlaceTool` placement step for rocket-deployed landers (ScoutModule scout lander / rover, PioneerModule pioneer lander). `place` validates the cell with `Placeable.IsValidPlaceLocation` and then invokes `PlaceTool.OnDragTool(cell, 0)` so the pending lander is placed without a mouse click.
+- 新增 `place_tool_control`（`action=status/place/cancel`，参数 `x`/`y`/`worldId`/`confirm`），用于完成火箭部署着陆器（侦察舱着陆器/侦察车、先锋舱）时的原版 `PlaceTool` 放置步骤：`place` 先用 `Placeable.IsValidPlaceLocation` 校验格子，再调用 `PlaceTool.OnDragTool(cell, 0)` 完成无鼠标点击的放置。
+
+
+- Support 4-digit map X coordinates (optional `千位X` header, X=0..9999) so `/active/map/viewport.md` and `world_editor` read/edit maps inside rocket interiors (X>=1000) instead of failing with `This map format supports X=0..999 only`. The map parser and SEARCH/REPLACE coordinate resolver accept maps with or without the `千位X` header.
+- 地图格式支持 4 位 X 坐标（可选 `千位X` 表头，X=0..9999），修复火箭内舱（X>=1000）读取 `/active/map/viewport.md` 或 `world_editor` 时报 `This map format supports X=0..999 only` 的问题；解析器与 SEARCH/REPLACE 坐标解析兼容带或不带 `千位X` 的地图。
+
+
+- Fix rocket `set_destination` q/r coordinates being swapped (`AxialI`'s constructor is `(r, q)`), which sent rockets to the wrong/neighboring cells and contributed to the Temporal Tear destination crash. The same swap in rocket utility module `set_target` is fixed.
+- Clear `RocketClusterDestinationSelector.m_launchPad` before changing a rocket's destination, so a stale destination pad on another asteroid can no longer trip `Clustercraft.CanLandAtAsteroid`'s assert (`A rocket is trying to travel to an asteroid but has selected a landing pad at a different asteroid!`) and crash the game.
+- Make `dryRun` strictly read-only for rocket `set_destination`, `request_launch`, and `set_landing_pad`: it now returns a preview (`dryRun: true`, resolved destination / readiness / landing status) without clearing pads, calling `SetDestination`, landing, or requesting launch.
+- 修复火箭 `set_destination` 的 q/r 坐标被对调的问题（`AxialI` 构造函数顺序是 `(r, q)`），该问题会把火箭送到错误/相邻格，并是时间裂口目的地崩溃的诱因之一；火箭功能模块 `set_target` 的同类问题一并修复。
+- 修改火箭目的地前清空 `RocketClusterDestinationSelector.m_launchPad`，避免旧降落平台留在另一颗小行星上触发 `Clustercraft.CanLandAtAsteroid` 断言（`A rocket is trying to travel to an asteroid but has selected a landing pad at a different asteroid!`）导致游戏闪退。
+- 火箭 `set_destination`、`request_launch`、`set_landing_pad` 的 `dryRun` 改为严格只读：只返回预览（`dryRun: true`、解析后的目的地/可发射状态/降落状态），不清平台、不调用 `SetDestination`、不降落、不请求发射。
+
 ## 2026-12-12 — 0.2.13
 
 - Rank world search groups by their nearest, heaviest or hottest member before applying the limit. Use the area's world by default, enforce cell scan limits on explicit rectangles and patterns, honor singular kind filters, skip objects without valid positions and link the options dialog to the current Workshop item.

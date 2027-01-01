@@ -16,6 +16,29 @@ namespace OniMcp.Tools
             OniReflection.GetMethodSafe(typeof(Clustercraft), "CanTravelToCell", false, new[] { typeof(AxialI) });
         private static readonly MethodInfo MarkPathDirtyMethod =
             OniReflection.GetMethodSafe(typeof(ClusterTraveler), "MarkPathDirty", false, Type.EmptyTypes);
+        private static readonly FieldInfo RocketDestinationPadMapField =
+            OniReflection.GetFieldSafe(typeof(RocketClusterDestinationSelector), "m_launchPad", false);
+
+        /// <summary>
+        /// Clears the selector's cached destination-pad map. The game keeps one pad per asteroid in
+        /// m_launchPad; changing destination without clearing it can leave a pad on another asteroid,
+        /// tripping Clustercraft.CanLandAtAsteroid's assert and crashing the game.
+        /// </summary>
+        private static int ClearRocketDestinationPads(Clustercraft craft)
+        {
+            var selector = craft?.ModuleInterface?.GetClusterDestinationSelector() as RocketClusterDestinationSelector;
+            if (selector == null || RocketDestinationPadMapField == null)
+                return 0;
+            return Safe(() =>
+            {
+                var map = RocketDestinationPadMapField.GetValue(selector) as System.Collections.IDictionary;
+                if (map == null || map.Count == 0)
+                    return 0;
+                int count = map.Count;
+                map.Clear();
+                return count;
+            }, 0);
+        }
 
         public static McpTool ListRockets()
         {
