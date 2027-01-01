@@ -1,16 +1,14 @@
 # Changelog / 更新日志
 
-## 2027-01-01 — 0.2.16
+## Unreleased
 
 - Add `place_tool_control` (`action=status/place/cancel`, params `x`/`y`/`worldId`/`confirm`) to drive the vanilla `PlaceTool` placement step for rocket-deployed landers (ScoutModule scout lander / rover, PioneerModule pioneer lander). `place` validates the cell with `Placeable.IsValidPlaceLocation` and then invokes `PlaceTool.OnDragTool(cell, 0)` so the pending lander is placed without a mouse click.
 - 新增 `place_tool_control`（`action=status/place/cancel`，参数 `x`/`y`/`worldId`/`confirm`），用于完成火箭部署着陆器（侦察舱着陆器/侦察车、先锋舱）时的原版 `PlaceTool` 放置步骤：`place` 先用 `Placeable.IsValidPlaceLocation` 校验格子，再调用 `PlaceTool.OnDragTool(cell, 0)` 完成无鼠标点击的放置。
 
-## 2027-01-01 — 0.2.15
 
 - Support 4-digit map X coordinates (optional `千位X` header, X=0..9999) so `/active/map/viewport.md` and `world_editor` read/edit maps inside rocket interiors (X>=1000) instead of failing with `This map format supports X=0..999 only`. The map parser and SEARCH/REPLACE coordinate resolver accept maps with or without the `千位X` header.
 - 地图格式支持 4 位 X 坐标（可选 `千位X` 表头，X=0..9999），修复火箭内舱（X>=1000）读取 `/active/map/viewport.md` 或 `world_editor` 时报 `This map format supports X=0..999 only` 的问题；解析器与 SEARCH/REPLACE 坐标解析兼容带或不带 `千位X` 的地图。
 
-## 2027-01-01 — 0.2.14
 
 - Fix rocket `set_destination` q/r coordinates being swapped (`AxialI`'s constructor is `(r, q)`), which sent rockets to the wrong/neighboring cells and contributed to the Temporal Tear destination crash. The same swap in rocket utility module `set_target` is fixed.
 - Clear `RocketClusterDestinationSelector.m_launchPad` before changing a rocket's destination, so a stale destination pad on another asteroid can no longer trip `Clustercraft.CanLandAtAsteroid`'s assert (`A rocket is trying to travel to an asteroid but has selected a landing pad at a different asteroid!`) and crash the game.

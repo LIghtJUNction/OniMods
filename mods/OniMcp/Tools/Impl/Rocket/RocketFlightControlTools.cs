@@ -31,7 +31,8 @@ namespace OniMcp.Tools
                 }),
                 Handler = args =>
                 {
-                    if (!ToolUtil.GetBool(args, "confirm", false))
+                    bool dryRun = ToolUtil.GetBool(args, "dryRun", false);
+                    if (!dryRun && !ToolUtil.GetBool(args, "confirm", false))
                         return CallToolResult.Error("confirm=true is required");
                     var craft = FindClustercraft(args);
                     if (craft == null)
@@ -42,7 +43,6 @@ namespace OniMcp.Tools
                         return CallToolResult.Error("Rocket does not expose a cluster destination selector");
 
                     var before = ClustercraftToDictionary(craft, includeDetail: true);
-                    bool dryRun = ToolUtil.GetBool(args, "dryRun", false);
                     if (action == "cancel")
                     {
                         if (dryRun)
@@ -109,7 +109,8 @@ namespace OniMcp.Tools
                 }),
                 Handler = args =>
                 {
-                    if (!ToolUtil.GetBool(args, "confirm", false))
+                    bool dryRun = ToolUtil.GetBool(args, "dryRun", false);
+                    if (!dryRun && !ToolUtil.GetBool(args, "confirm", false))
                         return CallToolResult.Error("confirm=true is required");
 
                     var craft = FindClustercraft(args);
@@ -130,7 +131,6 @@ namespace OniMcp.Tools
                         return CallToolResult.Error("Rocket destination selector is not available");
 
                     bool force = ToolUtil.GetBool(args, "force", false);
-                    bool dryRun = ToolUtil.GetBool(args, "dryRun", false);
                     if (dryRun)
                     {
                         // dryRun must be strictly read-only: no pad clearing, no CanTravelToCell (it can assert), no SetDestination.
@@ -144,12 +144,16 @@ namespace OniMcp.Tools
                         }, McpJsonUtil.Settings));
                     }
 
-                    // The game caches a destination pad per asteroid in RocketClusterDestinationSelector.m_launchPad.
-                    // Leaving a stale pad from another asteroid makes Clustercraft.CanLandAtAsteroid assert and crash the game.
-                    int clearedDestinationPads = ClearRocketDestinationPads(craft);
-
                     if (!force && !CanTravelToCell(craft, destination))
                         return CallToolResult.Error($"Rocket cannot travel to q={destination.Q}, r={destination.R}; pass force=true only if the game UI can handle this destination.");
+
+                    if (SpeedControlScreen.Instance == null || !SpeedControlScreen.Instance.IsPaused)
+                        return CallToolResult.Error("Game must be paused before changing a rocket destination; pause the colony and retry.");
+
+                    // The game caches a destination pad per asteroid in RocketClusterDestinationSelector.m_launchPad.
+                    // Leaving a stale pad from another asteroid makes Clustercraft.CanLandAtAsteroid assert and crash the game.
+                    // Clear it only after validation so a rejected destination keeps the previous pad.
+                    int clearedDestinationPads = ClearRocketDestinationPads(craft);
 
                     selector.SetDestination(destination);
                     var traveler = craft.GetComponent<ClusterTraveler>();
@@ -260,7 +264,8 @@ namespace OniMcp.Tools
                 }),
                 Handler = args =>
                 {
-                    if (!ToolUtil.GetBool(args, "confirm", false))
+                    bool dryRun = ToolUtil.GetBool(args, "dryRun", false);
+                    if (!dryRun && !ToolUtil.GetBool(args, "confirm", false))
                         return CallToolResult.Error("confirm=true is required");
 
                     var craft = FindClustercraft(args);
@@ -268,7 +273,6 @@ namespace OniMcp.Tools
                         return CallToolResult.Error("Rocket not found");
 
                     bool ready = craft.CheckReadyToLaunch();
-                    bool dryRun = ToolUtil.GetBool(args, "dryRun", false);
                     if (dryRun)
                         return CallToolResult.Text(JsonConvert.SerializeObject(new Dictionary<string, object>
                         {

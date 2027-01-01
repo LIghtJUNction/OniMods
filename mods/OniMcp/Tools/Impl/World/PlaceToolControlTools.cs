@@ -77,17 +77,31 @@ namespace OniMcp.Tools
                     if (x.HasValue && y.HasValue)
                     {
                         int probeWorldId = ResolveWorldId(args, source);
-                        if (probeWorldId >= 0 && ClusterManager.Instance.activeWorldId != probeWorldId)
-                            ClusterManager.Instance.SetActiveWorld(probeWorldId);
-                        int probeCell = Grid.XYToCell(x.Value, y.Value);
-                        string probeReason = null;
-                        bool probeValid = false;
-                        if (Grid.IsValidCell(probeCell))
-                            probeValid = source.IsValidPlaceLocation(probeCell, out probeReason);
-                        result["probeWorldId"] = probeWorldId;
-                        result["probeCell"] = probeCell;
-                        result["probeValid"] = probeValid;
-                        result["probeReason"] = probeReason;
+                        int previousWorldId = ClusterManager.Instance != null ? ClusterManager.Instance.activeWorldId : -1;
+                        bool switchedWorld = false;
+                        try
+                        {
+                            if (probeWorldId >= 0 && ClusterManager.Instance != null && previousWorldId != probeWorldId)
+                            {
+                                ClusterManager.Instance.SetActiveWorld(probeWorldId);
+                                switchedWorld = true;
+                            }
+                            int probeCell = -1;
+                            string probeReason = null;
+                            bool probeValid = false;
+                            if (TryGetCell(x.Value, y.Value, out probeCell))
+                                probeValid = source.IsValidPlaceLocation(probeCell, out probeReason);
+                            result["probeWorldId"] = probeWorldId;
+                            result["probeCell"] = probeCell;
+                            result["probeValid"] = probeValid;
+                            result["probeReason"] = probeReason;
+                        }
+                        finally
+                        {
+                            // Status probes must be side-effect free: restore the active world.
+                            if (switchedWorld && previousWorldId >= 0 && ClusterManager.Instance != null)
+                                ClusterManager.Instance.SetActiveWorld(previousWorldId);
+                        }
                     }
                 }
                 return CallToolResult.Text(JsonConvert.SerializeObject(result, Formatting.None));
@@ -95,6 +109,9 @@ namespace OniMcp.Tools
 
             if (!ToolUtil.GetBool(args, "confirm", false))
                 return CallToolResult.Error("confirm=true is required");
+
+            if (!IsPaused())
+                return CallToolResult.Error("Game must be paused before changing a placement; pause the colony and retry.");
 
             if (action == "cancel")
             {
@@ -118,41 +135,78 @@ namespace OniMcp.Tools
             if (!px.HasValue || !py.HasValue)
                 return CallToolResult.Error("x and y are required for action=place");
 
-            int placeWorldId = ResolveWorldId(args, source);
-            if (placeWorldId >= 0 && ClusterManager.Instance.activeWorldId != placeWorldId)
-                ClusterManager.Instance.SetActiveWorld(placeWorldId);
-
-            int targetCell = Grid.XYToCell(px.Value, py.Value);
-            if (!Grid.IsValidCell(targetCell))
-                return CallToolResult.Error("Target cell is invalid");
-
-            string failReason;
-            bool canPlace = source.IsValidPlaceLocation(targetCell, out failReason);
-            if (!canPlace)
-                return CallToolResult.Error("Target cell is not a valid placement location: " + (failReason ?? "unknown reason"));
+            int targetCell;
+            if (!TryGetCell(px.Value, py.Value, out targetCell))
+                return CallToolResult.Error("Target cell is invalid (coordinates out of map bounds)");
 
             if (OnDragToolMethod == null)
                 return CallToolResult.Error("PlaceTool.OnDragTool not found via reflection");
 
-            try
+            int placeWorldId = ResolveWorldId(args, source);
+            int previousPlaceWorldId = ClusterManager.Instance != null ? ClusterManager.Instance.activeWorldId : -1;
+            bool switchedPlaceWorld = false;
+            if (placeWorldId >= 0 && ClusterManager.Instance != null && previousPlaceWorldId != placeWorldId)
             {
-                OnDragToolMethod.Invoke(tool, new object[] { targetCell, 0 });
-            }
-            catch (Exception ex)
-            {
-                return CallToolResult.Error("Placement failed: " + (ex.InnerException != null ? ex.InnerException.Message : ex.Message));
+                ClusterManager.Instance.SetActiveWorld(placeWorldId);
+                switchedPlaceWorld = true;
             }
 
-            return CallToolResult.Text(JsonConvert.SerializeObject(new Dictionary<string, object>
+            try
             {
-                ["action"] = "place",
-                ["placed"] = true,
-                ["x"] = px.Value,
-                ["y"] = py.Value,
-                ["worldId"] = placeWorldId,
-                ["cell"] = targetCell,
-                ["toolStillActive"] = ActiveField != null && ActiveField.GetValue(tool) is bool still && still
-            }, Formatting.None));
+                string failReason;
+                bool canPlace = source.IsValidPlaceLocation(targetCell, out failReason);
+                if (!canPlace)
+                    return CallToolResult.Error("Target cell is not a valid placement location: " + (failReason ?? "unknown reason"));
+
+                try
+                {
+                    OnDragToolMethod.Invoke(tool, new object[] { targetCell, 0 });
+                }
+                catch (Exception ex)
+                {
+                    return CallToolResult.Error("Placement failed: " + (ex.InnerException != null ? ex.InnerException.Message : ex.Message));
+                }
+
+                return CallToolResult.Text(JsonConvert.SerializeObject(new Dictionary<string, object>
+                {
+                    ["action"] = "place",
+                    ["placed"] = true,
+                    ["x"] = px.Value,
+                    ["y"] = py.Value,
+                    ["worldId"] = placeWorldId,
+                    ["cell"] = targetCell,
+                    ["toolStillActive"] = ActiveField != null && ActiveField.GetValue(tool) is bool still && still
+                }, Formatting.None));
+            }
+            finally
+            {
+                if (switchedPlaceWorld && previousPlaceWorldId >= 0 && ClusterManager.Instance != null)
+                    ClusterManager.Instance.SetActiveWorld(previousPlaceWorldId);
+            }
+        }
+
+        private static bool IsPaused()
+        {
+            return SpeedControlScreen.Instance == null || SpeedControlScreen.Instance.IsPaused;
+        }
+
+        /// <summary>
+        /// Resolves a cell from x/y after rejecting out-of-bounds coordinates.
+        /// Grid.XYToCell is a plain linear index, so an out-of-range x (e.g. x=Grid.WidthInCells)
+        /// would otherwise wrap onto the next row and pass Grid.IsValidCell.
+        /// </summary>
+        private static bool TryGetCell(int x, int y, out int cell)
+        {
+            cell = -1;
+            if (x < 0 || y < 0 || x >= Grid.WidthInCells || y >= Grid.HeightInCells)
+                return false;
+            int candidate = Grid.XYToCell(x, y);
+            int cx, cy;
+            Grid.CellToXY(candidate, out cx, out cy);
+            if (cx != x || cy != y || !Grid.IsValidCell(candidate))
+                return false;
+            cell = candidate;
+            return true;
         }
 
         private static int ResolveWorldId(JObject args, Placeable source)

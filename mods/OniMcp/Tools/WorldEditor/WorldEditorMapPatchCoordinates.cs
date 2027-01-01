@@ -33,7 +33,7 @@ namespace OniMcp.Tools
             {
                 bool attempted = thousands != null || hundreds != null || tens != null || ones != null;
                 if (attempted)
-                    error = "SEARCH has incomplete X headers; copy all axis rows from format=edit.";
+                    error = "SEARCH has incomplete X headers; copy all axis rows from format=edit (include 千位X when the map snapshot has one; it is required to address X>=1000).";
                 return attempted;
             }
 
@@ -44,7 +44,7 @@ namespace OniMcp.Tools
             var replacementRows = ParseMapRows(replacement, out replacementThousands, out replacementHundreds, out replacementTens, out replacementOnes, out error, false);
             if (replacementHundreds == null || replacementTens == null || replacementOnes == null)
             {
-                error = "REPLACE must preserve explicit X coordinate headers.";
+                error = "REPLACE must preserve explicit X coordinate headers (including 千位X when SEARCH has one).";
                 return true;
             }
             if (searchRows == null || searchRows.Count == 0)
@@ -164,9 +164,14 @@ namespace OniMcp.Tools
             headersAttempted = attemptedThousands || attemptedHundreds || attemptedTens || attemptedOnes;
             if (!headersAttempted)
                 return false;
+            if (attemptedThousands && !hasThousands)
+            {
+                error = "千位X header is malformed; it must use the exact '千位X: d d ...' form copied from format=edit (it is required to address X>=1000).";
+                return false;
+            }
             if (!hasHundreds || !hasTens || !hasOnes)
             {
-                error = "Explicit X coordinate headers require 百位X, 十位X, and 个位X together (千位X is optional for X>=1000).";
+                error = "Explicit X coordinate headers require 百位X, 十位X, and 个位X together; also copy 千位X when the map snapshot has one (required to address X>=1000).";
                 return false;
             }
 
