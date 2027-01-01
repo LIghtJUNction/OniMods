@@ -148,7 +148,20 @@ See the [changelog](https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniM
 
 </details>
 
-Historical repository screenshots (not this 0.2.12 acceptance run):
+### Third-party gameplay & reference videos (Bilibili)
+
+> Note: The Bilibili videos below are third-party gameplay and test runs of AI playing Oxygen Not Included. **They do not necessarily use OniMcp** — some may use other mods, custom bridges, or independent setups — and are listed for reference only.
+
+- [Handing Oxygen Not Included to GPT — can these three Duplicants survive?](https://www.bilibili.com/video/BV1StHe6qESd/) (by lifatsas)
+- [GPT-6.3 Astra zero-guide ONI challenge — ONI LLM Leaderboard 03](https://www.bilibili.com/video/BV1mJ2TzvEdb/) (by 王郁的小站)
+- [Doubao plays ONI — ONI LLM Leaderboard EP05](https://www.bilibili.com/video/BV17t2yzRE6a/) (by 王郁的小站)
+- [Qwen plays ONI — ONI LLM Leaderboard EP06](https://www.bilibili.com/video/BV1ML2tzfEhT/) (by 王郁的小站)
+- [Astra 6.3 first ONI run Ep. 1](https://www.bilibili.com/video/BV191UKz1EJg/) (by 我是很厉害厉害的哦)
+- [What it's like playing Oxygen Not Included with an AI](https://www.bilibili.com/video/BV1mbNb6CEHw/) (by 我就叫小瑞)
+- [Claude plays ONI Ep. 01](https://www.bilibili.com/video/BV1caS5zHEPC/) (by 洛普说)
+- [Letting AI learn and play ONI solo for 9 hours](https://www.bilibili.com/video/BV1sx2DznEqw/) (by 仁公智能)
+
+Historical repository screenshots (not this 0.2.14 acceptance run):
 
 | Read state & act | Colony construction | Colony overview |
 | --- | --- | --- |

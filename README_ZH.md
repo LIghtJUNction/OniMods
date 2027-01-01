@@ -40,7 +40,23 @@
 
 连不上时，先在浏览器打开 `http://localhost:8788/` 看状态。需要改端口时，在 OniMcp 选项点 **Open config folder**，把 `OniMcpConfig.json` 里的 `"Port"` 改为例如 `8790`。重启服务，客户端地址也换成 `http://localhost:8790/mcp/`。
 
-[接入指南](mods/OniMcp/README.md#快速开始) · [其他玩家的早期实测录像](https://www.bilibili.com/video/BV1StHe6qESd/) · [基地工程指南](https://github.com/LIghtJUNction/oni-skills)
+[接入指南](mods/OniMcp/README.md#快速开始) · [玩家测试与参考视频](mods/OniMcp/README.md#其他玩家测试与参考视频bilibili) · [基地工程指南](https://github.com/LIghtJUNction/oni-skills)
+
+<details>
+<summary>Bilibili 相关测试视频参考（其他玩家录制，不一定使用本项目）</summary>
+
+以下视频均来自其他玩家的游玩测试，**不一定使用了 OniMcp**（部分可能使用其他 Mod、自制接口或独立方案），仅作 AI 玩《缺氧》参考：
+
+- [我把《缺氧》交给 GPT，这三个小人能活下来吗？](https://www.bilibili.com/video/BV1StHe6qESd/)（lifatsas）
+- [GPT-6.3 Astra 零攻略挑战缺氧【缺氧大模型排行榜 03】](https://www.bilibili.com/video/BV1mJ2TzvEdb/)（王郁的小站）
+- [豆包玩缺氧【缺氧大模型排行榜 EP05】](https://www.bilibili.com/video/BV17t2yzRE6a/)（王郁的小站）
+- [千问玩缺氧【缺氧大模型排行榜 EP06】](https://www.bilibili.com/video/BV1ML2tzfEhT/)（王郁的小站）
+- [Astra 6.3 初见《缺氧》｜第 1 集](https://www.bilibili.com/video/BV191UKz1EJg/)（我是很厉害厉害的哦）
+- [【缺氧】和 AI 一起玩缺氧是种什么体验](https://www.bilibili.com/video/BV1mbNb6CEHw/)（我就叫小瑞）
+- [AI 自己玩《缺氧》｜Claude 玩缺氧 01](https://www.bilibili.com/video/BV1caS5zHEPC/)（洛普说）
+- [让 AI 自己学着玩《缺氧》，独自玩了 9 小时](https://www.bilibili.com/video/BV1sx2DznEqw/)（仁公智能）
+
+</details>
 
 ## OniOnline · 各玩各的，一起聊天
 

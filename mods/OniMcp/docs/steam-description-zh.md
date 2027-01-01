@@ -21,9 +21,20 @@ OniMcp 把殖民地数据交给你选择的 MCP 客户端。你可以追问某�
 
 [b]连上却找不到工具？[/b] 请刷新客户端的工具列表，按本次连接实际提供的工具操作。0.2.14 默认提供 search 和 code_mode。默认只在本机使用。让 AI 建造、招募或读档前，先核对范围。
 
-[h2]实际游玩记录[/h2]
-下面的老录像和截图来自其他玩家的测试，界面可能和现在不同。反馈时请附游戏版本、Mod 版本和去掉私人信息的错误提示。
+[h2]玩家测试与参考视频[/h2]
+以下截图与 Bilibili 视频均来自其他玩家的游玩测试，[b]不一定使用了本项目（OniMcp）[/b]——部分可能使用了其他 Mod、自制接口或独立方案，仅作 AI 玩《缺氧》的玩法与效果参考，界面和工具名也可能与当前版本不同。反馈时请附游戏版本、Mod 版本和去掉私人信息的错误提示。
 
-[url=https://www.bilibili.com/video/BV1StHe6qESd/]其他玩家的历史测试录像[/url] · [url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/mcp-workflow.jpg]接入实拍[/url] · [url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-building.jpg]建造[/url] · [url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-overview.jpg]基地[/url] · [url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/.agents/skills/oni-workshop-description/assets/onim-illustrated-onimcp.gif]手绘流程[/url]
+[list]
+[*][url=https://www.bilibili.com/video/BV1StHe6qESd/]我把《缺氧》交给 GPT，这三个小人能活下来吗？（lifatsas）[/url]
+[*][url=https://www.bilibili.com/video/BV1mJ2TzvEdb/]GPT-6.3 Astra 零攻略挑战缺氧【缺氧大模型排行榜 03】（王郁的小站）[/url]
+[*][url=https://www.bilibili.com/video/BV17t2yzRE6a/]豆包玩缺氧【缺氧大模型排行榜 EP05】（王郁的小站）[/url]
+[*][url=https://www.bilibili.com/video/BV1ML2tzfEhT/]千问玩缺氧【缺氧大模型排行榜 EP06】（王郁的小站）[/url]
+[*][url=https://www.bilibili.com/video/BV191UKz1EJg/]Astra 6.3 初见《缺氧》第 1 集（我是很厉害厉害的哦）[/url]
+[*][url=https://www.bilibili.com/video/BV1mbNb6CEHw/]【缺氧】和 AI 一起玩缺氧是种什么体验（我就叫小瑞）[/url]
+[*][url=https://www.bilibili.com/video/BV1caS5zHEPC/]AI 自己玩《缺氧》Claude 玩缺氧 01（洛普说）[/url]
+[*][url=https://www.bilibili.com/video/BV1sx2DznEqw/]让 AI 自己学着玩《缺氧》，独自玩了 9 小时（仁公智能）[/url]
+[/list]
+
+[url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/mcp-workflow.jpg]接入实拍[/url] · [url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-building.jpg]建造[/url] · [url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/docs/images/gpt-oni-demo/colony-overview.jpg]基地[/url] · [url=https://raw.githubusercontent.com/LIghtJUNction/OniMods/main/.agents/skills/oni-workshop-description/assets/onim-illustrated-onimcp.gif]手绘流程[/url]
 
 [url=https://github.com/LIghtJUNction/OniMods/blob/main/mods/OniMcp/README.md]详细说明[/url] · [url=https://github.com/LIghtJUNction/OniMods/issues]反馈问题[/url] · [url=https://donate.lmm.best/?project=onimcp]支持测试[/url]

@@ -148,7 +148,20 @@ return oni.tools("game_control");
 
 </details>
 
-以下为仓库保留的历史操作演示图（非本轮 0.2.12 验收截图）：
+### 其他玩家测试与参考视频（Bilibili）
+
+> 说明：以下均为其他玩家发布的 AI 游玩《缺氧》测试视频，**不一定使用了本项目（OniMcp）**，部分可能使用了其他 Mod、自制接口或独立方案，仅作 AI 玩《缺氧》的玩法与效果参考。
+
+- [我把《缺氧》交给 GPT，这三个小人能活下来吗？](https://www.bilibili.com/video/BV1StHe6qESd/)（UP：lifatsas）
+- [顶级意识拉满！GPT-6.3 Astra 零攻略挑战缺氧【缺氧大模型排行榜 03】](https://www.bilibili.com/video/BV1mJ2TzvEdb/)（UP：王郁的小站）
+- [豆包玩缺氧【缺氧大模型排行榜 EP05】](https://www.bilibili.com/video/BV17t2yzRE6a/)（UP：王郁的小站）
+- [千问玩缺氧【缺氧大模型排行榜 EP06】](https://www.bilibili.com/video/BV1ML2tzfEhT/)（UP：王郁的小站）
+- [Astra 6.3 初见《缺氧》｜第 1 集](https://www.bilibili.com/video/BV191UKz1EJg/)（UP：我是很厉害厉害的哦）
+- [【缺氧】和 AI 一起玩缺氧是种什么体验](https://www.bilibili.com/video/BV1mbNb6CEHw/)（UP：我就叫小瑞）
+- [AI 自己玩《缺氧》，第 8 天我读档了｜Claude 玩缺氧 01](https://www.bilibili.com/video/BV1caS5zHEPC/)（UP：洛普说）
+- [让 AI 自己学着玩《缺氧》，我睡了一觉，AI 独自玩了 9 小时](https://www.bilibili.com/video/BV1sx2DznEqw/)（UP：仁公智能）
+
+以下为仓库保留的历史操作演示图（非本轮 0.2.14 验收截图）：
 
 | 读取状态与下达操作 | 殖民地建造 | 殖民地总览 |
 | --- | --- | --- |

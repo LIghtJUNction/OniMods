@@ -40,7 +40,23 @@ Load a save and pause. Add a Streamable HTTP server at `http://localhost:8788/mc
 
 Having trouble connecting? Open `http://localhost:8788/` in a browser to check the service. To change ports, choose **Open config folder** in OniMcp options. For example, set `"Port"` to `8790` in `OniMcpConfig.json`, restart the service and update the client URL to `http://localhost:8790/mcp/`.
 
-[Connection guide](mods/OniMcp/README_EN.md#quick-start) · [Another player’s early test run](https://www.bilibili.com/video/BV1StHe6qESd/) · [Colony engineering guides](https://github.com/LIghtJUNction/oni-skills)
+[Connection guide](mods/OniMcp/README_EN.md#quick-start) · [Third-party test & reference videos](mods/OniMcp/README_EN.md#third-party-gameplay--reference-videos-bilibili) · [Colony engineering guides](https://github.com/LIghtJUNction/oni-skills)
+
+<details>
+<summary>Bilibili gameplay & test videos (third-party runs; not necessarily using OniMcp)</summary>
+
+These videos are recorded by other players and **do not necessarily use OniMcp** (some may use other mods, custom bridges, or independent setups); listed for reference only:
+
+- [Handing Oxygen Not Included to GPT](https://www.bilibili.com/video/BV1StHe6qESd/) (lifatsas)
+- [GPT-6.3 Astra zero-guide ONI run — ONI LLM Leaderboard 03](https://www.bilibili.com/video/BV1mJ2TzvEdb/) (王郁的小站)
+- [Doubao plays ONI — ONI LLM Leaderboard EP05](https://www.bilibili.com/video/BV17t2yzRE6a/) (王郁的小站)
+- [Qwen plays ONI — ONI LLM Leaderboard EP06](https://www.bilibili.com/video/BV1ML2tzfEhT/) (王郁的小站)
+- [Astra 6.3 first ONI run Ep. 1](https://www.bilibili.com/video/BV191UKz1EJg/) (我是很厉害厉害的哦)
+- [Playing ONI with an AI](https://www.bilibili.com/video/BV1mbNb6CEHw/) (我就叫小瑞)
+- [Claude plays ONI Ep. 01](https://www.bilibili.com/video/BV1caS5zHEPC/) (洛普说)
+- [Letting AI learn and play ONI solo for 9 hours](https://www.bilibili.com/video/BV1sx2DznEqw/) (仁公智能)
+
+</details>
 
 ## OniOnline · Two colonies, one conversation
 
