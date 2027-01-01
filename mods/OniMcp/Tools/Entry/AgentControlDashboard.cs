@@ -231,27 +231,55 @@ namespace OniMcp.Tools
                 foreach (var m in Components.LiveMinionIdentities.Items)
                     if (m != null) dupeCells[Grid.PosToCell(m)] = m.GetProperName();
 
+            bool transpose = ToolUtil.GetBool(args, "transpose", false);
             var buildings = new Dictionary<int, Dictionary<string, object>>();
             var sb = new StringBuilder();
-            TokenizerAlignedTextMap.AppendColumnGuide(sb, x1, x2);
-            int width = x2 - x1 + 1;
-            for (int y = y2; y >= y1; y--)
+            if (transpose)
             {
-                var rowWords = new List<string>(width);
+                TokenizerAlignedTextMap.AppendTransposedColumnGuide(sb, y1, y2);
+                int height = y2 - y1 + 1;
                 for (int x = x1; x <= x2; x++)
                 {
-                    int cell = Grid.XYToCell(x, y);
-                    if (dupeCells.ContainsKey(cell)) { rowWords.Add("crew"); continue; }
-                    rowWords.Add(CellWord(cell, buildings));
+                    var colWords = new List<string>(height);
+                    for (int y = y1; y <= y2; y++)
+                    {
+                        int cell = Grid.XYToCell(x, y);
+                        if (dupeCells.ContainsKey(cell)) { colWords.Add("crew"); continue; }
+                        colWords.Add(CellWord(cell, buildings));
+                    }
+                    sb.AppendLine(TokenizerAlignedTextMap.FormatTransposedRow(x, colWords));
                 }
-                sb.AppendLine(TokenizerAlignedTextMap.FormatRow(y, rowWords));
+            }
+            else
+            {
+                TokenizerAlignedTextMap.AppendColumnGuide(sb, x1, x2);
+                int width = x2 - x1 + 1;
+                for (int y = y2; y >= y1; y--)
+                {
+                    var rowWords = new List<string>(width);
+                    for (int x = x1; x <= x2; x++)
+                    {
+                        int cell = Grid.XYToCell(x, y);
+                        if (dupeCells.ContainsKey(cell)) { rowWords.Add("crew"); continue; }
+                        rowWords.Add(CellWord(cell, buildings));
+                    }
+                    sb.AppendLine(TokenizerAlignedTextMap.FormatRow(y, rowWords));
+                }
             }
 
             sb.AppendLine();
             foreach (string legendLine in TokenizerAlignedTextMap.AgentMapLegendLines())
                 sb.AppendLine(legendLine);
             var groups = buildings.Values
-                .GroupBy(b => (string)b["prefab"] + (((bool)b["planned"]) ? "(planned)" : ""))
+                .GroupBy(b =>
+                {
+                    string label = (string)b["prefab"];
+                    int bw = (int)b["w"];
+                    int bh = (int)b["h"];
+                    if (bw > 1 || bh > 1) label += "(" + bw + "x" + bh + ")";
+                    if ((bool)b["planned"]) label += "(planned)";
+                    return label;
+                })
                 .OrderBy(g => g.Key);
             sb.Append("buildings:");
             foreach (var g in groups)
@@ -280,17 +308,21 @@ namespace OniMcp.Tools
                 string prefab = kpid != null ? kpid.PrefabTag.Name : obj.name;
                 bool planned = obj.GetComponent<Constructable>() != null;
                 int id = obj.GetInstanceID();
+                int anchor = Grid.PosToCell(obj);
                 if (!buildings.ContainsKey(id))
                 {
-                    int anchor = Grid.PosToCell(obj);
                     Grid.CellToXY(anchor, out int ax, out int ay);
-                    buildings[id] = new Dictionary<string, object> { ["prefab"] = prefab, ["x"] = ax, ["y"] = ay, ["planned"] = planned };
+                    var bdef = obj.GetComponent<Building>()?.Def ?? Assets.GetBuildingDef(prefab);
+                    int bw = bdef != null ? Math.Max(1, bdef.WidthInCells) : 1;
+                    int bh = bdef != null ? Math.Max(1, bdef.HeightInCells) : 1;
+                    buildings[id] = new Dictionary<string, object> { ["prefab"] = prefab, ["x"] = ax, ["y"] = ay, ["w"] = bw, ["h"] = bh, ["planned"] = planned };
                 }
-                if (planned) return "plan";
                 if (kpid != null && kpid.HasTag(GameTags.Plant)) return "plant";
                 if (prefab.IndexOf("Ladder", StringComparison.OrdinalIgnoreCase) >= 0) return "ladder";
                 if (prefab.IndexOf("Door", StringComparison.OrdinalIgnoreCase) >= 0) return "door";
                 if (tile != null) return "tile";
+                if (cell != anchor) return "span";
+                if (planned) return "plan";
                 return "build";
             }
 

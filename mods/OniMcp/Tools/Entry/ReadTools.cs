@@ -57,6 +57,7 @@ Description = "state=current/current_state/overview; world=cell_info/cell_detail
                 ["profile"] = new McpToolParameter { Type = "string", Description = "Map/snapshot output profile such as scan, minimal, or standard.", Required = false },
                 ["format"] = new McpToolParameter { Type = "string", Description = "Requested output format, e.g. json, markdown, edit, raw.", Required = false },
                 ["view"] = new McpToolParameter { Type = "string", Description = "Requested map/infrastructure view such as power, temperature, oxygen, liquid_conduits.", Required = false },
+                ["transpose"] = new McpToolParameter { Type = "boolean", Description = "When reading text maps, transpose axes (rows=X, cols=Y) so vertical shafts/ladders/pipes become single horizontal lines.", Required = false },
                 ["compact"] = new McpToolParameter { Type = "boolean", Description = "Use compact token-saving map/table output when supported.", Required = false },
                 ["syncView"] = new McpToolParameter { Type = "boolean", Description = "When reading map views, also switch the in-game overlay for livestream visibility.", Required = false },
                 ["includeItems"] = new McpToolParameter { Type = "boolean", Description = "Include pickupables/dropped items when supported.", Required = false },

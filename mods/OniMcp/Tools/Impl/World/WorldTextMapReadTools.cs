@@ -31,6 +31,7 @@ namespace OniMcp.Tools
                     ["worldId"] = new McpToolParameter { Type = "integer", Description = "世界 ID，默认当前激活世界", Required = false },
                     ["visibleOnly"] = new McpToolParameter { Type = "boolean", Description = "是否只导出已揭示格子，默认 true", Required = false },
                     ["view"] = new McpToolParameter { Type = "string", Description = "文本化视图：base/terrain、temperature、power、gas_conduits、liquid_conduits、solid_conveyor、logic。默认输出 Markdown 区段地图；temperature 输出温度区段", Required = false, EnumValues = new List<string> { "base", "terrain", "temperature", "power", "gas_conduits", "liquid_conduits", "solid_conveyor", "logic" } },
+                    ["transpose"] = new McpToolParameter { Type = "boolean", Description = "是否转置输出（rows=X, cols=Y），默认 false；开启后竖直井道/梯子/管道变为单行连续 token，便于竖直编辑", Required = false },
                     ["sparse"] = new McpToolParameter { Type = "boolean", Description = "是否稀疏输出。默认 false；开启后只列出非空 overlay/关键格子，适合很大的管线/电力检查", Required = false },
                     ["includeBuildings"] = new McpToolParameter { Type = "boolean", Description = "是否标注区域内建筑，默认 true", Required = false },
                     ["includeItems"] = new McpToolParameter { Type = "boolean", Description = "是否标注区域内散落物，默认 false", Required = false },
@@ -68,6 +69,7 @@ namespace OniMcp.Tools
                     bool overlayView = IsUtilityOverlayView(view);
                     bool analysisView = IsAnalysisView(view);
                     bool sparse = TryGetBool(args, "sparse", false);
+                    bool transpose = TryGetBool(args, "transpose", false);
                     string profile = NormalizeProfile(args["profile"]?.ToString());
                     bool scan = profile == "scan";
                     bool minimal = profile == "minimal" || scan;
@@ -123,12 +125,21 @@ namespace OniMcp.Tools
                         text.AppendLine("planning: open/gas cells are not guaranteed buildable; use buildable1x1 only as a direct obstruction hint, then validate real footprints with build_preview.");
                         text.AppendLine("tokens: " + string.Join(" ", BuildTokenLegend(view).Select(kv => kv.Key + "=" + kv.Value).ToArray()));
                         if (view == "base" && overlays.Count > 0)
-                            text.AppendLine("note: build/base/plan/mark/crew/item are object overlays; object table gives exact rxy and abs coordinates.");
+                            text.AppendLine("note: build/plan are anchors, span is multi-cell footprint continuation; object table gives exact rxy and abs coordinates.");
                         if (encoding == "rle" || encoding == "both")
                             text.AppendLine("rle: tokens are symbol or count+symbol, e.g. 5O3C. Expand left-to-right across x_range.");
-                        text.AppendLine(sparse ? "sparse runs (ry absY rx absX n token kind/id avg):" : "map rows (absY | 1-word-per-cell 1-token-per-cell):");
+                        text.AppendLine(sparse
+                            ? "sparse runs (ry absY rx absX n token kind/id avg):"
+                            : (transpose
+                                ? "map rows (transposed absX | 1-word-per-cell 1-token-per-cell along Y):"
+                                : "map rows (absY | 1-word-per-cell 1-token-per-cell):"));
                         if (!sparse && encoding != "rle")
-                            AppendReadableColumnGuide(text, rect);
+                        {
+                            if (transpose)
+                                TokenizerAlignedTextMap.AppendTransposedColumnGuide(text, rect["y1"], rect["y2"]);
+                            else
+                                AppendReadableColumnGuide(text, rect);
+                        }
                     }
 
                     var elementCounts = new Dictionary<string, ElementAggregate>();
@@ -143,6 +154,7 @@ namespace OniMcp.Tools
                     var sparseCells = new List<Dictionary<string, object>>();
                     var markdownRows = new List<string>();
                     var observedTokens = new HashSet<string>();
+                    string[,] transposedTokens = transpose && !sparse ? new string[width, height] : null;
 
                     for (int y = rect["y2"]; y >= rect["y1"]; y--)
                     {
@@ -156,6 +168,8 @@ namespace OniMcp.Tools
                             string cellToken = TokenForCell(summary, view);
                             rowSymbols.Append(summary.Symbol);
                             rowTokens.Add(cellToken);
+                            if (transposedTokens != null)
+                                transposedTokens[x - rect["x1"], y - rect["y1"]] = cellToken;
                             observedTokens.Add(cellToken.Trim());
 
                             if (summary.Valid)
@@ -185,14 +199,29 @@ namespace OniMcp.Tools
                         if (!sparse)
                         {
                             jsonRows.Add(MapRow(y, rect["y1"], symbols, encoding));
-                            int ry = y - rect["y1"];
-                            string yLabel = minimal ? ry.ToString() : ry.ToString().PadLeft(3);
-                            if (encoding == "plain")
-                                text.AppendLine(minimal ? $"{yLabel}:{symbols}" : TokenizerAlignedTextMap.FormatRow(y, rowTokens));
-                            else if (encoding == "rle")
-                                text.AppendLine(minimal ? $"{yLabel}:{RleEncode(symbols)}" : $"ry={yLabel} absY={y.ToString().PadLeft(4)} {RleEncode(symbols)}");
-                            else
-                                text.AppendLine(minimal ? $"{yLabel}:p={symbols} r={RleEncode(symbols)}" : TokenizerAlignedTextMap.FormatRow(y, rowTokens) + $" | rle {RleEncode(symbols)}");
+                            if (!transpose)
+                            {
+                                int ry = y - rect["y1"];
+                                string yLabel = minimal ? ry.ToString() : ry.ToString().PadLeft(3);
+                                if (encoding == "plain")
+                                    text.AppendLine(minimal ? $"{yLabel}:{symbols}" : TokenizerAlignedTextMap.FormatRow(y, rowTokens));
+                                else if (encoding == "rle")
+                                    text.AppendLine(minimal ? $"{yLabel}:{RleEncode(symbols)}" : $"ry={yLabel} absY={y.ToString().PadLeft(4)} {RleEncode(symbols)}");
+                                else
+                                    text.AppendLine(minimal ? $"{yLabel}:p={symbols} r={RleEncode(symbols)}" : TokenizerAlignedTextMap.FormatRow(y, rowTokens) + $" | rle {RleEncode(symbols)}");
+                            }
+                        }
+                    }
+
+                    if (transposedTokens != null)
+                    {
+                        for (int xi = 0; xi < width; xi++)
+                        {
+                            int x = rect["x1"] + xi;
+                            var colWords = new List<string>(height);
+                            for (int yi = 0; yi < height; yi++)
+                                colWords.Add(transposedTokens[xi, yi]);
+                            text.AppendLine(TokenizerAlignedTextMap.FormatTransposedRow(x, colWords));
                         }
                     }
 

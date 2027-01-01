@@ -219,25 +219,73 @@ namespace OniMcp.Tools
         {
             if (!Confirmed(args)) return CallToolResult.Error("confirm=true required");
             string requested = args["prefabId"]?.ToString();
-            int? x = ToolUtil.GetInt(args, "x"), y = ToolUtil.GetInt(args, "y");
-            if (string.IsNullOrWhiteSpace(requested) || x == null || y == null)
-                return CallToolResult.Error("build needs prefabId, x, y");
+            if (string.IsNullOrWhiteSpace(requested))
+                return CallToolResult.Error("build needs prefabId and (x, y) or (x1, y1, x2, y2) or points=[[x,y],...]");
             var def = ResolveBuildingDef(requested, out string suggestions);
             if (def == null)
                 return CallToolResult.Error("Unknown building '" + requested + "'." + suggestions);
             string prefab = def.PrefabID;
+
+            int strideX = Math.Max(1, def.WidthInCells);
+            int strideY = Math.Max(1, def.HeightInCells);
+            string orient = (args["orientation"]?.ToString() ?? string.Empty).Trim().ToLowerInvariant();
+            if (orient == "r90" || orient == "90" || orient == "r270" || orient == "270" || orient == "-90")
+            {
+                int tmp = strideX;
+                strideX = strideY;
+                strideY = tmp;
+            }
+
+            List<System.Tuple<int, int>> anchorPoints;
+            string geomError;
+            string targetDesc;
+            if (args["points"] is JArray rawPoints && rawPoints.Count > 0)
+            {
+                var waypoints = new List<System.Tuple<int, int>>(rawPoints.Count);
+                foreach (var item in rawPoints)
+                {
+                    if (item is JArray pair && pair.Count >= 2 && int.TryParse(pair[0]?.ToString(), out int px) && int.TryParse(pair[1]?.ToString(), out int py))
+                        waypoints.Add(System.Tuple.Create(px, py));
+                    else
+                        return CallToolResult.Error("points must be an array of [x, y] integer pairs.");
+                }
+                if (!TokenizerAlignedTextMap.ExpandGridPath(waypoints, strideX, strideY, out anchorPoints, out geomError))
+                    return CallToolResult.Error(geomError);
+                targetDesc = "path(" + anchorPoints.Count + " anchors)";
+            }
+            else if (ToolUtil.GetInt(args, "x1") != null && ToolUtil.GetInt(args, "y1") != null
+                && ToolUtil.GetInt(args, "x2") != null && ToolUtil.GetInt(args, "y2") != null)
+            {
+                int x1 = ToolUtil.GetInt(args, "x1").Value;
+                int y1 = ToolUtil.GetInt(args, "y1").Value;
+                int x2 = ToolUtil.GetInt(args, "x2").Value;
+                int y2 = ToolUtil.GetInt(args, "y2").Value;
+                if (!TokenizerAlignedTextMap.ExpandGridRect(x1, y1, x2, y2, strideX, strideY, out anchorPoints, out geomError))
+                    return CallToolResult.Error(geomError);
+                targetDesc = "(" + x1 + "," + y1 + ")..(" + x2 + "," + y2 + ")[" + anchorPoints.Count + "]";
+            }
+            else
+            {
+                int? x = ToolUtil.GetInt(args, "x"), y = ToolUtil.GetInt(args, "y");
+                if (x == null || y == null)
+                    return CallToolResult.Error("build needs prefabId and (x, y) or (x1, y1, x2, y2) or points=[[x,y],...]");
+                anchorPoints = new List<System.Tuple<int, int>> { System.Tuple.Create(x.Value, y.Value) };
+                targetDesc = "@(" + x.Value + "," + y.Value + ")";
+            }
+
             string material = ExplicitMaterial(args);
             if (material == null)
             {
                 string problem = MaterialProblem(def, args);
                 if (problem != null) return CallToolResult.Error(problem);
             }
+            var anchors = new JArray(anchorPoints.Select(pt => new JObject { ["x"] = pt.Item1, ["y"] = pt.Item2 }));
             var forward = new JObject
             {
                 ["domain"] = "planning",
                 ["action"] = "build_area",
                 ["prefabId"] = prefab,
-                ["anchors"] = new JArray(new JObject { ["x"] = x.Value, ["y"] = y.Value }),
+                ["anchors"] = anchors,
                 ["priority"] = ToolUtil.GetInt(args, "priority") ?? 5,
                 ["autoConnectPower"] = false,
                 ["allowPartial"] = false,
@@ -255,7 +303,7 @@ namespace OniMcp.Tools
             CallToolResult result;
             try { result = BuildingControlTools.ControlBuildingFromVirtualFile(forward); }
             finally { BuildPlanningTools.AllowMaterialShortage = previous; }
-            return Compact(result, args, "build " + prefab + " @(" + x + "," + y + ")" + (material != null ? " material=" + material : ""));
+            return Compact(result, args, "build " + prefab + " " + targetDesc + (material != null ? " material=" + material : ""));
         }
 
         private static readonly string[] CompactKeys =
